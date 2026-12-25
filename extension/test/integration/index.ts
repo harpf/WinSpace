@@ -75,11 +75,13 @@ export async function run(): Promise<void> {
   console.log("ALL OK");
 }
 
+let answers = 0;
+
 /** Runs a line in a new terminal of the space and returns what it wrote to the file $out. */
 async function inTerminal(project: Project, choice: string, line: (out: string) => string, profile = ""): Promise<string> {
   const { prepared } = project.session(profile);
   assert.ok(prepared);
-  const out = path.join(prepared.space.paths.temp, `${choice}.txt`);
+  const out = path.join(prepared.space.paths.temp, `answer-${++answers}.txt`);
   project.openTerminal(prepared, choice);
   const terminal = vscode.window.terminals.at(-1);
   assert.ok(terminal);
