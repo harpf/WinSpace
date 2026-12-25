@@ -89,6 +89,12 @@ async function readFile(project: string, name: string): Promise<Lock> {
   }
 }
 
+/** Adds entries, but removes none: a test run does not use everything that a session needs. */
+export async function extendLock(project: string, lock: Lock, profile = ""): Promise<boolean> {
+  const own = await readFile(project, lockFile(profile));
+  return writeLock(project, { tools: { ...own.tools, ...lock.tools }, powershellModules: { ...own.powershellModules, ...lock.powershellModules } }, profile);
+}
+
 /** Writes the file only if its content changes. Returns whether it was written. */
 export async function writeLock(project: string, lock: Lock, profile = ""): Promise<boolean> {
   const name = lockFile(profile);

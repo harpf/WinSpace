@@ -7,6 +7,7 @@ import type { Api } from "../../src/vscode/extension.ts";
 import { listProjects } from "../../src/core/profiles.ts";
 import type { Browser, Entry } from "../../src/vscode/browser.ts";
 import type { Project } from "../../src/vscode/projects.ts";
+import type { TestExplorer } from "../../src/vscode/tests.ts";
 
 async function until<T>(what: string, check: () => T | undefined | false, ms = 20_000): Promise<T> {
   for (const end = Date.now() + ms; Date.now() < end; await new Promise((r) => setTimeout(r, 100))) {
@@ -53,7 +54,7 @@ export async function run(): Promise<void> {
   await vscode.commands.executeCommand("winspace.showLog");
   step("log opens");
 
-  const { projects, browser } = extension.exports as Api;
+  const { projects, browser, tests } = extension.exports as Api;
   const project = await until("project is found", () => projects.all[0]);
   const session = project.session();
   await until("the first start ends", () => ["ready", "failed"].includes(session.state.kind), 180_000);
@@ -63,7 +64,9 @@ export async function run(): Promise<void> {
   step("project is in the list of known projects");
   if (process.platform === "win32") {
     await spaces(project, uri, step);
+    await pester(project, tests, step);
     await profiles(project, browser, step);
+    await pesterOfProfile(project, tests, step);
   }
   else {
     // Without Windows PowerShell there is no space, but a clear message
@@ -214,4 +217,95 @@ async function profiles(project: Project, browser: Browser, step: (text: string)
   assert.match(await fs.readFile(path.join(project.folder.uri.fsPath, "winspace.old.lock"), "utf8"), /4\.10\.1/);
   assert.doesNotMatch(await fs.readFile(path.join(project.folder.uri.fsPath, "winspace.lock"), "utf8"), /4\.10\.1/);
   step("each profile has its lock file");
+}
+
+/** Runs everything and returns "state name" for each result, as the Test Explorer gets it. */
+async function results(explorer: TestExplorer, request?: vscode.TestRunRequest, token?: vscode.CancellationToken): Promise<{ found: string[]; messages: vscode.TestMessage[]; output: string }> {
+  const found: string[] = [];
+  const messages: vscode.TestMessage[] = [];
+  let output = "";
+  const { controller } = explorer;
+  const create = controller.createTestRun.bind(controller);
+  controller.createTestRun = (...args) => {
+    const run = create(...args);
+    const name = (item: vscode.TestItem) => `${item.parent?.parent ? "" : "file "}${item.label}`;
+    for (const state of ["passed", "failed", "errored", "skipped"] as const) {
+      const original = run[state].bind(run) as (item: vscode.TestItem, ...rest: unknown[]) => void;
+      Object.defineProperty(run, state, { value: (item: vscode.TestItem, ...rest: unknown[]) => {
+        found.push(`${state} ${name(item)}`);
+        if (state === "failed" || state === "errored") messages.push(...[rest[0] as vscode.TestMessage].flat());
+        original(item, ...rest);
+      } });
+    }
+    const append = run.appendOutput.bind(run);
+    Object.defineProperty(run, "appendOutput", { value: (text: string) => {
+      output += text;
+      append(text);
+    } });
+    return run;
+  };
+  try {
+    await explorer.run(request ?? new vscode.TestRunRequest(), token ?? new vscode.CancellationTokenSource().token);
+  } finally {
+    controller.createTestRun = create;
+  }
+  return { found, messages, output };
+}
+
+const DEMO = ["failed Demo.fails", "file Demo.Tests.ps1", "passed Demo.leaves no trace", "passed Demo.uses the module of the space", "skipped Demo.is skipped"];
+
+async function pester(project: Project, explorer: TestExplorer, step: (text: string) => void): Promise<void> {
+  await explorer.refresh();
+  const roots: vscode.TestItem[] = [];
+  explorer.controller.items.forEach((i) => roots.push(i));
+  assert.deepEqual(roots.map((r) => r.label), ["PowerShell 5.1", "PowerShell 7.6.11"]);
+  assert.deepEqual(roots.map((r) => r.children.size), [1, 1]);
+
+  const spacesFolder = path.dirname(project.session().prepared?.space.paths.root ?? "");
+  const before = await fs.readdir(spacesFolder);
+  // Twice: the second run must not find anything of the first one
+  for (const round of [1, 2]) {
+    const start = performance.now();
+    const { found, messages, output } = await results(explorer);
+    console.log(`::notice title=${process.env.ImageOS ?? ""} tests in both versions, run ${round}::${Math.round(performance.now() - start)} ms`);
+    const single = found.filter((f) => !f.includes("file ")).sort();
+    assert.deepEqual(single, [...DEMO.filter((d) => !d.startsWith("file")), ...DEMO.filter((d) => !d.startsWith("file"))].sort(), `${found.join("\n")}\n${output}`);
+    assert.equal(messages.length, 2);
+    for (const m of messages) {
+      assert.match(text(m.message), /Expected 2, but got 1/);
+      assert.equal(path.basename(m.location?.uri.fsPath ?? ""), "Demo.Tests.ps1");
+      assert.equal((m.location?.range.start.line ?? 0) + 1, 17);
+    }
+    assert.deepEqual(await fs.readdir(spacesFolder), before, "a test space was left behind");
+  }
+  step("Pester tests run in 5.1 and 7, each in a fresh space");
+
+  const one = roots[1];
+  let test: vscode.TestItem | undefined;
+  one?.children.forEach((f) => f.children.forEach((t) => (test ??= t)));
+  assert.ok(test);
+  const { output } = await results(explorer, new vscode.TestRunRequest([test]));
+  assert.doesNotMatch(output, /PowerShell 5\.1/);
+  step("a single test runs its file in one version");
+
+  const source = new vscode.CancellationTokenSource();
+  setTimeout(() => source.cancel(), 1500);
+  const cancelled = await results(explorer, undefined, source.token);
+  assert.deepEqual(new Set(cancelled.found), new Set(["skipped file Demo.Tests.ps1"]));
+  assert.deepEqual(await fs.readdir(spacesFolder), before);
+  assert.equal(project.session().state.kind, "ready");
+  step("a test run can be cancelled");
+}
+
+async function pesterOfProfile(project: Project, explorer: TestExplorer, step: (text: string) => void): Promise<void> {
+  await project.setActive("old");
+  await explorer.refresh();
+  const labels: string[] = [];
+  explorer.controller.items.forEach((i) => labels.push(`${i.label} ${i.description ?? ""}`));
+  assert.deepEqual(labels, ["PowerShell 5.1 old"]);
+  const { found, messages, output } = await results(explorer);
+  assert.deepEqual(found.filter((f) => !f.includes("file ")).sort(), DEMO.filter((d) => !d.startsWith("file")).sort(), `${found.join("\n")}\n${output}`);
+  assert.equal((messages[0]?.location?.range.start.line ?? 0) + 1, 17);
+  await project.setActive("");
+  step("tests of a profile run with its Pester 4.10.1");
 }

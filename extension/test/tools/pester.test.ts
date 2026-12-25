@@ -1,0 +1,60 @@
+import assert from "node:assert/strict";
+import * as fs from "node:fs/promises";
+import { tmpdir } from "node:os";
+import * as path from "node:path";
+import { it } from "node:test";
+import { HttpClient } from "../../src/core/http.ts";
+import { runPester } from "../../src/core/pester.ts";
+
+const scripts = path.resolve(import.meta.dirname, "../../scripts");
+
+for (const [pester, version] of [["5.7.1", "5.1"], ["5.7.1", "7.6.11"], ["4.10.1", "5.1"], ["4.10.1", "7.6.11"]] as const) {
+  it(`Pester ${pester} in PowerShell ${version} reports all kinds of results`, { skip: process.platform !== "win32" }, async () => {
+    const tmp = await fs.realpath(await fs.mkdtemp(path.join(tmpdir(), "ws ä-")));
+    try {
+      const project = path.join(tmp, "project");
+      await fs.mkdir(path.join(project, "App"), { recursive: true });
+      const write = async (name: string, text: string) => {
+        await fs.writeFile(path.join(project, name), text);
+        return path.join(project, name);
+      };
+      await write("winspace.yaml", `version: 1\nname: x\ntools:\n  powershell: ["5.1", "7.6.11"]\npowershell:\n  module: App/App.psm1\n  dependencies:\n    Pester: "${pester}"\n`);
+      await write("App/App.psm1", "function Get-App {\n  throw 'from the module'\n}\n");
+      const files = [
+        await write("A.Tests.ps1", `Describe 'A' {
+  It 'passes' { 1 | Should -Be 1 }
+  It 'fails' {
+    1 | Should -Be 2
+  }
+  It 'skips' -Skip { }
+  Context 'inner' { It 'has a case <n>' -TestCases @{ n = 1 }, @{ n = 2 } { param($n) $n | Should -BeGreaterThan 0 } }
+  It 'calls the module' { Import-Module App; Get-App }
+  It 'sees no helpers' { $ErrorActionPreference | Should -Be 'Continue'; Get-Variable SystemModules -ErrorAction SilentlyContinue | Should -Be $null }
+}`),
+        await write("B.Tests.ps1", "Describe 'B' {\n  BeforeAll { throw 'no setup' }\n  It 'never starts' { 1 | Should -Be 1 }\n}\nDescribe 'C' {\n  AfterAll { throw 'no end' }\n  It 'is fine' { 1 | Should -Be 1 }\n}\n"),
+        await write("C.Tests.ps1", "Describe 'broken' {\n"),
+      ];
+      let output = "";
+      const report = await runPester({ project, profile: "", root: path.join(tmp, "root"), scripts, http: new HttpClient(), log: console.log, version, files },
+        { signal: new AbortController().signal, onOutput: (t) => (output += t), onStep: () => undefined });
+      const seen = JSON.stringify(report, null, 1) + output;
+      const of = (file: number) => report.tests.filter((t) => t.file.toLowerCase() === files[file]?.toLowerCase());
+      const kinds = new Map(of(0).map((t) => [t.name, t.result]));
+      assert.deepEqual([...kinds], [["A.passes", "passed"], ["A.fails", "failed"], ["A.skips", "skipped"], ["A.inner.has a case 1", "passed"], ["A.inner.has a case 2", "passed"], ["A.calls the module", "failed"], ["A.sees no helpers", "passed"]]
+        .sort((a, b) => [...kinds.keys()].indexOf(a[0] ?? "") - [...kinds.keys()].indexOf(b[0] ?? "")), seen);
+      assert.deepEqual(of(0).find((t) => t.name === "A.fails")?.failedAt, { file: files[0], line: 4 }, seen);
+      const thrown = of(0).find((t) => t.name === "A.calls the module")?.message ?? "";
+      assert.match(thrown, /from the module/, seen);
+      assert.ok(thrown.includes(path.join(project, "App", "App.psm1")), seen);
+      // A file with an error is never green
+      for (const [i, text] of [[1, /no setup/], [1, /no end/], [2, /\}/]] as const) {
+        const all = [...of(i).filter((t) => t.result === "failed").map((t) => t.message), ...report.errors.filter((e) => e.file.toLowerCase() === files[i]?.toLowerCase()).map((e) => e.message)].join("\n");
+        assert.match(all, text, seen);
+      }
+      assert.match(output, /passes/);
+      assert.deepEqual(await fs.readdir(path.join(tmp, "root", "spaces")), []);
+    } finally {
+      await fs.rm(tmp, { recursive: true, force: true, maxRetries: 20 });
+    }
+  });
+}
