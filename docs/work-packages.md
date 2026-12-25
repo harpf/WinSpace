@@ -17,7 +17,7 @@ The prototype keeps its German messages. It is removed at the end of M1.
 
 ## M1 Core
 
-Done: 1.1 to 1.10 and 1.21, which the project owner asked for before 1.11. The project owner agreed on 2026-12-25 to start them before M0 is
+Done: 1.1 to 1.11 and 1.21, which the project owner asked for before 1.11. The project owner agreed on 2026-12-25 to start them before M0 is
 finished. The results of 0.4 decide only whether tools are unpacked for every space.
 Until then decision 2 applies; a change affects one function in `space.ts`.
 

@@ -53,14 +53,14 @@ export async function createFile(folder: string, name: string, text: string): Pr
   return file;
 }
 
-export const newProfileText = `# Only the differences to ${CONFIG_FILE}. An entry without a value, such as "Pester:", is removed.
+export const newProfileText = `# Only the differences to ${CONFIG_FILE}. An entry without a value, such as "PowerShellGet:", is removed.
 version: 1
 
 # tools:
 #   powershell: ["5.1"]
 # powershell:
 #   dependencies:
-#     Pester: "5.7.1"
+#     PowerShellGet: "2.2.5"
 `;
 
 // Templates: files of the user on this computer that are copied into projects

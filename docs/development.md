@@ -26,6 +26,8 @@
 | `prepare.ts` | All steps from `winspace.yaml` to a usable space |
 | `profiles.ts` | Files of profiles and templates, list of known projects |
 | `profileSchema.ts` | Derives the schema of profiles |
+| `pester.ts` | Runs Pester in a test space and reads its report |
+| `moduleCopy.ts` | Copies the module of the project into a test space |
 | `space.ts` | Creates and ends spaces, removes leftovers |
 | `environment.ts` | Builds the variables of a space |
 | `processes.ts` | Runs programs in a space and ends them with their children |
@@ -38,6 +40,7 @@
 | --- | --- |
 | `extension.ts` | Commands, status bar, settings |
 | `projects.ts` | Folders with a `winspace.yaml`, one session per profile, messages |
+| `tests.ts` | Pester in the Test Explorer |
 | `browser.ts` | View with profiles, projects and templates |
 | `terminals.ts` | Terminals in spaces |
 | `diagnostics.ts` | Marks errors in `winspace.yaml` |

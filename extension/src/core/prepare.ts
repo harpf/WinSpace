@@ -1,7 +1,8 @@
 import type { Config } from "./config.ts";
 import { WinSpaceError } from "./errors.ts";
 import type { HttpClient } from "./http.ts";
-import { loadLocked, lockFile, readLock, writeLock, type Lock } from "./lock.ts";
+import { extendLock, loadLocked, lockFile, readLock, writeLock, type Lock } from "./lock.ts";
+import { copyModule } from "./moduleCopy.ts";
 import { installModules } from "./modules.ts";
 import { powerShellSetup, resolvePowerShell, shellsOf, type ScriptFolder, type Shell } from "./powershell.ts";
 import { loadConfig, profileFile } from "./profiles.ts";
@@ -17,6 +18,8 @@ export interface PrepareInput {
   scripts: ScriptFolder;
   http: HttpClient;
   log: (text: string) => void;
+  /** Version of PowerShell for a test run. Without it, the space is for a session. */
+  test?: string;
 }
 
 export interface Prepared {
@@ -48,7 +51,7 @@ export function unsupported(config: Config): string[] {
 }
 
 /** Carries out all steps from winspace.yaml to a usable space. Nothing stays behind after an error. */
-export async function prepareSpace({ project, profile, root, scripts, http, log }: PrepareInput, { signal, onStep }: { signal: AbortSignal; onStep: (step: string) => void }): Promise<Prepared> {
+export async function prepareSpace({ project, profile, root, scripts, http, log, test }: PrepareInput, { signal, onStep }: { signal: AbortSignal; onStep: (step: string) => void }): Promise<Prepared> {
   const step = async <T>(name: string, action: () => Promise<T>): Promise<T> => {
     signal.throwIfAborted();
     onStep(name);
@@ -60,26 +63,33 @@ export async function prepareSpace({ project, profile, root, scripts, http, log 
   const config = await readConfig(project, profile);
   const missing = unsupported(config);
   if (missing.length > 0) throw new WinSpaceError("NOT_SUPPORTED", `This version of WinSpace does not support: ${missing.join(", ")}. Remove it from ${profileFile(profile)} for now.`);
+  if (test !== undefined && !config.tools.powershell.includes(test)) throw new WinSpaceError("CONFIG_INVALID", `PowerShell ${test} is not listed in ${profileFile(profile)}.`);
   const lock = await readLock(project, profile);
+  // 5.1 stays in the list for tests in 7: it decides too which modules are loaded, and test
+  // spaces should contain the same ones as a session
+  const versions = test === "5.1" ? ["5.1"] : config.tools.powershell;
 
   const store = new Store(root, http);
   const next: Lock = { tools: {}, powershellModules: {} };
   const tools: ToolSetup[] = [];
-  const seven = config.tools.powershell.find((v) => v !== "5.1");
+  const seven = versions.find((v) => v !== "5.1");
   if (seven !== undefined) {
     const { entry, file } = await step(`Loading PowerShell ${seven}`, () => loadLocked(store, lock.tools.powershell, { version: seven }, () => resolvePowerShell(seven, http, signal), { signal }));
     next.tools.powershell = entry;
     tools.push(powerShellSetup(file));
   }
-  const space = await step("Creating the space", () => createSpace(root, { kind: "session", project, tools, env: config.env, signal }));
+  const space = await step("Creating the space", () => createSpace(root, { kind: test === undefined ? "session" : "test", project, tools, env: config.env, signal }));
   try {
-    const shells = await shellsOf(space, config.tools.powershell);
+    const shells = await shellsOf(space, versions);
     if (config.powershell.module !== undefined || config.powershell.dependencies.length > 0) {
       next.powershellModules = await step("Loading PowerShell modules", () => installModules({ space, config, shells, scripts, http, lock, signal, log }));
     }
+    const { module } = config.powershell;
+    if (test !== undefined && module !== undefined) await step("Copying the module", () => copyModule(space, module, { signal, log }));
     signal.throwIfAborted();
-    if ((Object.keys(next.tools).length > 0 || Object.keys(next.powershellModules).length > 0) && (await writeLock(project, next, profile))) log(`${lockFile(profile)} was updated`);
-    return { profile, config, space, shells };
+    const write = test === undefined ? writeLock : extendLock;
+    if ((Object.keys(next.tools).length > 0 || Object.keys(next.powershellModules).length > 0) && (await write(project, next, profile))) log(`${lockFile(profile)} was updated`);
+    return { profile, config, space, shells: test === undefined ? shells : shells.filter((s) => s.version === test) };
   } catch (e) {
     await space.dispose();
     throw e;

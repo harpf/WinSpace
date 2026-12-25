@@ -2,7 +2,7 @@
   "name": "winspace",
   "displayName": "WinSpace",
   "description": "Fresh, disposable development environments for Windows, defined in YAML. No WSL, no Docker, no admin rights.",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "publisher": "harpf",
   "license": "MIT",
   "repository": {
@@ -60,6 +60,12 @@
         "title": "Open Terminal",
         "category": "WinSpace",
         "icon": "$(terminal)"
+      },
+      {
+        "command": "winspace.runTests",
+        "title": "Run Tests in Fresh Spaces",
+        "category": "WinSpace",
+        "icon": "$(beaker)"
       },
       {
         "command": "winspace.showLog",

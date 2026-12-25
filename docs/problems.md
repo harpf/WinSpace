@@ -29,6 +29,7 @@ and what was decided. Read it before working on the affected part.
 | [P21](#p21-umlauts-from-powershell-arrive-damaged) | Umlauts from PowerShell arrive damaged | solved | confirmed | 1.7 |
 | [P22](#p22-51-terminal-without-psreadline) | 5.1 terminal without PSReadLine | solved | confirmed | 1.10 |
 | [P23](#p23-parallel-spaces-share-the-project-folder) | Parallel spaces share the project folder | open | expected | 2.2, 2.3 |
+| [P24](#p24-test-runs-miss-the-time-target-slightly) | Test runs miss the time target slightly | open | confirmed | 0.5 |
 | [P09](#p09-registry-programdata-and-gac-are-shared) | Registry, `ProgramData` and GAC are shared | accepted | expected | |
 | [P10](#p10-some-user-folders-stay-real) | Some user folders stay real | accepted | confirmed | |
 | [P11](#p11-other-extensions-run-outside-the-space) | Other extensions run outside the space | accepted | expected | 3.4 |
@@ -241,3 +242,11 @@ the next Windows release brings PowerShell 7 as the upgrade for 5.1; versions up
   project folder (decision 3).
 - **Next step:** decide in 2.2, for example refuse `clean` while another space of the project
   runs. PowerShell modules are not affected, they are inside each space.
+
+### P24 Test runs miss the time target slightly
+
+- **Effect:** a run takes about 4.5 to 6.5 s per version instead of 5 s (decision 12), see
+  [measurements](measurements.md).
+- **Cause:** not examined in detail. For 7, unpacking takes 1 to 2 s; loading packages takes
+  0.4 to 0.7 s. The rest is the start of PowerShell, reading the manifest and Pester.
+- **Next step:** decide in 0.5 whether the target changes or the start is examined further.

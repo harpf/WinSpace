@@ -10,7 +10,7 @@ const sha256 = "a".repeat(64);
 const lock: Lock = {
   tools: { python: { version: "3.12.7", url: "https://p", sha256 }, node: { version: "22.11.0", url: "https://n", sha256 } },
   powershellModules: {
-    Pester: { version: "5.7.1", repository: "https://www.powershellgallery.com/api/v2", url: "https://m", sha256 },
+    Pester: { version: "6.3.0", repository: "https://www.powershellgallery.com/api/v2", url: "https://m", sha256 },
     Common: { version: "1.4.0", path: "..\\Common", sha256 },
   },
 };

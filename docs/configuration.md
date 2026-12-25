@@ -5,7 +5,7 @@ to your repository, together with `winspace.lock`. [Profiles](#profiles) add var
 
 > **State of development.** The current extension checks everything described here. It can
 > carry out `space`, `tools.powershell`, `env`, `powershell.module` and
-> `powershell.dependencies` from the PowerShell Gallery. `tasks` are ignored for now. With
+> `powershell.dependencies` from the PowerShell Gallery, and `powershell.tests`. `tasks` are ignored for now. With
 > any other entry (`node`, `python`, `git`, a list under `systemModules`, `path`,
 > `repositories`, `clean`, `setup`) the space does not start and the message names the
 > entry. Their effects described here are planned, see the [technical plan](technical-plan.md).
@@ -15,7 +15,7 @@ to your repository, together with `winspace.lock`. [Profiles](#profiles) add var
 - Entries: [version](#version) · [name](#name) · [space](#space) · [tools](#tools) ·
   [powershell](#powershell) · [clean](#clean) · [env](#env) · [setup](#setup) ·
   [tasks](#tasks)
-- [Profiles](#profiles) · [View in the side bar](#view-in-the-side-bar) · [Templates](#templates)
+- [Tests with Pester](#tests-with-pester) · [Profiles](#profiles) · [View in the side bar](#view-in-the-side-bar) · [Templates](#templates)
 - [Examples for typical projects](#examples-for-typical-projects)
 - [Settings in VS Code](#settings-in-vs-code)
 - [Error messages](#error-messages)
@@ -50,7 +50,7 @@ powershell:
     company: https://pkgs.dev.azure.com/org/project/_packaging/feed/nuget/v3/index.json
     share: \\server\psrepository
   dependencies:
-    Pester: "5.7.1"
+    Pester: "6.3.0"
     Company.Tools:
       version: "2.0.0"
       repository: company
@@ -160,7 +160,7 @@ tools:
 powershell:
   systemModules: [Dism]
   dependencies:
-    Pester: "5.7.1"
+    Pester: "6.3.0"
 ```
 
 With a list, a module is available only if it is under `systemModules` or
@@ -176,7 +176,7 @@ Three modules are always there, because PowerShell does not work without them:
 
 | Form | Source |
 | --- | --- |
-| `Pester: "5.7.1"` | PowerShell Gallery |
+| `Pester: "6.3.0"` | PowerShell Gallery |
 | `version` and `repository` | a repository from `repositories`, or `PSGallery` |
 | `version` and `path` | a folder with the module |
 
@@ -241,9 +241,27 @@ trust in VS Code.
 Named commands that appear as tasks in VS Code. They run in the space with `cmd.exe`.
 Names follow the same rule as `name`.
 
+## Tests with Pester
+
+The Test Explorer of VS Code lists all `*.Tests.ps1` files for each version of PowerShell in
+the active profile. Single tests appear after their first run.
+
+- **Every run gets a new space for each version** and deletes it afterwards. It does not
+  touch the space of your terminals. The versions run one after the other.
+- **Pester must be listed** under `powershell.dependencies`. WinSpace supports only the
+  newest generation, **Pester 6**, tested with 6.3.0. Other versions are marked as an error
+  in the editor. Pester 6 needs Windows PowerShell 5.1 or PowerShell 7.4 and later. The
+  Pester project describes the [changes from version 5](https://github.com/pester/Pester/releases/tag/6.0.0).
+- **The module of the project** is copied into the space. `Import-Module MyModule` loads this
+  copy. Folders such as `.git`, `node_modules` and links are not copied. A test that loads
+  the module by a path, for example `$PSScriptRoot\..\MyModule.psd1`, uses the project folder.
+- Tests start in the project folder. Files they write there stay.
+- A single test runs its whole file, because Pester works that way here.
+- A failed `BeforeAll`, `AfterAll` or a syntax error marks the file as failed.
+
 ## Profiles
 
-A profile is a variant of the project, for example "only 5.1" or "with an older Pester". It
+A profile is a variant of the project, for example "only 5.1" or "with another version of a module". It
 is a file beside `winspace.yaml` named `winspace.<name>.yaml` and contains **only the
 differences**:
 
@@ -257,7 +275,7 @@ tools:
 powershell:
   module:                 # no value: removed in this profile
   dependencies:
-    Pester: "4.10.1"      # other version, all other modules stay
+    Pester: "6.2.0"       # other version, all other modules stay
 ```
 
 | In the profile | Effect |
@@ -310,7 +328,7 @@ powershell:
   module: MyModule/MyModule.psd1
   tests: tests
   dependencies:
-    Pester: "5.7.1"
+    Pester: "6.3.0"
 ```
 
 Node application:
@@ -363,7 +381,7 @@ They belong to a computer, not to a project, so a project cannot change them.
 | WinSpace: Switch Profile (`Ctrl+Alt+W`) | Makes another profile active and shows its terminal | available |
 | WinSpace: Create Profile | Creates `winspace.<name>.yaml` | available |
 | WinSpace: Save as Template, Use Template in This Project, Edit Template, Open Folder with Templates | See [templates](#templates) | available |
-| WinSpace: Run Tests in Fresh Spaces | All Pester tests in all versions | planned |
+| WinSpace: Run Tests in Fresh Spaces | All Pester tests in all versions, see [tests](#tests-with-pester) | available |
 | WinSpace: Delete Downloaded Archives | Frees disk space | available |
 
 The extension [YAML](https://marketplace.visualstudio.com/items?itemName=redhat.vscode-yaml)
@@ -374,6 +392,9 @@ passes its schema on to it. The checks also work without it.
 
 | Message | What to do |
 | --- | --- |
+| `WinSpace supports only Pester 6 ...` | Enter a version 6, for example `"6.3.0"`, and adapt the tests if necessary |
+| `Tests need Pester. Add it to ...` | Add `Pester: "6.3.0"` under `powershell.dependencies` |
+| `PowerShell ... ended without a result` | A test probably called `exit`; look at the output of the run |
 | `This version of WinSpace does not support: ...` | Remove the entry for now, see the state of development above |
 | `must be in quotes: "3.1"` | Write the version you mean in quotes, for example `"3.10.11"` |
 | `must be an exact version such as ...` | Give all parts of the version |

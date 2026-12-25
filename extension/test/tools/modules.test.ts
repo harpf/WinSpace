@@ -30,14 +30,14 @@ it("5.1 and 7 load a module with dependencies from the PowerShell Gallery", { sk
     await fs.writeFile(path.join(project, "App", "App.psd1"), `@{ RootModule = 'App.psm1'; ModuleVersion = '0.1.0'; GUID = '${crypto.randomUUID()}'; FunctionsToExport = '*'
       RequiredModules = @(@{ ModuleName = 'PowerShellGet'; ModuleVersion = '2.2.5' }) }`);
     await fs.writeFile(path.join(project, "App", "App.psm1"), "function Get-App { \"$((Get-Module PowerShellGet).Version) $((Get-Module PackageManagement).ModuleBase)\" }");
-    const { config } = parseConfig("version: 1\nname: x\ntools:\n  powershell: [\"5.1\", \"7.6.11\"]\npowershell:\n  module: App/App.psd1\n  dependencies:\n    Pester: \"5.7.1\"\n");
+    const { config } = parseConfig("version: 1\nname: x\ntools:\n  powershell: [\"5.1\", \"7.6.11\"]\npowershell:\n  module: App/App.psd1\n  dependencies:\n    Pester: \"6.3.0\"\n");
     assert.ok(config);
 
     const archive = await new Store(path.join(tmp, "root"), http).get(await resolvePowerShell("7.6.11", http));
     const space = await time("create space", () => createSpace(path.join(tmp, "root"), { kind: "session", project, tools: [powerShellSetup(archive.file)], env: {} }));
     const shells = await shellsOf(space, config.tools.powershell);
     const entries = await time("load modules", () => installModules({ space, config, shells, scripts, http, lock: emptyLock(), log: console.log }));
-    assert.deepEqual([entries.Pester?.version, entries.PowerShellGet?.version], ["5.7.1", "2.2.5"]);
+    assert.deepEqual([entries.Pester?.version, entries.PowerShellGet?.version], ["6.3.0", "2.2.5"]);
     assert.ok(entries.PackageManagement, "dependency of a dependency is missing");
 
     for (const shell of shells) {
@@ -52,7 +52,7 @@ it("5.1 and 7 load a module with dependencies from the PowerShell Gallery", { sk
       assert.equal(pester, path.join(space.paths.modules, "Pester"));
       assert.equal(version?.startsWith(shell.version), true, String(version));
       // The runners have other versions of Pester installed
-      assert.equal(available, "5.7.1");
+      assert.equal(available, "6.3.0");
     }
     assert.equal(await time("delete space", () => space.dispose()), true);
   } finally {

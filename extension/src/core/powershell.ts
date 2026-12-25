@@ -88,6 +88,14 @@ export function enterSpaceArguments(space: Space, shell: Shell, scripts: ScriptF
   ];
 }
 
+/** Arguments for a test run. "request" is the file with the list of tests. */
+export function testArguments(space: Space, shell: Shell, scripts: ScriptFolder, request: string): string[] {
+  return [
+    "-NoLogo", "-NoProfile", "-NonInteractive",
+    ...scriptArguments(scripts, "Invoke-Tests.ps1", { WinSpaceRequest: request, Modules: space.paths.modules, SystemModules: shell.systemModules.join(path.delimiter) }),
+  ];
+}
+
 export interface Manifest {
   version: string;
   required: { name: string; range: VersionRange }[];

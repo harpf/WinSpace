@@ -9,15 +9,18 @@ import { BASE, createFile, forgetProject, isProfileName, listTemplates, newProfi
 import { cleanLeftovers } from "../core/space.ts";
 import { Browser, type Entry } from "./browser.ts";
 import { registerDiagnostics } from "./diagnostics.ts";
-import { describeState, profileLabel, Projects, type Project } from "./projects.ts";
+import { describeState, profileLabel, Projects, type Project, type ProjectContext } from "./projects.ts";
 import { Terminals } from "./terminals.ts";
+import { TestExplorer } from "./tests.ts";
 
 let projects: Projects | undefined;
+let tests: TestExplorer | undefined;
 
 /** For the integration test. */
 export interface Api {
   projects: Projects;
   browser: Browser;
+  tests: TestExplorer;
 }
 
 export function activate(context: vscode.ExtensionContext): Api {
@@ -32,13 +35,16 @@ export function activate(context: vscode.ExtensionContext): Api {
   const scripts = path.join(context.extensionPath, "scripts");
   const terminals = new Terminals(scripts);
   const browser: Browser = new Browser(root, () => current);
-  const current: Projects = (projects = new Projects({
+  const shared: ProjectContext = {
     root, terminals, log, scripts, memory: context.workspaceState,
     http: new HttpClient({ allowHttpFor: settings.get<string[]>("allowHttpFor") ?? [] }),
-  }, () => {
+  };
+  const explorer: TestExplorer = (tests = new TestExplorer(shared, () => current));
+  const current: Projects = (projects = new Projects(shared, () => {
     void vscode.commands.executeCommand("setContext", "winspace.active", current.all.length > 0);
     showStatus(status, current);
     browser.refresh();
+    explorer.refreshSoon();
   }));
 
   /** The clicked entry of the view, otherwise the active profile. */
@@ -91,6 +97,7 @@ export function activate(context: vscode.ExtensionContext): Api {
       }), { placeHolder: "Switch to which profile? Other spaces keep running." });
       if (picked) await project.switchTo(picked.profile);
     },
+    runTests: () => explorer.runAll(),
     createProfile: async () => {
       const project = await current.pick();
       const name = project && (await askName("Name of the new profile, for example ps5"));
@@ -136,6 +143,7 @@ export function activate(context: vscode.ExtensionContext): Api {
       const picked = await vscode.window.showQuickPick([
         { label: "$(arrow-swap) Switch Profile", command: "switchProfile" },
         { label: "$(terminal) Open Terminal", command: "terminal" },
+        { label: "$(beaker) Run Tests in Fresh Spaces", command: "runTests" },
         { label: "$(refresh) Renew Space", description: "Replaces it with an empty one", command: "renew" },
         { label: "$(stop-circle) End Space", command: "stop" },
         { label: "$(output) Show Log", command: "showLog" },
@@ -144,7 +152,7 @@ export function activate(context: vscode.ExtensionContext): Api {
     },
   };
   context.subscriptions.push(
-    log, status, terminals, current, browser, registerDiagnostics(),
+    log, status, terminals, current, browser, explorer, registerDiagnostics(),
     ...Object.entries(commands).map(([name, action]) => vscode.commands.registerCommand(`winspace.${name}`, async (entry?: Entry) => {
       try {
         await action(entry);
@@ -168,12 +176,12 @@ export function activate(context: vscode.ExtensionContext): Api {
     (e: unknown) => log.warn(`Leftovers could not be removed: ${String(e)}`),
   );
   void current.refresh();
-  return { projects: current, browser };
+  return { projects: current, browser, tests: explorer };
 }
 
 /** VS Code waits only a few seconds. What is not finished then is removed at the next start. */
 export async function deactivate(): Promise<void> {
-  await projects?.stopAll();
+  await Promise.all([projects?.stopAll(), tests?.stopAll()]);
 }
 
 async function openFolder(entry: Entry | undefined, forceNewWindow: boolean): Promise<void> {

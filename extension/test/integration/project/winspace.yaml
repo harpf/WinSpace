@@ -3,5 +3,7 @@ name: integration
 tools:
   powershell: ["5.1", "7.6.11"]
 powershell:
+  module: Demo/Demo.psd1
+  tests: tests
   dependencies:
-    Pester: "5.7.1"
+    Pester: "6.3.0"
