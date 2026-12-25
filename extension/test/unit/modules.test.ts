@@ -208,9 +208,11 @@ for (const shell of shells) {
     });
 
     it("redirects user folders that programs ask Windows for", { skip: !windows }, async () => {
-      const names = ["UserProfile", "MyDocuments", "ApplicationData", "LocalApplicationData", "Desktop"];
-      const { output } = await call(`foreach ($n in '${names.join("','")}') { "$n=" + [Environment]::GetFolderPath($n, 'DoNotVerify') }`);
-      console.log(`::notice title=folders ${process.env.ImageOS} ${shell.edition}::${output.replace(/\r?\n/g, " | ")}`);
+      const names = ["MyDocuments", "ApplicationData", "LocalApplicationData", "Desktop"];
+      const { output } = await call(`foreach ($n in '${names.join("','")}') { [Environment]::GetFolderPath($n, 'DoNotVerify') }`);
+      const { home } = space.paths;
+      // "UserProfile" itself cannot be redirected, see P10
+      assert.deepEqual(output.split(/\r?\n/), [path.join(home, "Documents"), path.join(home, "AppData", "Roaming"), path.join(home, "AppData", "Local"), path.join(home, "Desktop")]);
     });
 
     it("reports a module that cannot be loaded", async () => {

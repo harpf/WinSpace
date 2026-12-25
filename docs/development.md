@@ -25,7 +25,13 @@
 | `space.ts` | Creates and ends spaces, removes leftovers |
 | `environment.ts` | Builds the variables of a space |
 | `processes.ts` | Runs programs in a space and ends them with their children |
+| `powershell.ts` | Finds PowerShell, builds its start arguments, reads manifests |
+| `modules.ts` | Chooses versions and loads PowerShell modules |
+| `versions.ts`, `nuspec.ts` | Version rules and package descriptions |
 | `errors.ts` | Errors with stable codes |
+
+`extension/scripts/` holds the PowerShell scripts that run in a space. They contain ASCII
+characters only, because 5.1 reads other files wrongly.
 
 ## Commands
 
@@ -37,7 +43,7 @@ Needs Node 24.5 or later (22.18 or later also works, except for the integration 
 | `npm ci --ignore-scripts` | Install exactly the versions of the lock file |
 | `npm run check` | Check types |
 | `npm run lint` | Check style and rules |
-| `npm test` | Unit tests |
+| `npm test` | Unit tests; `WINSPACE_PWSH` names a PowerShell 7 outside of `PATH` |
 | `npm run test:tools` | Tests with real downloads; behind a proxy set `NODE_USE_ENV_PROXY=1` |
 | `npm run test:integration` | Build and test in a downloaded VS Code; `VSCODE_VERSION` selects another version |
 | `npm run package` | Build `winspace.vsix` |

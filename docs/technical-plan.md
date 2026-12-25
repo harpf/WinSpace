@@ -288,7 +288,7 @@ Checks, for both settings:
   about modules from outside the space and the system folders.
 
 This prevents accidents, not intent: a script can load a module by its full path,
-change `PSModulePath`, or start a new PowerShell process, see section 8.
+change `PSModulePath`, or start a new PowerShell 7 process, see section 8.
 
 ### Sources of PowerShell modules
 
@@ -379,8 +379,9 @@ JSON, written by WinSpace, sorted by name so that changes stay readable.
 - An entry that matches `winspace.yaml` is used as it is. A missing or outdated
   entry is resolved again and written. Unused entries are removed.
 - `powershellModules` includes modules from `RequiredModules` and their own
-  dependencies. For a minimum version the lowest allowed one is taken, which
-  gives the same result every time. Direct entries in `winspace.yaml` win.
+  dependencies. The lowest version that fits everybody is taken, which gives the same
+  result every time. Without any limit it is the newest one. A version in the lock file
+  stays as long as it fits. Direct entries in `winspace.yaml` win.
 - A module entry fits only if version and repository are the same. Another repository
   in `winspace.yaml` is therefore asked again.
 - A lock file that cannot be read stops the start. It is not replaced silently,
@@ -452,16 +453,18 @@ If a variable of `env` has the same name as another one, `env` wins. Windows doe
 distinguish upper and lower case in names, so `Path` replaces `PATH`.
 
 PowerShell adds user and system module folders while it starts. `PSModulePath` is
-therefore set by a script inside the process. In 5.1 the script first loads two core
+set in the environment, which is enough for 5.1 and its child processes, and again by a
+script inside the process, which 7 needs. In 5.1 the script first loads two core
 modules by path; otherwise the empty cache delays the start by 13 s or more, see
 [measurements](measurements.md).
 
 Known gaps, to be documented for users:
 
-- `[Environment]::GetFolderPath()` can still return the real user folders.
-- New PowerShell processes started from a space add the user module folders
-  again. For PowerShell 7, M1 examines a `powershell.config.json` in the unpacked
-  copy. For 5.1 no solution is known.
+- `[Environment]::GetFolderPath('UserProfile')` returns the real profile folder.
+  Documents, `AppData` and desktop are redirected, see P10 in the
+  [problem log](problems.md).
+- A second PowerShell 7 started from a space also sees
+  `C:\Program Files\PowerShell\Modules`, see P01.
 - Registry, services, `C:\ProgramData` and credentials are shared.
 - Other extensions, for example for Python or PowerShell, run outside the space
   with the host's environment.
@@ -475,7 +478,7 @@ Known gaps, to be documented for users:
 | Node | ZIP from nodejs.org | `SHASUMS256.txt` |
 | Python | NuGet package `python` | to be decided in M2 |
 | Git | MinGit ZIP from the GitHub release | to be decided in M2 |
-| PowerShell modules | PowerShell Gallery, other repositories, paths | to be decided in M1 |
+| PowerShell modules | PowerShell Gallery, other repositories, paths | none, the first download defines the entry; a published checksum is examined in 1.18 |
 
 Where nothing better is found, the rule for missing checksums from section 6
 applies. All sources can be redirected to internal mirrors by a machine setting.
@@ -557,13 +560,15 @@ the documentation and for tests.
 | Code | Case | Reaction |
 | --- | --- | --- |
 | `CONFIG_INVALID` | YAML or schema error | Mark the line in the editor |
-| `VERSION_NOT_FOUND` | Version does not exist | Name the version and the source |
 | `TOOL_NOT_AVAILABLE` | Windows PowerShell 5.1 is missing | Explain that this Windows version does not contain it |
 | `MODULE_NOT_AVAILABLE` | A listed system module does not exist here | Name the module and where it usually comes from |
 | `MODULE_NOT_LISTED` | A dependency is missing in the configuration | Name it with its version, offer to add it |
 | `MODULE_VERSION_MISMATCH` | Folder contains another version than configured | Show both versions |
 | `REPOSITORY_LOGIN` | Login missing or rejected | Ask again, offer to delete the stored login |
 | `DOWNLOAD_FAILED` | Network, proxy, HTTP error | Retry twice, then stop |
+| `VERSION_NOT_FOUND` | Tool or module does not exist in this version | Name version, source and who needs it |
+| `MODULE_INVALID` | Package or manifest cannot be used | Name the reason |
+| `MODULE_CONFLICT` | Modules need versions that exclude each other | Name all of them and their demands |
 | `ARCHIVE_INVALID` | Archive is damaged or contains forbidden names | Stop, name the entry |
 | `LOCK_INVALID` | Lock file is damaged or from a newer version | Stop, explain how to restore it |
 | `CHECKSUM_MISMATCH` | Download was changed | Stop, delete the file |

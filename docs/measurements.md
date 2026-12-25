@@ -37,6 +37,23 @@ A session with PowerShell 7 is therefore estimated at 5 to 10 s. The target is
 15 s. This is a sum of single steps, not a measured session: the prototype does
 not unpack PowerShell 7 for every space yet.
 
+## New extension, whole way
+
+Measured in packages 1.7 and 1.8 with a module that needs PowerShellGet and
+PackageManagement, plus Pester. Two to three runs per server.
+
+| Step | Server 2022 | Server 2025 |
+| --- | --- | --- |
+| Create a space with PowerShell 7 | 5.9 to 6.1 s | 4.1 to 6.0 s |
+| Read the manifest, load four packages | 5.7 to 5.8 s | 5.7 to 6.1 s |
+| First command in 5.1, including these modules | 7.6 to 8.6 s | 6.5 to 11.3 s |
+| First command in 7, including these modules | 2.0 s | 1.6 to 2.5 s |
+| Delete the space | 0.1 to 0.2 s | 0.2 to 0.3 s |
+
+Creating and loading together take 10 to 12 s and stay below the target of 15 s for a
+session. The first start of 5.1 is slow because it searches all modules once (P03) and
+its files are not yet in memory. An empty start of 5.1 in a space takes 0.1 s.
+
 ## Findings
 
 1. **An empty module cache made 5.1 very slow.** The first command took 13 to 23 s,
