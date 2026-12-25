@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { accessSync } from "node:fs";
+import { realpathSync } from "node:fs";
 import * as fs from "node:fs/promises";
 import * as http from "node:http";
 import type { AddressInfo } from "node:net";
@@ -26,10 +26,10 @@ function findShells(): Shell[] {
   const system = path.join(process.env.SystemRoot ?? "", "System32", "WindowsPowerShell", "v1.0");
   if (windows) shells.push({ edition: "5.1", version: "5.1", file: path.join(system, "powershell.exe"), systemModules: [windowsModules(process.env.SystemRoot)] });
   const candidates = [process.env.WINSPACE_PWSH, ...(process.env.PATH ?? "").split(path.delimiter).map((d) => path.join(d, windows ? "pwsh.exe" : "pwsh"))];
-  for (const file of candidates) {
+  for (const candidate of candidates) {
     try {
-      if (!file) continue;
-      accessSync(file);
+      if (!candidate) continue;
+      const file = realpathSync(candidate); // often a link on Linux
       shells.push({ edition: "7", version: "7", file, systemModules: [path.join(path.dirname(file), "Modules"), ...(windows ? [windowsModules(process.env.SystemRoot)] : [])] });
       break;
     } catch {
@@ -203,8 +203,14 @@ for (const shell of shells) {
       assert.ok(seven);
       const paths = (await call(`& '${seven.file}' -NoProfile -Command "\`$env:PSModulePath"; Start-Job { $env:PSModulePath } | Receive-Job -Wait`)).output.split(/;|\r?\n/);
       // One folder remains with PowerShell 7, see P01
-      const outside = new Set(paths.filter((p) => !p.startsWith(space.paths.root) && !p.startsWith(path.dirname(seven.file)) && p !== windowsModules(process.env.SystemRoot)));
+      const outside = new Set(paths.filter((p) => ![space.paths.root, path.dirname(seven.file), windowsModules(process.env.SystemRoot)].some((known) => p.toLowerCase().startsWith(known.toLowerCase()))));
       assert.deepEqual([...outside], [path.join(process.env.ProgramFiles ?? "", "PowerShell", "Modules")]);
+    });
+
+    it("redirects user folders that programs ask Windows for", { skip: !windows }, async () => {
+      const names = ["UserProfile", "MyDocuments", "ApplicationData", "LocalApplicationData", "Desktop"];
+      const { output } = await call(`foreach ($n in '${names.join("','")}') { "$n=" + [Environment]::GetFolderPath($n, 'DoNotVerify') }`);
+      console.log(`::notice title=folders ${process.env.ImageOS} ${shell.edition}::${output.replace(/\r?\n/g, " | ")}`);
     });
 
     it("reports a module that cannot be loaded", async () => {
