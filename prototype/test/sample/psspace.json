@@ -1,0 +1,5 @@
+{
+  "module": "Sample/Sample.psd1",
+  "powershell7": "7.5.4",
+  "dependencies": { "Pester": "5.7.1" }
+}

@@ -1,0 +1,99 @@
+{
+  "name": "ps-space",
+  "displayName": "PS Space",
+  "description": "Frische, abgeschirmte Entwicklungs- und Testumgebungen für PowerShell-Module mit Windows PowerShell 5.1 und PowerShell 7. Ohne WSL und Docker.",
+  "version": "0.1.0",
+  "publisher": "local",
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "categories": [
+    "Testing",
+    "Other"
+  ],
+  "extensionKind": [
+    "workspace"
+  ],
+  "main": "./extension.js",
+  "activationEvents": [
+    "workspaceContains:psspace.json",
+    "workspaceContains:*/psspace.json"
+  ],
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false,
+      "description": "PS Space führt Code aus dem Projekt aus."
+    },
+    "virtualWorkspaces": false
+  },
+  "contributes": {
+    "commands": [
+      {
+        "command": "psSpace.menu",
+        "title": "Menü öffnen",
+        "category": "PS Space"
+      },
+      {
+        "command": "psSpace.init",
+        "title": "Projekt einrichten",
+        "category": "PS Space"
+      },
+      {
+        "command": "psSpace.terminal51",
+        "title": "Neuer Space mit Windows PowerShell 5.1",
+        "category": "PS Space"
+      },
+      {
+        "command": "psSpace.terminal7",
+        "title": "Neuer Space mit PowerShell 7",
+        "category": "PS Space"
+      },
+      {
+        "command": "psSpace.renew",
+        "title": "Aktuellen Space verwerfen und leer neu starten",
+        "category": "PS Space"
+      },
+      {
+        "command": "psSpace.test",
+        "title": "Alle Tests in frischen Spaces ausführen",
+        "category": "PS Space"
+      }
+    ],
+    "keybindings": [
+      {
+        "command": "psSpace.renew",
+        "key": "ctrl+alt+r",
+        "when": "terminalFocus || editorTextFocus"
+      }
+    ],
+    "configuration": {
+      "title": "PS Space",
+      "properties": {
+        "psSpace.galleryUrl": {
+          "type": "string",
+          "default": "https://www.powershellgallery.com/api/v2",
+          "scope": "machine",
+          "description": "NuGet-v2-Adresse, von der Abhängigkeiten geladen werden (z. B. ein interner Feed)."
+        },
+        "psSpace.pwshPath": {
+          "type": "string",
+          "default": "",
+          "scope": "machine",
+          "description": "Pfad zu einer eigenen pwsh.exe. Leer: die Version aus psspace.json wird portabel geladen."
+        },
+        "psSpace.windowsPowerShellPath": {
+          "type": "string",
+          "default": "",
+          "scope": "machine",
+          "description": "Pfad zu powershell.exe. Leer: die in Windows enthaltene Version 5.1."
+        }
+      }
+    },
+    "jsonValidation": [
+      {
+        "fileMatch": "psspace.json",
+        "url": "./psspace.schema.json"
+      }
+    ]
+  }
+}
