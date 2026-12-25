@@ -1,0 +1,12 @@
+# Documentation
+
+| Document | For whom | Content |
+| --- | --- | --- |
+| [Configuration reference](configuration.md) | users | All entries of `winspace.yaml`, examples, settings, error messages |
+| [How a space works](how-a-space-works.md) | users, developers | Diagrams: when processes start, what is separated |
+| [Problem log](problems.md) | users, developers | Known limits, solved problems and their causes |
+| [Development guide](development.md) | developers | Structure of the code, commands, tests |
+| [Technical plan](technical-plan.md) | developers | Decisions, architecture, formats, safety |
+| [Work packages](work-packages.md) | developers | Milestones and their state |
+| [Measurements](measurements.md) | developers | Start times on Windows Server |
+| [Manual test for M0](m0-manual-test.md) | testers | Checklist for Windows 11 and servers |

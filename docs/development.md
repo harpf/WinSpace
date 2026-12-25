@@ -1,0 +1,65 @@
+# Development guide
+
+## Where is what
+
+| Path | Content |
+| --- | --- |
+| `extension/src/core/` | Logic without VS Code |
+| `extension/src/vscode/` | Everything that uses the VS Code API |
+| `extension/test/unit/` | Tests that run in Node |
+| `extension/test/integration/` | Test that runs in a real VS Code |
+| `schema/` | JSON schema for `winspace.yaml`, source for checks and completion |
+| `prototype/` | Old prototype, only a reference, removed at the end of M1 |
+
+| File in `src/core/` | Purpose |
+| --- | --- |
+| `config.ts` | Reads and checks `winspace.yaml`, returns the settings or problems with position |
+| `projectPath.ts` | Rules for paths in the project |
+| `delete.ts` | The only place that decides what may be deleted |
+| `removeTree.ts` | Deletes a folder without following links |
+| `git.ts` | Asks Git whether a folder is ignored or tracked |
+| `errors.ts` | Errors with stable codes |
+
+## Commands
+
+Needs Node 24.5 or later (22.18 or later also works, except for the integration test). Run in
+`extension/`:
+
+| Command | Purpose |
+| --- | --- |
+| `npm ci --ignore-scripts` | Install exactly the versions of the lock file |
+| `npm run check` | Check types |
+| `npm run lint` | Check style and rules |
+| `npm test` | Unit tests |
+| `npm run test:integration` | Build and test in a downloaded VS Code; `VSCODE_VERSION` selects another version |
+| `npm run package` | Build `winspace.vsix` |
+
+To try the package: Extensions, `...`, "Install from VSIX". Every run of the workflow
+`CI` also offers the VSIX for download as `winspace-vsix`.
+
+## Automatic tests
+
+| Workflow | When | What |
+| --- | --- | --- |
+| `CI` | pull requests, `main`, branches `m1/**` | Types, lint and unit tests on Windows Server 2022, 2025 and Linux; on Windows also VS Code in the current version and 1.90 |
+| `M0 prototype` | changes to the prototype, branches `m0/**` | Prototype with real PowerShell 5.1 and 7 |
+
+Windows 11 and remote connections are not tested automatically.
+
+## Changing a setting of `winspace.yaml`
+
+1. Technical plan, because it is binding. New settings need the agreement of the owner.
+2. `schema/winspace.schema.json`
+3. Types and, if the schema cannot express a rule, `checkRules` in `config.ts`
+4. Tests in `config.test.ts`
+5. [Configuration reference](configuration.md)
+
+A test fails if a setting of the schema is missing in the reference or if one of its
+examples is not valid.
+
+## Way of working
+
+- One [work package](work-packages.md) after the other, each on a branch with a pull
+  request. `main` receives nothing directly.
+- Problems that cost time go into the [problem log](problems.md) in the same pull request.
+- Rules for Claude Code are in `.claude/`.

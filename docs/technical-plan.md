@@ -183,6 +183,8 @@ WinSpace writes nothing else and does not touch `.vscode`.
 
 ## 5. Configuration: `winspace.yaml`
 
+For users this is described in the [configuration reference](configuration.md).
+
 ```yaml
 version: 1
 name: my-project

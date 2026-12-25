@@ -89,6 +89,6 @@ Windows Sandbox for test runs, optional. Described in section 17 of the
 
 - Tests cover the change and pass on Windows Server 2022 and 2025.
 - Both PowerShell versions were tested if scripts were changed.
-- Plan, schema and documentation match the code.
+- Plan, schema, `docs/configuration.md` and other documentation match the code.
 - New problems and solved ones are recorded in `docs/problems.md`.
 - No new runtime dependency without a reason.

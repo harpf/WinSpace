@@ -26,12 +26,28 @@ describe("valid configuration", () => {
   });
 
   it("reads every example of the documentation", () => {
-    for (const file of ["../../../docs/technical-plan.md", "../../../README.md"]) {
+    for (const file of ["../../../docs/configuration.md", "../../../docs/technical-plan.md", "../../../README.md"]) {
       const text = readFileSync(new URL(file, import.meta.url), "utf8").replace(/\r\n/g, "\n");
       const blocks = [...text.matchAll(/```yaml\n([\s\S]*?)```/g)].map((m) => m[1] ?? "");
       assert.ok(blocks.length > 0);
       for (const block of blocks) assert.deepEqual(problems(block.startsWith("version:") ? block : base + tools + block), [], block);
     }
+  });
+
+  it("has every setting of the schema in the reference", () => {
+    const read = (file: string) => readFileSync(new URL(file, import.meta.url), "utf8");
+    const reference = read("../../../docs/configuration.md");
+    const names = new Set<string>();
+    const collect = (value: unknown): void => {
+      if (typeof value !== "object" || value === null) return;
+      for (const [key, child] of Object.entries(value)) {
+        if (key === "properties") Object.keys(child as object).forEach((n) => names.add(n));
+        collect(child);
+      }
+    };
+    collect(JSON.parse(read("../../../schema/winspace.schema.json")));
+    assert.ok(names.size > 15);
+    assert.deepEqual([...names].filter((n) => !reference.includes(`\`${n}\``)), []);
   });
 
   it("knows all sources of modules", () => {

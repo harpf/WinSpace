@@ -64,10 +64,12 @@ changed decisions there. In short:
 - `extension/` VS Code extension
 - `schema/` JSON schema for `winspace.yaml`
 - `examples/` sample projects, also used by the tests
-- `docs/` technical plan and user documentation
+- `docs/` technical plan and user documentation, overview in `docs/README.md`
 
 ## Working rules
 
+- `docs/configuration.md` describes every setting. Change it together with the schema
+  and mark what is only planned.
 - Code, comments, commit messages and documentation are in English.
 - Work on a branch; do not commit to `main` directly.
 - Pin exact versions and verify checksums of everything WinSpace downloads.

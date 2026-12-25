@@ -1,0 +1,321 @@
+# Configuration reference
+
+A project is configured by one file: `winspace.yaml` in the project folder. Commit it
+to your repository, together with `winspace.lock`.
+
+> **State of development.** The current extension reads the file, checks everything
+> described here and marks errors in the editor. It does **not create spaces yet**, so
+> the settings have no further effect. The effects described are the planned behaviour
+> from the [technical plan](technical-plan.md).
+
+- [Smallest file](#smallest-file) · [Complete example](#complete-example)
+- [Basic rules](#basic-rules)
+- Entries: [version](#version) · [name](#name) · [space](#space) · [tools](#tools) ·
+  [powershell](#powershell) · [clean](#clean) · [env](#env) · [setup](#setup) ·
+  [tasks](#tasks)
+- [Examples for typical projects](#examples-for-typical-projects)
+- [Settings in VS Code](#settings-in-vs-code)
+- [Error messages](#error-messages)
+
+## Smallest file
+
+```yaml
+version: 1
+name: my-project
+```
+
+## Complete example
+
+```yaml
+version: 1
+name: my-project
+
+space:
+  autostart: true
+
+tools:
+  powershell: ["5.1", "7.6.11"]
+  node: "22.11.0"
+  python: "3.12.7"
+  git: "2.47.1"
+
+powershell:
+  module: MyModule/MyModule.psd1
+  tests: tests
+  systemModules: [Dism, Microsoft.PowerShell.Archive]
+  repositories:
+    company: https://pkgs.dev.azure.com/org/project/_packaging/feed/nuget/v3/index.json
+    share: \\server\psrepository
+  dependencies:
+    Pester: "5.7.1"
+    Company.Tools:
+      version: "2.0.0"
+      repository: company
+    Company.Common:
+      version: "1.4.0"
+      path: ..\Company.Common
+
+clean:
+  - node_modules
+  - .venv
+
+env:
+  APP_ENV: dev
+  DATA_DIR: ${space}\data
+
+setup:
+  - npm ci
+  - python -m venv .venv
+
+tasks:
+  test: npm test
+  build: npm run build
+```
+
+## Basic rules
+
+- **Versions are exact and in quotes.** `"22.11.0"` is right. `"22"`, `latest` and
+  `22.11` are errors. Without quotes, YAML would read `3.10` as the number 3.1.
+- **Unknown entries are errors.** A typing mistake is reported with a suggestion.
+- **Only `version` and `name` are required.** Leave out what you do not need.
+- **Paths** may use `/` or `\`. They are relative to the project folder and must stay
+  inside it. Exceptions are `path` and `repositories` under `powershell`.
+- **Backslashes** need no special care without quotes or in single quotes:
+  `path: ..\Common` or `path: '..\Common'`. In double quotes each one is doubled:
+  `"..\\Common"`.
+- **No passwords or tokens** in this file. It is committed.
+
+## `version`
+
+Required. Always `1`. It is the version of the file format, not of your project.
+
+## `name`
+
+Required. Name of the project. Letters, digits, `.`, `_` and `-`; the first character is
+a letter or digit.
+
+## `space`
+
+| Entry | Values | Default | Effect |
+| --- | --- | --- | --- |
+| `autostart` | `true`, `false` | `true` | Create the space as soon as the trusted project opens. With `false` you start it yourself. |
+
+A space is always empty at the start. There is no setting to keep an old one.
+
+## `tools`
+
+Tools of the space. What is not listed is not available, apart from what Windows itself
+brings along.
+
+| Entry | Values | Example |
+| --- | --- | --- |
+| `powershell` | list of `"5.1"` and at most one exact 7.x version | `["5.1", "7.6.11"]` |
+| `node` | exact version | `"22.11.0"` |
+| `python` | exact version | `"3.12.7"` |
+| `git` | exact version, optionally with the Windows revision | `"2.47.1"` or `"2.47.1.windows.2"` |
+
+- Windows PowerShell 5.1 belongs to Windows. Its exact version cannot be chosen.
+- Tests run in every listed version of PowerShell.
+- `node`, `python` and `git` follow in milestone M2.
+
+## `powershell`
+
+Needs at least one version under `tools.powershell`.
+
+| Entry | Values | Default | Effect |
+| --- | --- | --- | --- |
+| `module` | path of a `.psd1` or `.psm1` file | none | Module you develop in this project. It is loaded in terminals. |
+| `tests` | folder | whole project | Where `*.Tests.ps1` files are searched |
+| `systemModules` | `all` or a list of names | `all` | Which modules of Windows and PowerShell may be used |
+| `repositories` | name and address | none | Further sources beside the PowerShell Gallery |
+| `dependencies` | name and version or source | none | Modules that are loaded into the space |
+
+Modules installed on the computer are never available in a space, neither from the user
+profile nor from `C:\Program Files`. A space can therefore use version 2 of a module
+while version 1 is installed on the computer.
+
+### `systemModules`
+
+Everything that belongs to Windows and PowerShell:
+
+```yaml
+version: 1
+name: all-system-modules
+tools:
+  powershell: ["5.1"]
+powershell:
+  systemModules: all
+```
+
+Only what is listed:
+
+```yaml
+version: 1
+name: only-listed-modules
+tools:
+  powershell: ["5.1"]
+powershell:
+  systemModules: [Dism]
+  dependencies:
+    Pester: "5.7.1"
+```
+
+With a list, a module is available only if it is under `systemModules` or
+`dependencies`, or is the module of the project. This also applies to modules that
+another module needs: they must be named, otherwise the start stops and tells you which
+one is missing. `[]` allows no system module.
+
+Three modules are always there, because PowerShell does not work without them:
+`Microsoft.PowerShell.Management`, `Microsoft.PowerShell.Utility` and
+`Microsoft.PowerShell.Security`.
+
+### `dependencies`
+
+| Form | Source |
+| --- | --- |
+| `Pester: "5.7.1"` | PowerShell Gallery |
+| `version` and `repository` | a repository from `repositories`, or `PSGallery` |
+| `version` and `path` | a folder with the module |
+
+- `repository` and `path` cannot be used together.
+- Versions have two to four numbers and can have a suffix such as `-beta1`.
+- A module comes only from the named source. If it is missing there, the start stops. The
+  PowerShell Gallery is not tried instead, because a public package could have the same
+  name.
+- `path` can be relative, absolute or a network share. The folder contains the module or
+  a subfolder named after the version. The version in the manifest must match. The folder
+  is only read.
+- Names that differ only in upper and lower case count as the same module.
+
+### `repositories`
+
+| Kind | Address |
+| --- | --- |
+| NuGet v3: Azure Artifacts, GitHub Packages, Artifactory | web address ending in `index.json` |
+| NuGet v2: NuGet.Server | web address without `index.json` |
+| Folder or network share with `.nupkg` files | path |
+
+- The name is free, except `PSGallery`, which stands for the PowerShell Gallery.
+- If a repository needs a login, WinSpace asks for it and keeps it in the secret storage
+  of VS Code.
+- Repositories registered with `Register-PSRepository` on the computer are not used.
+- Container registries such as Azure Container Registry are not supported yet.
+
+## `clean`
+
+List of folders in the project that are removed at every start, so that nothing old
+stays behind.
+
+A folder is removed only if Git ignores it and it contains no tracked files. All entries
+are checked before the first one is removed; if one is refused, nothing is deleted.
+Links inside are removed, but not what they point to.
+
+Not allowed are the project folder, `.git`, paths with `..`, absolute paths, wildcards
+and names that end with a dot or space.
+
+## `env`
+
+Additional environment variables. Values are texts; put numbers and `true` in quotes.
+
+| Placeholder | Meaning |
+| --- | --- |
+| `${project}` | folder of the project |
+| `${space}` | folder of the current space |
+
+Names consist of letters, digits and `_`. Variables of your computer are not passed on,
+except for a fixed list that Windows needs and proxy settings.
+
+## `setup`
+
+Commands that prepare a new space, for example `npm ci`. They run one after the other in
+the project folder with `cmd.exe`. The first error stops the start.
+
+Setup commands run with your user rights. WinSpace runs them only in workspaces that you
+trust in VS Code.
+
+## `tasks`
+
+Named commands that appear as tasks in VS Code. They run in the space with `cmd.exe`.
+Names follow the same rule as `name`.
+
+## Examples for typical projects
+
+PowerShell module for both versions:
+
+```yaml
+version: 1
+name: my-module
+tools:
+  powershell: ["5.1", "7.6.11"]
+powershell:
+  module: MyModule/MyModule.psd1
+  tests: tests
+  dependencies:
+    Pester: "5.7.1"
+```
+
+Node application:
+
+```yaml
+version: 1
+name: my-app
+tools:
+  node: "22.11.0"
+clean: [node_modules]
+setup:
+  - npm ci
+tasks:
+  test: npm test
+```
+
+Python application:
+
+```yaml
+version: 1
+name: my-tool
+tools:
+  python: "3.12.7"
+clean: [.venv]
+setup:
+  - python -m venv .venv
+  - .venv\Scripts\python -m pip install -r requirements.txt
+tasks:
+  test: .venv\Scripts\python -m pytest
+```
+
+## Settings in VS Code
+
+They belong to a computer, not to a project, so a project cannot change them.
+
+| Setting | Default | Effect | State |
+| --- | --- | --- | --- |
+| `winspace.root` | `%LOCALAPPDATA%\winspace` | Folder for spaces and downloaded archives | planned |
+| `winspace.mirrors` | empty | Replacement addresses for downloads | planned |
+| `winspace.allowHttpFor` | empty | Hosts that may be reached without HTTPS | planned |
+
+| Command | Effect | State |
+| --- | --- | --- |
+| WinSpace: Show Log | Opens the log | available |
+| WinSpace: Create winspace.yaml | Proposes a file for the project | planned |
+| WinSpace: Start Space | Creates the space if `autostart` is `false` | planned |
+| WinSpace: Renew Space (`Ctrl+Alt+R`) | Replaces the space with an empty one | planned |
+| WinSpace: Open Terminal | Asks for PowerShell 5.1, 7 or `cmd` | planned |
+| WinSpace: Run Tests in Fresh Spaces | All Pester tests in all versions | planned |
+| WinSpace: Delete Downloaded Archives | Frees disk space | planned |
+
+The extension [YAML](https://marketplace.visualstudio.com/items?itemName=redhat.vscode-yaml)
+by Red Hat additionally offers completion and descriptions while you type. WinSpace
+passes its schema on to it. The checks also work without it.
+
+## Error messages
+
+| Message | What to do |
+| --- | --- |
+| `must be in quotes: "3.1"` | Write the version you mean in quotes, for example `"3.10.11"` |
+| `must be an exact version such as ...` | Give all parts of the version |
+| `Unknown entry "...". Did you mean "..."?` | Correct the name |
+| `"powershell" needs a version under "tools.powershell"` | Add `tools: { powershell: ["5.1"] }` |
+| `The repository "..." is not listed` | Add it under `powershell.repositories` or correct the name |
+| `can have either "path" or "repository", not both` | Decide on one source |
+| `Unknown placeholder` | Only `${project}` and `${space}` exist |
+| `cannot be cleaned` | See [clean](#clean) |
