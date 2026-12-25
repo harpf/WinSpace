@@ -1,0 +1,17 @@
+# Personal Claude Code settings
+.claude/settings.local.json
+CLAUDE.local.md
+
+# Secrets
+.env
+.env.*
+
+# Build output and dependencies
+node_modules/
+dist/
+*.vsix
+*.exe
+
+# Windows
+Thumbs.db
+desktop.ini

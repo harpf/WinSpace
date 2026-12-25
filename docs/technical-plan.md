@@ -1,0 +1,517 @@
+# Technical plan
+
+Status: complete. All decisions were accepted by the project owner on 2026-12-25.
+Changes to a decision are recorded in this file. Work packages: [work-packages.md](work-packages.md).
+
+Contents: [Scope](#1-scope-of-version-1) · [Platforms](#supported-platforms) · [Decisions](#2-decisions) ·
+[Architecture](#3-architecture) · [Files on disk](#4-files-on-disk) ·
+[Configuration](#5-configuration-winspaceyaml) · [Lock file](#6-lock-file-winspacelock) ·
+[Lifecycle](#7-lifecycle) · [Environment](#8-environment-of-a-space) ·
+[Tool modules](#9-tool-modules) · [VS Code](#10-vs-code-integration) ·
+[Safety](#11-safety) · [Errors](#12-errors-and-logging) · [Testing](#13-testing) ·
+[Build and release](#14-build-and-release) · [Risks](#15-risks) ·
+[Milestones](#16-milestones)
+
+## 1. Scope of version 1
+
+| Included | Later | Not planned |
+| --- | --- | --- |
+| VS Code extension, `winspace.yaml` | Command line tool for use without VS Code | Security sandbox |
+| Windows 11, Windows Server 2022 and 2025 | | Windows Server 2016 and older |
+| Windows PowerShell 5.1 and PowerShell 7 | Go | Linux programs |
+| Node, Python, Git | Databases and other services | Registry isolation |
+| Terminals, tasks, Pester in the Test Explorer | Custom tools by URL | GUI installers |
+
+Version 1 is successful when a developer can clone a repository with a
+`winspace.yaml`, open it on a Windows machine that has only VS Code, and get
+working terminals and tests without installing anything else.
+
+### Supported platforms
+
+x64 only.
+
+| System | Support | Tested |
+| --- | --- | --- |
+| Windows 11 | yes | by hand before a release |
+| Windows Server 2025 and 2022, Desktop Experience | yes | on every pull request |
+| Windows Server 2019 | may work, no promise | no; GitHub offers no runner for it |
+| Windows Server 2016 | no | Microsoft ends support on 2027-01-12 |
+| Server Core | may work through SSH or a tunnel, examined in M1 | no |
+| Nano Server | no | no |
+
+On a server WinSpace supports three ways of working:
+
+| Way | VS Code window | Extension and spaces |
+| --- | --- | --- |
+| Directly on the server | server | server |
+| Remote-SSH | client | server |
+| Remote Tunnels | client or browser | server |
+
+All three use the same code: the extension always runs where the project is. For a
+tunnel, WinSpace needs no open port and no SSH server.
+
+Microsoft's requirements page excludes Windows Server for VS Code. WinSpace is
+tested there anyway, but problems in VS Code itself cannot be solved here.
+
+Several users working at the same time on one Remote Desktop server, FSLogix
+profiles and non-persistent desktops are not supported by VS Code either and are
+outside the scope.
+
+## 2. Decisions
+
+| No. | Status | Decision | Reason |
+| --- | --- | --- | --- |
+| 1 | Accepted | Terminals and tasks share one space per session. | A second terminal must see modules added in the first. |
+| 2 | Accepted | Verified tool archives stay on disk. They are unpacked again for every space. Packages are always downloaded again. | Keeps the start fast without reusing changed files. |
+| 3 | Accepted | Work happens in the project folder, not in a synced copy. Folders listed under `clean` are removed at every start. | VS Code has to find `node_modules` and `.venv`; syncing is error-prone. |
+| 4 | Accepted | The extension is written in TypeScript. | The components need clear interfaces. |
+| 5 | Accepted | Version 1 has no CLI. The Go prototype `modenv` is only a reference. | One implementation to maintain. |
+| 6 | Accepted | PowerShell comes first, then Node and Python. | It is the original use case. |
+| 7 | Accepted | Windows Server is supported beside Windows 11. | Requested by the project owner. |
+| 7a | Accepted | Server versions are 2022 and 2025 with Desktop Experience, x64. | Both can be tested automatically and are supported until at least 2031. |
+| 7b | Accepted | On servers, working directly, through Remote-SSH and through Remote Tunnels are equal. | Requested by the project owner. |
+| 8 | Accepted | Tasks run in a pseudoterminal owned by WinSpace, not as normal VS Code process tasks. | VS Code merges its own environment into process tasks, so host variables would leak in. |
+| 9 | Accepted | `winspace.yaml` accepts exact versions only. The generator fills in the newest ones, for PowerShell 7 the newest LTS version. | A project must not change without a commit. |
+| 10 | Accepted | Messages are in English first; German follows through the VS Code localization files in M4. | The repository is English. |
+| 11 | Accepted | One extension without telemetry. | No user data has to be handled. |
+| 12 | Accepted | Start time targets, measured in M0: test space 5 s, session with PowerShell 7 15 s, archives already on disk. | Decides whether the fallback for decision 2 is needed. |
+
+## 3. Architecture
+
+```text
+              VS Code layer (only part that imports "vscode")
+   commands · status bar · terminals · tasks · Test Explorer · trust
+                               |
+                            Session
+            one per project window, owns the session space
+        ___________|_________________|__________________
+       |           |                 |                  |
+     Config       Lock             Space              Runner
+  read, check,  versions and    folders, env,     start, cancel,
+   generate      checksums      safe delete       read results
+                   |                 |
+                 Store          Tool modules
+          download, verify    powershell · node · python · git
+```
+
+Dependencies point downwards only. Components receive paths, a logger, an
+`AbortSignal` and an HTTP client as parameters, so tests can replace them.
+
+### Core interfaces
+
+```ts
+interface ToolModule {
+  readonly id: "powershell" | "node" | "python" | "git";
+  /** Newest version, used by the generator. */
+  latest(ctx: Context): Promise<string>;
+  /** Exact version to download. Null: the tool is part of Windows. */
+  resolve(version: string, ctx: Context): Promise<Artifact | null>;
+  /** Folders for PATH and variables, after unpacking to dir. */
+  environment(dir: string | null, space: SpacePaths): ToolEnvironment;
+  /** Optional work inside the space, for example loading modules. */
+  prepare?(space: Space, ctx: Context): Promise<void>;
+}
+
+interface Artifact {
+  url: string;
+  sha256?: string;       // from the publisher, if there is one
+  root: string;          // folder inside the archive to use
+}
+
+interface Space {
+  readonly id: string;
+  readonly kind: "session" | "test";
+  readonly paths: SpacePaths;
+  readonly env: Readonly<Record<string, string>>;
+  dispose(): Promise<void>;   // ends processes, then deletes
+}
+
+interface Runner {
+  run(space: Space, command: Command, io: ProcessIO): Promise<ExitResult>;
+}
+```
+
+### Session states
+
+```text
+none -> creating -> ready -> disposing -> none
+           |          |
+           v          v  (winspace.yaml changed)
+        failed      outdated -> user renews -> disposing -> creating
+```
+
+Only one transition runs at a time. A renew during `creating` cancels it first.
+An outdated space keeps working; WinSpace only offers to renew it.
+
+## 4. Files on disk
+
+```text
+%LOCALAPPDATA%\winspace\
+  archives\<sha256>.zip        verified downloads, shared by all projects
+  spaces\<pid>-<id>\           one folder per space
+    space.json                 owner process, project, kind, creation time
+    tools\<tool>\              unpacked for this space
+    modules\                   PowerShell modules
+    home\                      USERPROFILE, APPDATA, LOCALAPPDATA
+    temp\                      TEMP, TMP
+    cache\                     npm, pip and PowerShell analysis caches
+    project\                   only in isolated test spaces
+  trash\                       spaces being deleted
+```
+
+- Paths stay short because Windows PowerShell 5.1 can fail beyond 260 characters.
+- An archive is written to a temporary name and renamed after verification. A
+  file under its final name is therefore complete; its checksum is checked again
+  before every unpacking.
+- A space is first moved to `trash`, then deleted. If deletion is interrupted,
+  the next start finishes it.
+- A command removes archives. Nothing is removed automatically in version 1.
+
+In the project: `winspace.yaml` and `winspace.lock`, both meant to be committed.
+WinSpace writes nothing else and does not touch `.vscode`.
+
+## 5. Configuration: `winspace.yaml`
+
+```yaml
+version: 1
+name: my-project
+
+space:
+  autostart: true
+
+tools:
+  powershell: ["5.1", "7.6.11"]
+  node: "22.11.0"
+  python: "3.12.7"
+
+powershell:
+  module: MyModule/MyModule.psd1
+  tests: tests
+  dependencies:
+    Pester: "5.7.1"
+
+clean:
+  - node_modules
+  - .venv
+
+env:
+  APP_ENV: dev
+
+setup:
+  - npm ci
+  - python -m venv .venv
+  - .venv\Scripts\python -m pip install -r requirements.txt
+
+tasks:
+  test: npm test
+```
+
+| Field | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `version` | `1` | required | Format version. Unknown values stop the start. |
+| `name` | text | required | Letters, digits, `.`, `_`, `-` |
+| `space.autostart` | true/false | `true` | Create the space when a trusted project opens |
+| `tools.powershell` | list of versions | none | `"5.1"` and at most one exact 7.x version |
+| `tools.node`, `.python`, `.git` | version | none | One exact version each |
+| `powershell.module` | path | none | `.psd1` or `.psm1` that is loaded in terminals |
+| `powershell.tests` | path | whole project | Where `*.Tests.ps1` files are searched |
+| `powershell.dependencies` | name: version | none | Modules from the PowerShell Gallery |
+| `clean` | list of paths | none | Folders removed at every start, see [Safety](#11-safety) |
+| `env` | name: text | none | Extra variables; may use `${project}` and `${space}` |
+| `setup` | list of commands | none | Run in order in the project folder, stop at the first error |
+| `tasks` | name: command | none | Offered as VS Code tasks |
+
+Rules:
+
+- `setup` and `tasks` run in `cmd.exe`.
+- Versions must be quoted. YAML reads an unquoted `3.10` as the number 3.1, so
+  numbers are rejected with a hint.
+- Unknown fields are errors, because a typo would otherwise be ignored.
+- Paths are relative and must stay inside the project.
+- Secrets do not belong in the file. Reading them from elsewhere comes later.
+- The JSON schema in `schema/` is the single source for validation and for
+  completion in the editor.
+
+### Generator
+
+The command "Create winspace.yaml" looks at the project and proposes a file. It
+never overwrites an existing one.
+
+| Found | Result |
+| --- | --- |
+| Module manifest `*.psd1` with `ModuleVersion` | both PowerShell versions, `module`, Pester |
+| `package.json` | Node; `npm ci` with a lock file, otherwise `npm install`; `clean: node_modules` |
+| `requirements.txt` or `pyproject.toml` | Python, virtual environment, `clean: .venv` |
+| nothing | asks for the tools; can create a module skeleton |
+
+## 6. Lock file: `winspace.lock`
+
+JSON, written by WinSpace, sorted by name so that changes stay readable.
+
+```json
+{
+  "version": 1,
+  "tools": {
+    "node": { "version": "22.11.0", "url": "https://...", "sha256": "..." }
+  },
+  "powershellModules": {
+    "Pester": { "version": "5.7.1", "url": "https://...", "sha256": "..." }
+  }
+}
+```
+
+- An entry that matches `winspace.yaml` is used as it is. A missing or outdated
+  entry is resolved again and written. Unused entries are removed.
+- `powershellModules` includes modules from `RequiredModules` and their own
+  dependencies. For a minimum version the lowest allowed one is taken, which
+  gives the same result every time. Direct entries in `winspace.yaml` win.
+- If a download does not match the checksum, the start stops. There is no option
+  to continue.
+- Without a published checksum, the first download defines the entry. This
+  protects against later changes, not against a bad first download.
+- npm and pip packages are not listed. Their own lock files are responsible.
+
+## 7. Lifecycle
+
+### Session
+
+1. Check workspace trust. Without it nothing is read or run.
+2. Remove spaces whose owner process has ended.
+3. Read and validate `winspace.yaml`.
+4. Resolve tools and update `winspace.lock`.
+5. Download missing archives, in parallel, and verify them.
+6. Create the space and unpack the tools.
+7. Remove the `clean` folders.
+8. Load PowerShell modules, then run `setup`.
+9. Mark the space as ready and offer terminals.
+
+Steps 1 to 6 do not change the project except for `winspace.lock`. Each step can
+be cancelled. After a failure or a cancel the space is deleted and the message
+names the step.
+
+**Renew** ends all processes of the space, deletes it and starts at step 3.
+
+**Close** ends all processes and moves the space to `trash`. VS Code allows only
+a short time for this, so the next start may finish the deletion.
+
+### PowerShell test run
+
+Every run gets its own space for each PowerShell version. It contains a copy of
+the module and its dependencies, but no other tools and no `setup`. Runs of the
+two versions follow one another, because tests may write to the project folder.
+
+### Isolated tests for other tools (M3)
+
+The project is copied once into the test space, without `.git`, `clean` folders
+and files ignored by Git. `setup` runs in the copy, then the task `test`. Nothing
+is copied back.
+
+### Several windows
+
+VS Code opens a folder in one window only, so one session per project is assumed.
+`clean` additionally takes a lock in `%LOCALAPPDATA%\winspace`, in case another
+editor such as VSCodium has the same project open.
+
+## 8. Environment of a space
+
+The environment is built from scratch instead of filtering the host's.
+
+| Group | Content |
+| --- | --- |
+| Taken from Windows | A fixed list such as `SystemRoot`, `ComSpec`, `PATHEXT`, `ProgramFiles`, `USERNAME`, processor variables |
+| Taken from the user | Proxy variables only |
+| Redirected | `USERPROFILE`, `HOME`, `HOMEDRIVE`, `HOMEPATH`, `APPDATA`, `LOCALAPPDATA`, `TEMP`, `TMP` |
+| Caches | `npm_config_cache`, `npm_config_prefix`, `PIP_CACHE_DIR`, `PSModuleAnalysisCachePath` |
+| `PATH` | `.venv\Scripts`, `node_modules\.bin`, tools of the space, Windows folders |
+| Own variables | `WINSPACE`, `WINSPACE_PROJECT`, then `env` from the configuration |
+
+PowerShell adds user and system module folders while it starts. `PSModulePath` is
+therefore set by a script inside the process.
+
+Known gaps, to be documented for users:
+
+- `[Environment]::GetFolderPath()` can still return the real user folders.
+- New PowerShell processes started from a space add the user module folders
+  again. For PowerShell 7, M1 examines a `powershell.config.json` in the unpacked
+  copy. For 5.1 no solution is known.
+- Registry, services, `C:\ProgramData` and credentials are shared.
+- Other extensions, for example for Python or PowerShell, run outside the space
+  with the host's environment.
+
+## 9. Tool modules
+
+| Tool | Source | Checksum |
+| --- | --- | --- |
+| Windows PowerShell 5.1 | part of Windows, exact version is logged | none |
+| PowerShell 7 | ZIP from the GitHub release | `hashes.sha256` of the release |
+| Node | ZIP from nodejs.org | `SHASUMS256.txt` |
+| Python | NuGet package `python` | to be decided in M2 |
+| Git | MinGit ZIP from the GitHub release | to be decided in M2 |
+| PowerShell modules | PowerShell Gallery | to be decided in M1 |
+
+Where nothing better is found, the rule for missing checksums from section 6
+applies. All sources can be redirected to internal mirrors by a machine setting.
+
+- **PowerShell:** modules are downloaded directly, not with `Install-Module`,
+  because that writes to the real user profile. In terminals `Install-Module` is
+  replaced by a hint to `Install-SpaceModule`.
+- **Python:** the NuGet package needs no installer or registry entry. Packages
+  belong in `.venv`; installing into the tool folder is blocked.
+- **Node:** global packages go into the space.
+
+## 10. VS Code integration
+
+| Command | Effect |
+| --- | --- |
+| WinSpace: Create winspace.yaml | Runs the generator |
+| WinSpace: Start Space | Creates the session space if autostart is off |
+| WinSpace: Renew Space | Replaces it with an empty one (`Ctrl+Alt+R`) |
+| WinSpace: Open Terminal | Asks for the shell: PowerShell 5.1, 7 or `cmd` |
+| WinSpace: Run Tests in Fresh Spaces | All Pester tests in all versions |
+| WinSpace: Show Log | Opens the output channel |
+| WinSpace: Delete Downloaded Archives | Frees disk space |
+
+| Setting (machine scope) | Default | Meaning |
+| --- | --- | --- |
+| `winspace.root` | `%LOCALAPPDATA%\winspace` | Location of spaces and archives |
+| `winspace.mirrors` | empty | Replacement addresses per source |
+
+- **Status bar:** shows the session state; a click opens the menu.
+- **Terminals:** created with `strictEnv: true`, so nothing from the host is added.
+  WinSpace also offers a terminal profile.
+- **Tasks:** provided from `tasks`, run in a pseudoterminal (decision 8). Programs
+  that need a real console, such as interactive menus, belong in a terminal.
+- **Test Explorer:** PowerShell version, file, test. A single test runs its file.
+- **Remote-SSH and Remote Tunnels:** the extension declares `extensionKind: ["workspace"]` and therefore
+  runs on the server. Paths, archives and settings belong to the server. A lost
+  connection must not delete the space while VS Code can still reconnect. Nothing
+  may need a window on the server, because the client can be a browser.
+- **Virtual and untrusted workspaces:** not supported, declared in `package.json`.
+- **Several folders in one window:** each folder with a `winspace.yaml` has its own
+  session.
+
+## 11. Safety
+
+WinSpace is not a security sandbox. Programs run with the rights of the user.
+
+**Running code.** `setup`, `tasks`, modules and tests run only in a trusted
+workspace. A project cannot set mirrors, because those are machine settings.
+
+**Downloads.** HTTPS only, except for mirrors the user configures. Entries in
+archives that lead outside the target folder or are links are rejected.
+
+**Deleting.** All deletions go through one function with these rules:
+
+- A space is deleted only below `spaces` or `trash`, and only if its name has the
+  expected form.
+- A `clean` entry is deleted only if it is a relative path inside the project,
+  Git ignores it, and it contains no tracked files. Otherwise the start stops.
+  The same applies if the project is not a Git repository or Git is not found.
+- The project folder itself and `.git` can never be `clean` entries.
+- Links and junctions are removed, never followed. This is also checked for the
+  folders above an entry.
+
+**Execution policy.** Set to `RemoteSigned` for the started process only. Group
+policies take precedence and are not worked around.
+
+## 12. Errors and logging
+
+Messages say what failed, why, and what to do. Every error has a stable code for
+the documentation and for tests.
+
+| Code | Case | Reaction |
+| --- | --- | --- |
+| `CONFIG_INVALID` | YAML or schema error | Mark the line in the editor |
+| `VERSION_NOT_FOUND` | Version does not exist | Name the version and the source |
+| `TOOL_NOT_AVAILABLE` | Windows PowerShell 5.1 is missing | Explain that this Windows version does not contain it |
+| `DOWNLOAD_FAILED` | Network, proxy, HTTP error | Retry twice, then stop |
+| `CHECKSUM_MISMATCH` | Download was changed | Stop, delete the file |
+| `CLEAN_REFUSED` | A deletion rule is not met | Stop, name the folder and the rule |
+| `SETUP_FAILED` | A command returned an error | Show command, exit code, output |
+| `BLOCKED_BY_POLICY` | AppLocker, execution policy | Name the blocked file |
+| `SPACE_BUSY` | Files are still in use | Retry, then leave it in `trash` |
+
+The log lists versions, the duration of each step and all commands. It never
+contains values of `env` or of proxy variables.
+
+## 13. Testing
+
+| Level | Content | Runs on |
+| --- | --- | --- |
+| Unit | Schema, lock rules, version ranges, environment, deletion rules | Server 2022 and 2025, Linux |
+| Component | Store and spaces with a local server and small archives | Server 2022 and 2025 |
+| Tool | Real downloads and real PowerShell 5.1, 7, Node, Python | Server 2022 and 2025, nightly and before a release |
+| Integration | Extension in a real VS Code: start, renew, terminal, tests, close | Server 2022 and 2025 |
+| Manual | Fresh Windows 11; Server 2022 and 2025 directly, through SSH and through a tunnel; checklist | before a release |
+
+Workflows name `windows-2022` and `windows-2025` instead of `windows-latest`, so a
+change at GitHub does not silently change the matrix. The runners are servers:
+Windows 11 x64 is the system that needs manual tests.
+
+Cases that must always be covered:
+
+- A second run finds nothing from the first: files, modules, variables, caches.
+- Host variables and user modules are not visible.
+- Deletion never leaves the allowed folders: links, `..`, tracked files.
+- Changed download, broken archive, no network, cancel in every step.
+- VS Code was killed: the next start cleans up, foreign folders stay.
+- Paths with spaces, umlauts and long names.
+- Both PowerShell versions give the same result for the sample module.
+
+## 14. Build and release
+
+- **Tools:** TypeScript in strict mode, esbuild for one bundled file, ESLint, the
+  VS Code test tools. Runtime dependencies: a YAML parser, a schema validator and
+  a ZIP reader. Anything further needs a reason in the pull request.
+- **Pull requests:** build, lint, unit, component and integration tests on Windows;
+  the VSIX is attached to the run.
+- **Nightly:** tool tests against the real sources, because these can change
+  without a commit here.
+- **Releases:** a tag builds the VSIX and attaches it to a GitHub release with its
+  checksum. Publishing in the Marketplace is a separate, manually approved step.
+- **Versions:** semantic versioning, `0.x` until M4. `version` in `winspace.yaml`
+  only changes if old files can no longer be read.
+- **Licenses:** MIT. A notice file lists bundled libraries. Tools are downloaded
+  from their publishers and not shipped.
+
+```text
+extension/
+  src/core/          config, lock, store, space, runner, tools
+  src/vscode/        commands, terminals, tasks, tests
+  scripts/           PowerShell scripts that run in a space
+  test/
+schema/winspace.schema.json
+examples/            powershell-module, node-app, python-app
+docs/
+.github/workflows/   ci.yml, nightly.yml, release.yml
+```
+
+## 15. Risks
+
+| Risk | Effect | Response |
+| --- | --- | --- |
+| The prototypes never ran on Windows | Basic assumptions may be wrong | M0 comes before any new feature |
+| Unpacking and antivirus scans slow the start | Users turn WinSpace off | Measure in M0; fall back to a shared read-only tool folder |
+| Windows PowerShell 5.1 disappears from later Windows versions | Projects for 5.1 cannot run there | It stays in Windows 11 26H2 and Server 2025; clear error elsewhere |
+| Tests on a shared server change registry or services | Other users are affected | Document: use development servers, never production |
+| Servers without internet access | Tools cannot be loaded | Mirrors (2.9) and a proxy; clear message |
+| Remote connections behave differently from a local window | Spaces are lost or stay behind | Check early in M0, own package in M1 |
+| AppLocker blocks programs in `%LOCALAPPDATA%` | Unusable in some companies | `winspace.root` can point elsewhere; clear message |
+| Files in use prevent deletion | Leftovers, failed renew | End processes first, move to `trash`, finish later |
+| Child processes see user modules | Tests are less isolated | Examine in M1, document the rest |
+| A source changes its layout or address | New projects cannot start | Nightly tests, mirrors, lock file keeps addresses |
+| The PowerShell debugger cannot be connected | Less convenient work | Examine first in M3; breakpoints in the terminal remain |
+| `clean` deletes something important | Loss of data | Rules in section 11, tests before use |
+
+## 16. Milestones
+
+| Milestone | Done when |
+| --- | --- |
+| M0 Proof | The existing prototype passes in GitHub Actions on Windows Server 2022 and 2025 with 5.1 and 7, and the start time is measured |
+| M1 Core | PowerShell projects run entirely from `winspace.yaml` |
+| M2 Tools | Node, Python and Git work, including `clean` and `setup` |
+| M3 Comfort | The debugger is connected and isolated tests cover Node and Python |
+| M4 Release | Documentation and the VSIX are published |
+
+A milestone starts only when the one before it is done. If M0 misses the start
+time targets, decision 2 is reviewed before M1.

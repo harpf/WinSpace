@@ -1,0 +1,21 @@
+---
+paths:
+  - "**/*.ps1"
+  - "**/*.psm1"
+  - "**/*.psd1"
+---
+
+# PowerShell
+
+- Scripts must run in Windows PowerShell 5.1 and PowerShell 7. Avoid 7-only
+  syntax: `??`, `?.`, ternary, `&&`, `||`, `ForEach-Object -Parallel`.
+- Save scripts with non-ASCII characters as UTF-8 with BOM. 5.1 reads UTF-8
+  without BOM as ANSI.
+- Set `PSModulePath` inside the started process. PowerShell adds user and system
+  folders at startup, so setting it beforehand is not enough.
+- Start processes with `-NoProfile`.
+- Do not use `Install-Module` in a space: it writes to the real user profile.
+- Enable TLS 1.2 before downloading in 5.1.
+- Keep paths short. 5.1 can fail beyond 260 characters.
+- Tests use Pester 5. Do not leak helper variables or preference variables into
+  the scope the tests run in.

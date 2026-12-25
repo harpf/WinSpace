@@ -1,0 +1,67 @@
+# WinSpace
+
+Disposable development environments for Windows, driven from VS Code. A project
+describes its tools, dependencies and setup in `winspace.yaml`; opening the
+project creates a fresh space from it.
+
+## Status
+
+The repository holds no product code yet. Two prototypes exist outside of it and
+are to be merged here:
+
+- **PS Space**: VS Code extension (plain JavaScript) with PowerShell scripts.
+  Creates and deletes spaces, runs Pester through the Test Explorer.
+- **modenv**: Go CLI. Downloads pinned tools, verifies SHA-256, writes a lock file.
+
+The current milestone is M0. Packages are listed in `docs/work-packages.md`; work
+on one at a time and in order. Update this section and add build and test
+commands as soon as code lands.
+
+## Requirements
+
+- Native Windows only. Never depend on WSL, Linux, Docker or admin rights.
+- Platforms: Windows 11 and Windows Server 2022 and 2025, x64. On servers the
+  extension must work directly, through Remote-SSH and through Remote Tunnels,
+  including browser clients.
+- A space always starts empty. Nothing from an earlier session or from the
+  user's profile may reach it: no module caches, no `PSModulePath` entries, no
+  leftover packages, no `TEMP` files.
+- Windows PowerShell 5.1 and PowerShell 7 are both first-class.
+- General purpose: PowerShell is one tool module beside Node, Python and
+  Git. Go follows after version 1.
+- `winspace.yaml` is the only file users configure. WinSpace can generate it, and
+  writes `winspace.lock` itself.
+- WinSpace is not a security sandbox. Never describe it as one.
+
+## Decisions
+
+`docs/technical-plan.md` is binding. Ask before deviating from it, and record
+changed decisions there. In short:
+
+- One space per session, shared by terminals and tasks. Test runs get their own.
+- Tool archives stay on disk after verification and are unpacked for every
+  space. Packages are always downloaded again.
+- Work happens in the project folder. Folders under `clean` are removed at start.
+- Workflows use `windows-2022` and `windows-2025`, not `windows-latest`.
+- The extension is written in TypeScript. Version 1 has no CLI.
+- Tasks run in a pseudoterminal owned by WinSpace, not as VS Code process tasks.
+- `winspace.yaml` accepts exact versions only.
+- Messages are in English; German follows in M4. No telemetry.
+
+## Planned layout
+
+- `extension/` VS Code extension
+- `schema/` JSON schema for `winspace.yaml`
+- `examples/` sample projects, also used by the tests
+- `docs/` technical plan and user documentation
+
+## Working rules
+
+- Code, comments, commit messages and documentation are in English.
+- Work on a branch; do not commit to `main` directly.
+- Pin exact versions and verify checksums of everything WinSpace downloads.
+- Delete only inside a space's own folder or `clean` entries that pass the checks
+  in the plan. Never follow links while deleting.
+- Setup commands run project code: only run them in a trusted VS Code workspace.
+- Say so when something was not tested on Windows. Linux results do not cover
+  Windows PowerShell 5.1.
