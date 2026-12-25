@@ -46,7 +46,7 @@ powershell:
   module: MyModule/MyModule.psd1
   systemModules: all        # or a list of the only ones allowed
   dependencies:
-    Pester: "5.7.1"
+    Pester: "6.3.0"
 ```
 
 All entries, sources for private modules and more examples are in the

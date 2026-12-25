@@ -8,7 +8,9 @@ import { runPester } from "../../src/core/pester.ts";
 
 const scripts = path.resolve(import.meta.dirname, "../../scripts");
 
-for (const [pester, version] of [["5.7.1", "5.1"], ["5.7.1", "7.6.11"], ["4.10.1", "5.1"], ["4.10.1", "7.6.11"]] as const) {
+const pester = "6.3.0";
+
+for (const version of ["5.1", "7.6.11"]) {
   it(`Pester ${pester} in PowerShell ${version} reports all kinds of results`, { skip: process.platform !== "win32" }, async () => {
     const tmp = await fs.realpath(await fs.mkdtemp(path.join(tmpdir(), "ws ä-")));
     try {
@@ -28,6 +30,9 @@ for (const [pester, version] of [["5.7.1", "5.1"], ["5.7.1", "7.6.11"], ["4.10.1
   }
   It 'skips' -Skip { }
   Context 'inner' { It 'has a case <n>' -TestCases @{ n = 1 }, @{ n = 2 } { param($n) $n | Should -BeGreaterThan 0 } }
+  It 'fails in the new way' {
+    'a' | Should-Be 'b'
+  }
   It 'calls the module' { Import-Module App; Get-App }
   It 'sees no helpers' { $ErrorActionPreference | Should -Be 'Continue'; Get-Variable SystemModules -ErrorAction SilentlyContinue | Should -Be $null }
 }`),
@@ -40,9 +45,10 @@ for (const [pester, version] of [["5.7.1", "5.1"], ["5.7.1", "7.6.11"], ["4.10.1
       const seen = JSON.stringify(report, null, 1) + output;
       const of = (file: number) => report.tests.filter((t) => t.file.toLowerCase() === files[file]?.toLowerCase());
       const kinds = new Map(of(0).map((t) => [t.name, t.result]));
-      assert.deepEqual([...kinds], [["A.passes", "passed"], ["A.fails", "failed"], ["A.skips", "skipped"], ["A.inner.has a case 1", "passed"], ["A.inner.has a case 2", "passed"], ["A.calls the module", "failed"], ["A.sees no helpers", "passed"]]
+      assert.deepEqual([...kinds], [["A.passes", "passed"], ["A.fails", "failed"], ["A.skips", "skipped"], ["A.inner.has a case 1", "passed"], ["A.inner.has a case 2", "passed"], ["A.fails in the new way", "failed"], ["A.calls the module", "failed"], ["A.sees no helpers", "passed"]]
         .sort((a, b) => [...kinds.keys()].indexOf(a[0] ?? "") - [...kinds.keys()].indexOf(b[0] ?? "")), seen);
-      assert.deepEqual(of(0).find((t) => t.name === "A.fails")?.failedAt, { file: files[0], line: 4 }, seen);
+      assert.equal(of(0).find((t) => t.name === "A.fails")?.failedAt, 4, seen);
+      assert.equal(of(0).find((t) => t.name === "A.fails in the new way")?.failedAt, 9, seen);
       const thrown = of(0).find((t) => t.name === "A.calls the module")?.message ?? "";
       assert.match(thrown, /from the module/, seen);
       assert.ok(thrown.includes(path.join(project, "App", "App.psm1")), seen);

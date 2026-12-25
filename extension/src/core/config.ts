@@ -7,6 +7,10 @@ import { parseCleanPath, parseProjectPath } from "./projectPath.ts";
 export const CONFIG_FILE = "winspace.yaml";
 /** Name of the built-in repository. */
 export const GALLERY = "PSGallery";
+/** WinSpace supports only the newest generation of Pester, decision 17 of the technical plan. */
+const PESTER_MAJOR = "6";
+/** For messages and new files. */
+export const PESTER_EXAMPLE = "6.3.0";
 
 export type ModuleSource = { kind: "repository"; repository: string } | { kind: "path"; path: string };
 
@@ -311,6 +315,10 @@ function checkRules(raw: RawConfig, report: Report): void {
   const dependencies = ps?.dependencies ?? {};
   uniqueNames(Object.keys(dependencies), ["powershell", "dependencies"], report);
   for (const [name, d] of Object.entries(dependencies)) {
+    const version = typeof d === "string" ? d : d.version;
+    if (name.toLowerCase() === "pester" && version.split(".")[0] !== PESTER_MAJOR) {
+      report(["powershell", "dependencies", name, ...(typeof d === "string" ? [] : ["version"])], `WinSpace supports only Pester ${PESTER_MAJOR}, for example "${PESTER_EXAMPLE}", but not ${version}.`);
+    }
     if (typeof d === "string") continue;
     const at = ["powershell", "dependencies", name];
     if (d.path !== undefined && d.repository !== undefined) report(at, `"${name}" can have either "path" or "repository", not both.`, "key");

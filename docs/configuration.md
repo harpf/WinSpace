@@ -50,7 +50,7 @@ powershell:
     company: https://pkgs.dev.azure.com/org/project/_packaging/feed/nuget/v3/index.json
     share: \\server\psrepository
   dependencies:
-    Pester: "5.7.1"
+    Pester: "6.3.0"
     Company.Tools:
       version: "2.0.0"
       repository: company
@@ -160,7 +160,7 @@ tools:
 powershell:
   systemModules: [Dism]
   dependencies:
-    Pester: "5.7.1"
+    Pester: "6.3.0"
 ```
 
 With a list, a module is available only if it is under `systemModules` or
@@ -176,7 +176,7 @@ Three modules are always there, because PowerShell does not work without them:
 
 | Form | Source |
 | --- | --- |
-| `Pester: "5.7.1"` | PowerShell Gallery |
+| `Pester: "6.3.0"` | PowerShell Gallery |
 | `version` and `repository` | a repository from `repositories`, or `PSGallery` |
 | `version` and `path` | a folder with the module |
 
@@ -248,8 +248,10 @@ the active profile. Single tests appear after their first run.
 
 - **Every run gets a new space for each version** and deletes it afterwards. It does not
   touch the space of your terminals. The versions run one after the other.
-- **Pester must be listed** under `powershell.dependencies`. Versions 5 and 4 work; tested
-  are 5.7.1 and 4.10.1.
+- **Pester must be listed** under `powershell.dependencies`. WinSpace supports only the
+  newest generation, **Pester 6**, tested with 6.3.0. Other versions are marked as an error
+  in the editor. Pester 6 needs Windows PowerShell 5.1 or PowerShell 7.4 and later. The
+  Pester project describes the [changes from version 5](https://github.com/pester/Pester/releases/tag/6.0.0).
 - **The module of the project** is copied into the space. `Import-Module MyModule` loads this
   copy. Folders such as `.git`, `node_modules` and links are not copied. A test that loads
   the module by a path, for example `$PSScriptRoot\..\MyModule.psd1`, uses the project folder.
@@ -259,7 +261,7 @@ the active profile. Single tests appear after their first run.
 
 ## Profiles
 
-A profile is a variant of the project, for example "only 5.1" or "with an older Pester". It
+A profile is a variant of the project, for example "only 5.1" or "with another version of a module". It
 is a file beside `winspace.yaml` named `winspace.<name>.yaml` and contains **only the
 differences**:
 
@@ -273,7 +275,7 @@ tools:
 powershell:
   module:                 # no value: removed in this profile
   dependencies:
-    Pester: "4.10.1"      # other version, all other modules stay
+    Pester: "6.2.0"       # other version, all other modules stay
 ```
 
 | In the profile | Effect |
@@ -326,7 +328,7 @@ powershell:
   module: MyModule/MyModule.psd1
   tests: tests
   dependencies:
-    Pester: "5.7.1"
+    Pester: "6.3.0"
 ```
 
 Node application:
@@ -390,7 +392,8 @@ passes its schema on to it. The checks also work without it.
 
 | Message | What to do |
 | --- | --- |
-| `Tests need Pester. Add it to ...` | Add `Pester: "5.7.1"` under `powershell.dependencies` |
+| `WinSpace supports only Pester 6 ...` | Enter a version 6, for example `"6.3.0"`, and adapt the tests if necessary |
+| `Tests need Pester. Add it to ...` | Add `Pester: "6.3.0"` under `powershell.dependencies` |
 | `PowerShell ... ended without a result` | A test probably called `exit`; look at the output of the run |
 | `This version of WinSpace does not support: ...` | Remove the entry for now, see the state of development above |
 | `must be in quotes: "3.1"` | Write the version you mean in quotes, for example `"3.10.11"` |

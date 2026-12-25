@@ -144,7 +144,7 @@ export class TestExplorer implements vscode.Disposable {
       counts.set(t.name, n);
       const id = `${t.name}|${n}`;
       const item = file.children.get(id) ?? this.controller.createTestItem(id, n > 1 ? `${t.name} (${n})` : t.name, uri);
-      if (t.line !== undefined) item.range = new vscode.Range(t.line - 1, 0, t.line - 1, 0);
+      item.range = new vscode.Range(t.line - 1, 0, t.line - 1, 0);
       items.push(item);
       results.push(() => {
         if (t.result === "passed") testRun.passed(item, t.milliseconds);
@@ -152,8 +152,7 @@ export class TestExplorer implements vscode.Disposable {
         else {
           failed = true;
           const message = new vscode.TestMessage(t.message ?? "Failed");
-          const at = t.failedAt ?? (t.line !== undefined ? { file: uri.fsPath, line: t.line } : undefined);
-          if (at) message.location = new vscode.Location(vscode.Uri.file(at.file), new vscode.Position(at.line - 1, 0));
+          message.location = new vscode.Location(uri, new vscode.Position((t.failedAt ?? t.line) - 1, 0));
           testRun.failed(item, message, t.milliseconds);
         }
       });

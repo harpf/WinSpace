@@ -98,6 +98,6 @@
     "name": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]*$", "x-expected": "letters, digits, dot, underscore and hyphen" },
     "moduleName": { "type": "string", "pattern": "^[A-Za-z0-9_][A-Za-z0-9._-]*$", "x-expected": "a module name" },
     "toolVersion": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+$", "x-expected": "an exact version such as \"22.11.0\"" },
-    "moduleVersion": { "type": "string", "pattern": "^\\d+(\\.\\d+){1,3}(-[A-Za-z0-9.]+)?$", "x-expected": "an exact version such as \"5.7.1\"" }
+    "moduleVersion": { "type": "string", "pattern": "^\\d+(\\.\\d+){1,3}(-[A-Za-z0-9.]+)?$", "x-expected": "an exact version such as \"2.2.5\"" }
   }
 }

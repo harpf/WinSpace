@@ -31,7 +31,7 @@ describe("valid configuration", () => {
       const blocks = [...text.matchAll(/```yaml\n([\s\S]*?)```/g)].map((m) => m[1] ?? "");
       assert.ok(blocks.length > 0);
       for (const block of blocks.filter((b) => b.startsWith("# winspace."))) {
-        const all = `${base}${tools}powershell:\n  module: A/A.psd1\n  dependencies:\n    Pester: "5.7.1"\n`;
+        const all = `${base}${tools}powershell:\n  module: A/A.psd1\n  dependencies:\n    Pester: "6.3.0"\n`;
         assert.deepEqual(parseProfile(block, all).problems, [], block);
       }
       for (const block of blocks.filter((b) => !b.startsWith("# winspace."))) assert.deepEqual(problems(block.startsWith("version:") ? block : base + tools + block), [], block);
@@ -54,6 +54,13 @@ describe("valid configuration", () => {
     assert.deepEqual([...names].filter((n) => !reference.includes(`\`${n}\``)), []);
   });
 
+  it("accepts only the supported generation of Pester", () => {
+    const at = (entry: string) => `${base}${tools}powershell:\n  dependencies:\n    ${entry}\n`;
+    assert.deepEqual(problems(at('Pester: "6.0.0"')), []);
+    for (const old of ["3.4.0", "4.10.1", "5.8.0"]) expectOne(at(`pester: "${old}"`), "7:13", /only Pester 6/);
+    expectOne(at('Pester: { version: "5.8.0" }'), "7:24", /only Pester 6/);
+  });
+
   it("knows all sources of modules", () => {
     const { config } = parseConfig(`${base}${tools}powershell:
   systemModules: [Dism]
@@ -61,13 +68,13 @@ describe("valid configuration", () => {
     Company: https://example.com/v3/index.json
     share: \\\\server\\repo
   dependencies:
-    Pester: "5.7.1"
+    Pester: "6.3.0"
     A: { version: "2.0.0", repository: company }
     B: { version: "1.4.0-beta1", path: '..\\B' }
     C: { version: "1.0", repository: psgallery }
 `);
     assert.deepEqual(config?.powershell.dependencies, [
-      { name: "Pester", version: "5.7.1", source: { kind: "repository", repository: "PSGallery" } },
+      { name: "Pester", version: "6.3.0", source: { kind: "repository", repository: "PSGallery" } },
       { name: "A", version: "2.0.0", source: { kind: "repository", repository: "Company" } },
       { name: "B", version: "1.4.0-beta1", source: { kind: "path", path: "..\\B" } },
       { name: "C", version: "1.0", source: { kind: "repository", repository: "PSGallery" } },
@@ -129,7 +136,7 @@ describe("rules between entries", () => {
   it("name of the gallery", () => expectOne(`${base}${tools}powershell:\n  repositories:\n    psgallery: https://x\n`, "7:5", /built-in/));
   it("names that differ only in case", () => {
     expectOne(`${base}env:\n  Path1: a\n  PATH1: b\n`, "5:3", /twice/);
-    expectOne(`${base}${tools}powershell:\n  dependencies:\n    pester: "5.7.1"\n    Pester: "5.7.1"\n`, "8:5", /twice/);
+    expectOne(`${base}${tools}powershell:\n  dependencies:\n    pester: "6.3.0"\n    Pester: "6.3.0"\n`, "8:5", /twice/);
   });
   it("unknown placeholder", () => expectOne(`${base}env:\n  A: \${home}/x\n`, "4:6", /\$\{home\}/));
   it("folders that must never be cleaned", () => {

@@ -22,7 +22,7 @@ powershell:
   repositories:
     company: https://example.com/v3/index.json
   dependencies:
-    Pester: "5.7.1"
+    Pester: "6.3.0"
     Company.Tools: { version: "2.0.0", repository: company }
 env:
   MODE: dev
@@ -43,8 +43,8 @@ describe("profile", () => {
   });
 
   it("changes single entries of groups and keeps the others", () => {
-    const c = profile("powershell:\n  dependencies:\n    Pester: \"4.10.1\"\n    Extra: \"1.0.0\"\nenv:\n  MODE: test\n");
-    assert.deepEqual(c.powershell.dependencies.map((d) => `${d.name} ${d.version}`).sort(), ["Company.Tools 2.0.0", "Extra 1.0.0", "Pester 4.10.1"]);
+    const c = profile("powershell:\n  dependencies:\n    Pester: \"6.2.0\"\n    Extra: \"1.0.0\"\nenv:\n  MODE: test\n");
+    assert.deepEqual(c.powershell.dependencies.map((d) => `${d.name} ${d.version}`).sort(), ["Company.Tools 2.0.0", "Extra 1.0.0", "Pester 6.2.0"]);
     assert.deepEqual(c.env, { KEEP: "1", MODE: "test" });
     assert.equal(c.powershell.module, "App/App.psd1");
   });
@@ -59,7 +59,7 @@ describe("profile", () => {
   });
 
   it("treats upper and lower case as the same name", () => {
-    const c = profile("powershell:\n  dependencies:\n    pester: \"4.10.1\"\nenv:\n  mode: x\n");
+    const c = profile("powershell:\n  dependencies:\n    pester: \"6.2.0\"\nenv:\n  mode: x\n");
     assert.equal(c.powershell.dependencies.filter((d) => d.name.toLowerCase() === "pester").length, 1);
     assert.deepEqual(c.env, { KEEP: "1", mode: "x" });
   });
@@ -115,11 +115,11 @@ describe("files", () => {
 
   it("keeps a lock file for each profile and starts with the entries of winspace.lock", async () => {
     const entry = (version: string) => ({ version, url: `https://example.com/${version}`, sha256: "a".repeat(64) });
-    await writeLock(project, { tools: { powershell: entry("7.6.11") }, powershellModules: { Pester: { ...entry("5.7.1"), repository: "x" } } });
-    await writeLock(project, { ...emptyLock(), powershellModules: { Pester: { ...entry("4.10.1"), repository: "x" } } }, "old");
+    await writeLock(project, { tools: { powershell: entry("7.6.11") }, powershellModules: { Pester: { ...entry("6.3.0"), repository: "x" } } });
+    await writeLock(project, { ...emptyLock(), powershellModules: { Pester: { ...entry("6.2.0"), repository: "x" } } }, "old");
     const lock = await readLock(project, "old");
-    assert.deepEqual([lock.tools.powershell?.version, lock.powershellModules.Pester?.version], ["7.6.11", "4.10.1"]);
-    assert.equal((await readLock(project)).powershellModules.Pester?.version, "5.7.1");
+    assert.deepEqual([lock.tools.powershell?.version, lock.powershellModules.Pester?.version], ["7.6.11", "6.2.0"]);
+    assert.equal((await readLock(project)).powershellModules.Pester?.version, "6.3.0");
     assert.deepEqual((await fs.readdir(project)).sort(), ["winspace.lock", "winspace.old.lock"]);
     await assert.rejects(deleteDraft(project, "winspace.old.lock"), code("DELETE_REFUSED"));
   });

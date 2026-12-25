@@ -48,15 +48,15 @@ describe("copyModule", () => {
 });
 
 describe("report of Pester", () => {
-  const raw = { file: "a", line: 3, name: "x", result: "Passed", duration: 1.5, message: "", errorFile: "", errorLine: 0 };
+  const raw = { file: "a", line: 3, name: "x", result: "Passed", duration: 1.5, message: "", errorLine: 0 };
   it("is translated", () => {
     const { tests, errors } = parseReport(`\uFEFF${JSON.stringify({
       error: null, errors: [{ file: "a", message: "m" }],
-      tests: [raw, { ...raw, line: 0, result: "Failed", message: "bad", errorFile: "a", errorLine: 4 }, { ...raw, result: "Pending" }],
+      tests: [raw, { ...raw, result: "Failed", message: "bad", errorLine: 4 }, { ...raw, result: "Inconclusive" }],
     })}`);
     assert.deepEqual(tests, [
       { file: "a", line: 3, name: "x", result: "passed", milliseconds: 1.5 },
-      { file: "a", name: "x", result: "failed", milliseconds: 1.5, message: "bad", failedAt: { file: "a", line: 4 } },
+      { file: "a", line: 3, name: "x", result: "failed", milliseconds: 1.5, message: "bad", failedAt: 4 },
       { file: "a", line: 3, name: "x", result: "skipped", milliseconds: 1.5 },
     ]);
     assert.equal(errors.length, 1);
@@ -68,13 +68,13 @@ it("tests without Pester in winspace.yaml are refused with a hint", async () => 
   await fs.writeFile(path.join(project, "winspace.yaml"), "version: 1\nname: x\ntools:\n  powershell: [\"5.1\"]\n");
   const run = runPester({ project, profile: "", root, scripts: "", http: new HttpClient(), log: () => undefined, version: "5.1", files: [] },
     { signal: new AbortController().signal, onOutput: () => undefined, onStep: () => undefined });
-  await assert.rejects(run, code("MODULE_NOT_LISTED", /Pester: "5\.7\.1"/));
+  await assert.rejects(run, code("MODULE_NOT_LISTED", /Pester: "6\.3\.0"/));
 });
 
 it("extendLock keeps entries that a test run does not use", async () => {
   const entry = (version: string) => ({ version, url: `https://example.com/${version}`, sha256: "a".repeat(64) });
   await writeLock(project, { tools: { powershell: entry("7.6.11") }, powershellModules: {} });
-  assert.equal(await extendLock(project, { tools: {}, powershellModules: { Pester: entry("5.7.1") } }), true);
-  assert.equal(await extendLock(project, { tools: {}, powershellModules: { Pester: entry("5.7.1") } }), false);
-  assert.deepEqual(await readLock(project), { tools: { powershell: entry("7.6.11") }, powershellModules: { Pester: entry("5.7.1") } });
+  assert.equal(await extendLock(project, { tools: {}, powershellModules: { Pester: entry("6.3.0") } }), true);
+  assert.equal(await extendLock(project, { tools: {}, powershellModules: { Pester: entry("6.3.0") } }), false);
+  assert.deepEqual(await readLock(project), { tools: { powershell: entry("7.6.11") }, powershellModules: { Pester: entry("6.3.0") } });
 });

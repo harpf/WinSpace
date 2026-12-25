@@ -89,6 +89,7 @@ outside the scope.
 | 16 | Accepted | A project can have profiles: `winspace.<name>.yaml` with only the differences to `winspace.yaml`. | Requested by the project owner. |
 | 16a | Accepted | Each profile has its own lock file. It starts with the entries of `winspace.lock`. | Profiles use different versions at the same time and must not remove each other's entries. |
 | 16b | Accepted | Personal templates and the list of known projects are on the computer. Templates are copied into a project, not linked. | A project must stay complete without the computer of one person. |
+| 17 | Accepted | Only the newest generation of Pester is supported, at the moment 6.x. Others are an error in `winspace.yaml`. A new version of WinSpace replaces the generation when a newer one appears. | Requested by the project owner. The exact version stays pinned (decision 9); the generator fills in the newest one. |
 
 ## 3. Architecture
 
@@ -208,7 +209,7 @@ powershell:
   tests: tests
   systemModules: all        # or a list: [Dism, Microsoft.PowerShell.Archive]
   dependencies:
-    Pester: "5.7.1"
+    Pester: "6.3.0"
 
 clean:
   - node_modules
@@ -304,7 +305,7 @@ powershell:
     company: https://pkgs.dev.azure.com/org/project/_packaging/feed/nuget/v3/index.json
     share: \\server\psrepository
   dependencies:
-    Pester: "5.7.1"                 # PowerShell Gallery
+    Pester: "6.3.0"                 # PowerShell Gallery
     Company.Tools:                  # another repository
       version: "2.0.0"
       repository: company
@@ -383,7 +384,7 @@ JSON, written by WinSpace, sorted by name so that changes stay readable.
     "node": { "version": "22.11.0", "url": "https://...", "sha256": "..." }
   },
   "powershellModules": {
-    "Pester": { "version": "5.7.1", "repository": "https://...", "url": "https://...", "sha256": "..." },
+    "Pester": { "version": "6.3.0", "repository": "https://...", "url": "https://...", "sha256": "..." },
     "Company.Common": { "version": "1.4.0", "path": "..\\Company.Common", "sha256": "..." }
   }
 }
@@ -439,8 +440,7 @@ two versions follow one another, because tests may write to the project folder.
 
 The modules are the same ones as in a session of the profile. A test run adds missing
 entries to the lock file but removes none. Pester must be named in the configuration;
-versions 5 and 4 are started in different ways. Pester 4 does not report the file of a
-test, so its files run one by one.
+only generation 6 is supported (decision 17).
 
 ### Isolated tests for other tools (M3)
 

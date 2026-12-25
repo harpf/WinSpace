@@ -1,5 +1,6 @@
 import * as fs from "node:fs/promises";
 import * as path from "node:path";
+import { PESTER_EXAMPLE } from "./config.ts";
 import { WinSpaceError } from "./errors.ts";
 import { testArguments } from "./powershell.ts";
 import { prepareSpace, readConfig, type PrepareInput } from "./prepare.ts";
@@ -8,14 +9,14 @@ import { profileFile } from "./profiles.ts";
 
 export interface TestResult {
   file: string;
-  /** Counts from 1. Pester 4 does not report it. */
-  line?: number;
+  /** Counts from 1. */
+  line: number;
   name: string;
   result: "passed" | "failed" | "skipped";
   milliseconds: number;
   message?: string;
-  /** Where the test failed, for example in the middle of a longer test. */
-  failedAt?: { file: string; line: number };
+  /** Line of the file where the test failed, for example in the middle of a longer test. */
+  failedAt?: number;
 }
 
 export interface TestReport {
@@ -40,7 +41,7 @@ export async function runPester(input: TestRunInput, { signal, onOutput, onStep 
   const { project, profile, scripts, log, version, files } = input;
   const { powershell } = await readConfig(project, profile);
   const listed = powershell.dependencies.some((d) => d.name.toLowerCase() === "pester");
-  if (!listed) throw new WinSpaceError("MODULE_NOT_LISTED", `Tests need Pester. Add it to ${profileFile(profile)} under "powershell.dependencies", for example Pester: "5.7.1".`);
+  if (!listed) throw new WinSpaceError("MODULE_NOT_LISTED", `Tests need Pester. Add it to ${profileFile(profile)} under "powershell.dependencies", for example Pester: "${PESTER_EXAMPLE}".`);
   const { space, shells: [shell] } = await prepareSpace({ ...input, test: version }, { signal, onStep });
   try {
     if (!shell) throw new Error(`PowerShell ${version} is missing in the space.`);
@@ -63,14 +64,14 @@ function pointToProject(report: TestReport, modules: string, module: string): Te
   const original = path.dirname(module) + path.sep;
   const fix = (text: string) => text.replaceAll(copy, original);
   return {
-    tests: report.tests.map((t) => ({ ...t, ...(t.message !== undefined && { message: fix(t.message) }), ...(t.failedAt && { failedAt: { ...t.failedAt, file: fix(t.failedAt.file) } }) })),
+    tests: report.tests.map((t) => (t.message === undefined ? t : { ...t, message: fix(t.message) })),
     errors: report.errors.map((e) => ({ ...e, message: fix(e.message) })),
   };
 }
 
 interface RawReport {
   error: string | null;
-  tests: { file: string; line: number; name: string; result: string; duration: number; message: string; errorFile: string; errorLine: number }[];
+  tests: { file: string; line: number; name: string; result: string; duration: number; message: string; errorLine: number }[];
   errors: { file: string; message: string }[];
 }
 
@@ -80,13 +81,13 @@ export function parseReport(text: string): TestReport {
   return {
     tests: raw.tests.map((t) => ({
       file: t.file,
-      ...(t.line > 0 && { line: t.line }),
+      line: t.line,
       name: t.name,
-      // Pester also knows Pending, Inconclusive and NotRun
+      // Pester also knows Inconclusive
       result: t.result === "Passed" ? "passed" : t.result === "Failed" ? "failed" : "skipped",
       milliseconds: t.duration,
       ...(t.message && { message: t.message }),
-      ...(t.errorLine > 0 && t.errorFile && { failedAt: { file: t.errorFile, line: t.errorLine } }),
+      ...(t.errorLine > 0 && { failedAt: t.errorLine }),
     })),
     errors: raw.errors,
   };

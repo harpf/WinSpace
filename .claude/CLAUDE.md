@@ -8,8 +8,9 @@ project creates a fresh space from it.
 
 `extension/` holds the new extension. It checks `winspace.yaml`, creates a space with
 PowerShell 5.1, 7 and modules from the Gallery for each profile, opens terminals in
-it and runs Pester tests in spaces of their own. Valid settings that are not built yet stop the start with `NOT_SUPPORTED`; remove them from `unsupported`
-in `prepare.ts` when they are built. `prototype/` holds the old PS Space prototype
+it and runs Pester tests in spaces of their own. Valid settings that are not built yet stop
+the start with `NOT_SUPPORTED`; remove them from `unsupported` in `prepare.ts` when they are
+built. `prototype/` holds the old PS Space prototype
 (JavaScript, German messages) as a reference; do not develop it further.
 
 Done: 0.1 to 0.3, 1.1 to 1.11, 1.21. Open: 0.4, a manual test by the project owner, see
@@ -56,6 +57,7 @@ changed decisions there. In short:
 - The extension is written in TypeScript. Version 1 has no CLI.
 - Tasks run in a pseudoterminal owned by WinSpace, not as VS Code process tasks.
 - `winspace.yaml` accepts exact versions only.
+- Only the newest generation of Pester is supported, at the moment 6.x.
 - `powershell.systemModules` is `all` or a list. With a list, nothing else may be
   available except the three core modules.
 - PowerShell modules come from the Gallery, other repositories (NuGet v2, v3, folder)

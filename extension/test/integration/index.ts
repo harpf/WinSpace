@@ -119,7 +119,7 @@ async function spaces(project: Project, uri: vscode.Uri, step: (text: string) =>
     assert.ok(prompt?.startsWith(`[Space PS ${version}] `), text);
     assert.equal(readLine, "True", text);
     assert.equal(cwd?.toLowerCase(), project.folder.uri.fsPath.toLowerCase());
-    assert.equal(pester, "5.7.1"); // the runners have other versions installed
+    assert.equal(pester, "6.3.0"); // the runners have other versions installed
     step(`terminal with PowerShell ${version}`);
   }
   const cmd = await inTerminal(project, "cmd", (out) => `(echo %WINSPACE%& echo END)> "${out}"`);
@@ -176,7 +176,7 @@ async function profiles(project: Project, browser: Browser, step: (text: string)
   const base = project.session("").prepared?.space;
   assert.ok(base);
   const file = project.file("old").fsPath;
-  await fs.writeFile(file, "version: 1\ntools:\n  powershell: [\"5.1\"]\npowershell:\n  dependencies:\n    Pester: \"4.10.1\"\n");
+  await fs.writeFile(file, "version: 1\ntools:\n  powershell: [\"5.1\"]\npowershell:\n  dependencies:\n    Pester: \"6.2.0\"\n");
   await until("profile is found", () => project.profiles.includes("old"));
 
   const editor = await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(file));
@@ -193,15 +193,15 @@ async function profiles(project: Project, browser: Browser, step: (text: string)
   assert.equal(base.disposed, false);
   const pester = (out: string) => `[IO.File]::WriteAllText('${out}', "$((Get-Module -ListAvailable Pester).Version -join ',')|$(prompt)|END")`;
   const [mine, prompt] = (await inTerminal(project, "5.1", pester, "old")).split("|");
-  assert.equal(mine, "4.10.1");
+  assert.equal(mine, "6.2.0");
   assert.match(prompt ?? "", /^\[Space old PS 5\.1\] /);
-  assert.equal((await inTerminal(project, "5.1", pester)).split("|")[0], "5.7.1");
+  assert.equal((await inTerminal(project, "5.1", pester)).split("|")[0], "6.3.0");
   step("two profiles run side by side with different versions of a module");
 
   const list = await entries(browser);
   assert.deepEqual(list.map(([, i]) => `${text(i.label)}: ${text(i.description)}`), ["default: ready", "old: active · ready"]);
   const inside = (await entries(browser, list[1]?.[0])).map(([, i]) => `${text(i.label)}: ${text(i.description)}`);
-  assert.deepEqual(inside, ["PowerShell 5.1: ", "Pester: 4.10.1 · instead of 5.7.1", "A: variable", "PowerShell 7.6.11: not in this profile"]);
+  assert.deepEqual(inside, ["PowerShell 5.1: ", "Pester: 6.2.0 · instead of 6.3.0", "A: variable", "PowerShell 7.6.11: not in this profile"]);
   step("the view shows profiles and their differences");
 
   const open = vscode.window.terminals.length;
@@ -214,8 +214,8 @@ async function profiles(project: Project, browser: Browser, step: (text: string)
   await fs.access(base.paths.root);
   step("one profile ends, the other keeps running");
 
-  assert.match(await fs.readFile(path.join(project.folder.uri.fsPath, "winspace.old.lock"), "utf8"), /4\.10\.1/);
-  assert.doesNotMatch(await fs.readFile(path.join(project.folder.uri.fsPath, "winspace.lock"), "utf8"), /4\.10\.1/);
+  assert.match(await fs.readFile(path.join(project.folder.uri.fsPath, "winspace.old.lock"), "utf8"), /6\.2\.0/);
+  assert.doesNotMatch(await fs.readFile(path.join(project.folder.uri.fsPath, "winspace.lock"), "utf8"), /6\.2\.0/);
   step("each profile has its lock file");
 }
 
@@ -307,5 +307,5 @@ async function pesterOfProfile(project: Project, explorer: TestExplorer, step: (
   assert.deepEqual(found.filter((f) => !f.includes("file ")).sort(), DEMO.filter((d) => !d.startsWith("file")).sort(), `${found.join("\n")}\n${output}`);
   assert.equal((messages[0]?.location?.range.start.line ?? 0) + 1, 17);
   await project.setActive("");
-  step("tests of a profile run with its Pester 4.10.1");
+  step("tests of a profile run with its Pester 6.2.0");
 }
