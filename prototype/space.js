@@ -155,6 +155,11 @@ function windowsPowerShell() {
   return path.join(process.env.SystemRoot || 'C:\\Windows', 'System32', 'WindowsPowerShell', 'v1.0', 'powershell.exe');
 }
 
+/** Host-Umgebung ohne PSModulePath: Aus PowerShell 7 geerbt, findet 5.1 seine eigenen Befehle nicht mehr. */
+function hostEnv() {
+  return Object.fromEntries(Object.entries(process.env).filter(([k]) => k.toUpperCase() !== 'PSMODULEPATH'));
+}
+
 const pending = new Map();
 /** Liefert pwsh.exe in der gewünschten Version und lädt sie beim ersten Mal. */
 function ensurePwsh(version, bootstrap = windowsPowerShell()) {
@@ -167,7 +172,7 @@ function ensurePwsh(version, bootstrap = windowsPowerShell()) {
       let log = '';
       const code = await runProcess(bootstrap, ['-NoLogo', '-NoProfile', '-NonInteractive', ...(WIN ? ['-ExecutionPolicy', 'RemoteSigned'] : []),
         '-File', path.join(__dirname, 'scripts', 'Get-Runtime.ps1'), '-Version', version, '-Target', dir,
-        '-Platform', process.arch === 'arm64' ? 'win-arm64' : 'win-x64'], { env: process.env, onOutput: t => { log += t; } });
+        '-Platform', process.arch === 'arm64' ? 'win-arm64' : 'win-x64'], { env: hostEnv(), onOutput: t => { log += t; } });
       if (code !== 0 || !fs.existsSync(exe)) throw new Error(`PowerShell ${version} konnte nicht geladen werden: ${log.trim()}`);
       return exe;
     })().finally(() => pending.delete(version)));
@@ -175,4 +180,4 @@ function ensurePwsh(version, bootstrap = windowsPowerShell()) {
   return pending.get(version);
 }
 
-module.exports = { CONFIG, DEFAULT_PESTER, EDITIONS, WIN, home, readConfig, createSpace, removeSpace, cleanLeftovers, runTests, windowsPowerShell, ensurePwsh };
+module.exports = { CONFIG, DEFAULT_PESTER, EDITIONS, WIN, home, readConfig, createSpace, removeSpace, cleanLeftovers, runTests, windowsPowerShell, ensurePwsh, hostEnv };

@@ -7,7 +7,7 @@ const { spawnSync } = require('child_process');
 const S = require('../space');
 
 const ms = async f => { const t = performance.now(); const value = await f(); return { value, ms: Math.round(performance.now() - t) }; };
-const run = (exe, args, opt) => spawnSync(exe, args, { encoding: 'utf8', windowsHide: true, ...opt });
+const run = (exe, args, opt) => spawnSync(exe, args, { encoding: 'utf8', windowsHide: true, env: S.hostEnv(), ...opt });
 
 (async () => {
   const project = path.join(__dirname, 'sample');
@@ -23,6 +23,10 @@ const run = (exe, args, opt) => spawnSync(exe, args, { encoding: 'utf8', windows
   if (a.status !== 0) throw new Error(`Measure-Archive: ${a.stderr || a.stdout}`);
   out.archive = JSON.parse(a.stdout.trim().split(/\r?\n/).pop());
   fs.rmSync(folder, { recursive: true, force: true, maxRetries: 5 });
+
+  // Also proves that the download works when the parent is PowerShell 7
+  fs.rmSync(path.join(S.home(), 'runtimes'), { recursive: true, force: true, maxRetries: 5 });
+  out.runtimeCold = (await ms(() => S.ensurePwsh(v))).ms;
 
   for (const edition of ['5.1', '7']) {
     const exe = edition === '7' ? await S.ensurePwsh(v) : S.windowsPowerShell();
