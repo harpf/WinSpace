@@ -1,0 +1,95 @@
+import * as http from "node:http";
+import * as https from "node:https";
+import { WinSpaceError } from "./errors.ts";
+
+export interface HttpOptions {
+  /** Hosts that may be reached without HTTPS, from the setting "winspace.allowHttpFor". */
+  allowHttpFor?: string[];
+  /** Ends a connection that delivers nothing for this time. */
+  idleTimeoutMs?: number;
+}
+
+export interface HttpResponse {
+  body: http.IncomingMessage;
+  /** Size in bytes, if the server names it. */
+  size: number | undefined;
+}
+
+/** Failure that may be gone at the next attempt, for example a lost connection. */
+export class TemporaryError extends WinSpaceError {}
+
+const MAX_REDIRECTS = 10;
+
+/**
+ * Loads files with the https module of Node, because VS Code adds its proxy settings
+ * there. fetch does not have them in older versions.
+ */
+export class HttpClient {
+  readonly #allowHttp: Set<string>;
+  readonly #idleTimeoutMs: number;
+
+  constructor({ allowHttpFor = [], idleTimeoutMs = 60_000 }: HttpOptions = {}) {
+    this.#allowHttp = new Set(allowHttpFor.map((h) => h.toLowerCase()));
+    this.#idleTimeoutMs = idleTimeoutMs;
+  }
+
+  /** Follows redirects. Resolves when the content starts; the caller reads "body". */
+  async get(address: string, signal?: AbortSignal): Promise<HttpResponse> {
+    let url = this.#check(address, address);
+    for (let i = 0; i <= MAX_REDIRECTS; i++) {
+      const body = await this.#request(url, signal);
+      const status = body.statusCode ?? 0;
+      if (status === 200) {
+        const size = Number(body.headers["content-length"]);
+        return { body, size: Number.isSafeInteger(size) && body.headers["content-length"] ? size : undefined };
+      }
+      body.destroy();
+      if ([301, 302, 303, 307, 308].includes(status) && body.headers.location) {
+        url = this.#check(new URL(body.headers.location, url).href, address);
+        continue;
+      }
+      const Type = status === 408 || status === 429 || status >= 500 ? TemporaryError : WinSpaceError;
+      throw new Type("DOWNLOAD_FAILED", `${address} answered with HTTP ${status}${body.statusMessage ? ` ${body.statusMessage}` : ""}.`);
+    }
+    throw new WinSpaceError("DOWNLOAD_FAILED", `${address} redirects too often.`);
+  }
+
+  async getText(address: string, signal?: AbortSignal): Promise<string> {
+    const { body } = await this.get(address, signal);
+    const chunks: Buffer[] = [];
+    try {
+      for await (const chunk of body) chunks.push(chunk as Buffer);
+    } catch (e) {
+      throw failure(address, e, signal);
+    }
+    const data = Buffer.concat(chunks);
+    // Checksum files of PowerShell releases also occur in UTF-16, see P17 in docs/problems.md
+    if (data[0] === 0xff && data[1] === 0xfe) return data.subarray(2).toString("utf16le");
+    return data.toString("utf8").replace(/^\uFEFF/, "");
+  }
+
+  #check(address: string, origin: string): URL {
+    if (!URL.canParse(address)) throw new WinSpaceError("DOWNLOAD_FAILED", `"${address}" is not a web address.`);
+    const url = new URL(address);
+    if (url.protocol === "https:" || (url.protocol === "http:" && this.#allowHttp.has(url.hostname.toLowerCase()))) return url;
+    const via = address === origin ? "" : ` (redirected from ${origin})`;
+    throw new WinSpaceError("DOWNLOAD_FAILED", `${address}${via} does not use HTTPS. Hosts without HTTPS must be allowed in the setting "winspace.allowHttpFor".`);
+  }
+
+  #request(url: URL, signal?: AbortSignal): Promise<http.IncomingMessage> {
+    return new Promise((resolve, reject) => {
+      signal?.throwIfAborted();
+      const request = (url.protocol === "http:" ? http : https).get(url, { headers: { "user-agent": "WinSpace" }, ...(signal && { signal }) }, resolve);
+      request.setTimeout(this.#idleTimeoutMs, () => request.destroy(new Error(`no data for ${this.#idleTimeoutMs / 1000} s`)));
+      request.on("error", (e) => reject(failure(url.href, e, signal)));
+    });
+  }
+}
+
+/** Turns an error of the connection into one for the user. A cancel stays a cancel. */
+export function failure(address: string, cause: unknown, signal?: AbortSignal): Error {
+  if (signal?.aborted) return signal.reason as Error;
+  if (cause instanceof WinSpaceError) return cause;
+  const reason = cause instanceof Error ? cause.message || (cause as NodeJS.ErrnoException).code : String(cause);
+  return new TemporaryError("DOWNLOAD_FAILED", `${address} could not be loaded: ${reason}. Check the network and the proxy settings of VS Code.`, { cause });
+}

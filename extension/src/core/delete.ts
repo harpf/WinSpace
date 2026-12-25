@@ -13,6 +13,9 @@ import { errorCode, kindOf, removeTree, whileBusy, type RetryOptions } from "./r
 /** Process ID of the owner and a random part. */
 const SPACE_NAME = /^\d+-[0-9a-f]{8}$/;
 const TRASH_NAME = /^\d+-[0-9a-f]{8}(\.\d+)?$/;
+/** A finished archive, or an unfinished download with the process ID of its owner. */
+const ARCHIVE_NAME = /^([0-9a-f]{64}\.zip|\d+-[0-9a-f]{8}\.part)$/;
+const LOCK_DRAFT = /^winspace\.lock\.[0-9a-f]{8}\.tmp$/;
 
 export function isSpaceName(name: string): boolean {
   return SPACE_NAME.test(name);
@@ -98,8 +101,39 @@ export async function cleanFolders(project: string, entries: string[], git: GitI
   return targets.map((t) => t.entry);
 }
 
-/** "spaces" and "trash" must be real folders: a link would lead the deletion elsewhere. */
-async function realSubfolder(root: string, name: "spaces" | "trash"): Promise<string> {
+/** Deletes one file from "archives". */
+export async function deleteArchive(root: string, name: string, options: RetryOptions = {}): Promise<void> {
+  if (!ARCHIVE_NAME.test(name)) throw new WinSpaceError("DELETE_REFUSED", `"${name}" is not the name of an archive.`);
+  await removeTree(path.join(await realSubfolder(root, "archives"), name), options);
+}
+
+/** Deletes downloads that were interrupted because their process ended. */
+export async function deleteUnfinishedDownloads(root: string, options: RetryOptions = {}): Promise<void> {
+  if ((await kindOf(path.join(root, "archives"))) === "missing") return;
+  for (const name of await fs.readdir(await realSubfolder(root, "archives"))) {
+    const owner = /^(\d+)-[0-9a-f]{8}\.part$/.exec(name)?.[1];
+    if (owner !== undefined && !isRunning(Number(owner))) await deleteArchive(root, name, options);
+  }
+}
+
+export function isRunning(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (e) {
+    // EPERM: the process exists, but belongs to another user
+    return errorCode(e) !== "ESRCH";
+  }
+}
+
+/** Deletes the temporary file that is written before it replaces winspace.lock. */
+export async function deleteLockDraft(project: string, name: string): Promise<void> {
+  if (!LOCK_DRAFT.test(name)) throw new WinSpaceError("DELETE_REFUSED", `"${name}" is not a draft of the lock file.`);
+  await removeTree(path.join(project, name));
+}
+
+/** "spaces", "trash" and "archives" must be real folders: a link would lead the deletion elsewhere. */
+async function realSubfolder(root: string, name: "spaces" | "trash" | "archives"): Promise<string> {
   const folder = path.join(await fs.realpath(root), name);
   const kind = await kindOf(folder);
   if (kind === "link" || kind === "file") throw new WinSpaceError("DELETE_REFUSED", `"${folder}" is a ${kind}, not a folder. Nothing was deleted.`);

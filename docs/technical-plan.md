@@ -176,6 +176,7 @@ An outdated space keeps working; WinSpace only offers to renew it.
   before every unpacking.
 - A space is first moved to `trash`, then deleted. If deletion is interrupted,
   the next start finishes it.
+- Unfinished downloads end in `.part` and are removed when their process has ended.
 - A command removes archives. Nothing is removed automatically in version 1.
 
 In the project: `winspace.yaml` and `winspace.lock`, both meant to be committed.
@@ -369,7 +370,8 @@ JSON, written by WinSpace, sorted by name so that changes stay readable.
     "node": { "version": "22.11.0", "url": "https://...", "sha256": "..." }
   },
   "powershellModules": {
-    "Pester": { "version": "5.7.1", "url": "https://...", "sha256": "..." }
+    "Pester": { "version": "5.7.1", "repository": "https://...", "url": "https://...", "sha256": "..." },
+    "Company.Common": { "version": "1.4.0", "path": "..\\Company.Common", "sha256": "..." }
   }
 }
 ```
@@ -379,6 +381,10 @@ JSON, written by WinSpace, sorted by name so that changes stay readable.
 - `powershellModules` includes modules from `RequiredModules` and their own
   dependencies. For a minimum version the lowest allowed one is taken, which
   gives the same result every time. Direct entries in `winspace.yaml` win.
+- A module entry fits only if version and repository are the same. Another repository
+  in `winspace.yaml` is therefore asked again.
+- A lock file that cannot be read stops the start. It is not replaced silently,
+  because then every checksum would be lost.
 - If a download does not match the checksum, the start stops. There is no option
   to continue.
 - Without a published checksum, the first download defines the entry. This
@@ -515,7 +521,9 @@ WinSpace is not a security sandbox. Programs run with the rights of the user.
 workspace. A project cannot set mirrors, because those are machine settings.
 
 **Downloads.** HTTPS only, except for mirrors and hosts the user allows. Entries in
-archives that lead outside the target folder or are links are rejected.
+archives that lead outside the target folder or are links are rejected. So are names
+that Windows treats as equal or cannot store. All names are checked before the first
+file is written. A redirect must not lead from HTTPS to HTTP.
 
 **Deleting.** All deletions go through one function with these rules:
 
@@ -528,7 +536,7 @@ archives that lead outside the target folder or are links are rejected.
   could understand differently are refused too: trailing dots or spaces, wildcards and
   short names such as `GIT~1`.
 - All `clean` entries are checked before the first one is deleted.
-- `spaces` and `trash` must be real folders. If one is a link, nothing is deleted.
+- `spaces`, `trash` and `archives` must be real folders. If one is a link, nothing is deleted.
 - Links and junctions are removed, never followed. This is also checked for the
   folders above an entry.
 
@@ -550,6 +558,8 @@ the documentation and for tests.
 | `MODULE_VERSION_MISMATCH` | Folder contains another version than configured | Show both versions |
 | `REPOSITORY_LOGIN` | Login missing or rejected | Ask again, offer to delete the stored login |
 | `DOWNLOAD_FAILED` | Network, proxy, HTTP error | Retry twice, then stop |
+| `ARCHIVE_INVALID` | Archive is damaged or contains forbidden names | Stop, name the entry |
+| `LOCK_INVALID` | Lock file is damaged or from a newer version | Stop, explain how to restore it |
 | `CHECKSUM_MISMATCH` | Download was changed | Stop, delete the file |
 | `CLEAN_REFUSED` | A deletion rule is not met | Stop, name the folder and the rule |
 | `SETUP_FAILED` | A command returned an error | Show command, exit code, output |

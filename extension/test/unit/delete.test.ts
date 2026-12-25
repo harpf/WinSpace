@@ -4,10 +4,10 @@ import * as fs from "node:fs/promises";
 import { tmpdir } from "node:os";
 import * as path from "node:path";
 import { afterEach, beforeEach, describe, it } from "node:test";
-import { cleanFolders, deleteSpace, emptyTrash } from "../../src/core/delete.ts";
-import { WinSpaceError, type ErrorCode } from "../../src/core/errors.ts";
+import { cleanFolders, deleteArchive, deleteLockDraft, deleteSpace, deleteUnfinishedDownloads, emptyTrash } from "../../src/core/delete.ts";
 import { findGit, gitInfo, type GitInfo } from "../../src/core/git.ts";
 import { kindOf } from "../../src/core/removeTree.ts";
+import { code } from "./expect.ts";
 
 const fast = { retries: 2, delayMs: 20 };
 const windows = process.platform === "win32";
@@ -16,12 +16,6 @@ let tmp: string, root: string, project: string, outside: string;
 const exists = async (...p: string[]) => (await kindOf(path.join(...p))) !== "missing";
 /** A junction on Windows, which needs no admin rights. */
 const link = (target: string, file: string) => fs.symlink(target, file, "junction");
-const code = (expected: ErrorCode, text?: RegExp) => (e: unknown) => {
-  assert.ok(e instanceof WinSpaceError, String(e));
-  assert.equal(e.code, expected, e.message);
-  if (text) assert.match(e.message, text);
-  return true;
-};
 async function fill(folder: string): Promise<void> {
   await fs.mkdir(path.join(folder, "a", "b"), { recursive: true });
   await fs.writeFile(path.join(folder, "a", "b", "file.txt"), "x");
@@ -116,6 +110,24 @@ describe("emptyTrash", () => {
     assert.deepEqual(await fs.readdir(path.join(root, "trash")), ["mine"]);
   });
   it("accepts a missing trash", async () => assert.deepEqual(await emptyTrash(root, fast), { left: [] }));
+});
+
+describe("archives and drafts", () => {
+  it("deletes only files with the expected names", async () => {
+    await fs.mkdir(path.join(root, "archives"));
+    for (const bad of ["x.zip", "..", "../spaces", "", `${"a".repeat(64)}.zip/..`]) await assert.rejects(deleteArchive(root, bad), code("DELETE_REFUSED"), bad);
+    for (const bad of ["winspace.lock", "winspace.yaml", "../winspace.lock.00000000.tmp"]) await assert.rejects(deleteLockDraft(project, bad), code("DELETE_REFUSED"), bad);
+  });
+  it("removes downloads of ended processes only", async () => {
+    const folder = path.join(root, "archives");
+    await deleteUnfinishedDownloads(root); // folder does not exist yet
+    await fs.mkdir(folder);
+    // Process IDs of Windows are multiples of 4, so this one never exists there
+    const keep = [`${process.pid}-00000000.part`, `${"a".repeat(64)}.zip`, "mine.part"];
+    for (const name of [...keep, "99999999-00000000.part"]) await fs.writeFile(path.join(folder, name), "x");
+    await deleteUnfinishedDownloads(root);
+    assert.deepEqual((await fs.readdir(folder)).sort(), keep.sort());
+  });
 });
 
 describe("cleanFolders", () => {

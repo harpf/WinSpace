@@ -17,16 +17,16 @@ The prototype keeps its German messages. It is removed at the end of M1.
 
 ## M1 Core
 
-Done: 1.1, 1.2, 1.3. The project owner agreed on 2026-12-25 to start these three
-before M0 is finished, because the results of 0.4 do not affect them. From 1.4 on,
-the review 0.5 comes first.
+Done: 1.1 to 1.4. The project owner agreed on 2026-12-25 to start them before M0 is
+finished. The results of 0.4 decide only whether tools are unpacked for every space,
+which is part of 1.5. Until then 1.5 follows decision 2 as it stands.
 
 | ID | Package | Done when | After |
 | --- | --- | --- | --- |
 | 1.1 | Project skeleton: TypeScript, bundling, lint, tests, CI | An empty extension is built and tested on Windows | |
 | 1.2 | Schema and Config | All fields are checked; errors point to the line | 1.1 |
 | 1.3 | Safe deletion | All rules from section 11 have tests, including junctions | 1.1 |
-| 1.4 | Store and Lock | Changed, broken and missing downloads are handled | 0.5, 1.1 |
+| 1.4 | Store and Lock | Changed, broken and missing downloads are handled | 1.1 |
 | 1.5 | Space and environment | Nothing from the host is visible; leftovers are removed | 1.3 |
 | 1.6 | Runner | Cancel ends the whole process tree | 1.5 |
 | 1.7 | PowerShell tool module and module loading | 5.1 and 7 load the sample module with dependencies | 1.4, 1.6 |

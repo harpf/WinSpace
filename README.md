@@ -9,6 +9,7 @@ session and test run in a clean space. No WSL, no Docker, no admin rights.
 > | Part | State |
 > | --- | --- |
 > | Checking `winspace.yaml` in the editor | works |
+> | Loading and verifying tools, lock file | built and tested, not yet used by the extension |
 > | Creating spaces, terminals, Pester tests | in work (milestone M1); proven with a prototype on Windows Server 2022 and 2025 |
 > | Node, Python, Git | planned (M2) |
 > | Debugger | planned (M3) |

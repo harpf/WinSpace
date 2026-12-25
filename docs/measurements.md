@@ -30,6 +30,7 @@ Needed for every session because of decision 2. Three runs each.
 | Check SHA-256 | 0.1 to 0.2 s | 0.1 to 0.2 s |
 | Unpack with .NET | 2.6 to 5.8 s | 4.0 to 5.0 s |
 | Unpack with `tar.exe` | 2.7 to 3.1 s | 1.8 to 2.9 s |
+| Unpack with the new extension (1.4) | 1.7 to 1.8 s | 1.6 to 2.9 s |
 | Delete | 0.1 to 0.7 s | 0.2 s |
 
 A session with PowerShell 7 is therefore estimated at 5 to 10 s. The target is
@@ -47,7 +48,8 @@ not unpack PowerShell 7 for every space yet.
    5.1 receives its module path and does not find its own commands such as
    `Get-FileHash`.
 3. **`tar.exe` unpacks faster than .NET on Server 2025** and about equally fast on
-   Server 2022.
+   Server 2022. The new extension writes eight files at a time and is as fast as
+   `tar.exe` or faster. It was measured in a separate run.
 
 ## Assessment
 
