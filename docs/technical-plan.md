@@ -437,6 +437,11 @@ Every run gets its own space for each PowerShell version. It contains a copy of
 the module and its dependencies, but no other tools and no `setup`. Runs of the
 two versions follow one another, because tests may write to the project folder.
 
+The modules are the same ones as in a session of the profile. A test run adds missing
+entries to the lock file but removes none. Pester must be named in the configuration;
+versions 5 and 4 are started in different ways. Pester 4 does not report the file of a
+test, so its files run one by one.
+
 ### Isolated tests for other tools (M3)
 
 The project is copied once into the test space, without `.git`, `clean` folders
@@ -593,6 +598,7 @@ the documentation and for tests.
 | `CHECKSUM_MISMATCH` | Download was changed | Stop, delete the file |
 | `CLEAN_REFUSED` | A deletion rule is not met | Stop, name the folder and the rule |
 | `SETUP_FAILED` | A command returned an error | Show command, exit code, output |
+| `TEST_RUN_FAILED` | Pester does not start or gives no result | Show the reason and the output |
 | `BLOCKED_BY_POLICY` | AppLocker, execution policy | Name the blocked file |
 | `DELETE_REFUSED` | A rule for deleting spaces is not met | Stop, delete nothing |
 | `SPACE_BUSY` | Files are still in use | Retry, then leave it in `trash` |
