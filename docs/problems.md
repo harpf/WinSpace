@@ -108,6 +108,7 @@ M1 must include the same solution.
 A space separates files and variables, not Windows. If version 1 of a module stores
 settings in the registry or registers DLLs in the Global Assembly Cache, version 2
 in a space can be affected. Use a virtual machine if this matters.
+Optional test runs in Windows Sandbox are planned after version 1.
 
 ### P10 `GetFolderPath` returns real user folders
 

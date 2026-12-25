@@ -31,7 +31,8 @@ owner, see `docs/m0-manual-test.md`. Work on packages one at a time and in order
   Git. Go follows after version 1.
 - `winspace.yaml` is the only file users configure. WinSpace can generate it, and
   writes `winspace.lock` itself.
-- WinSpace is not a security sandbox. Never describe it as one.
+- WinSpace is not a security sandbox. Never describe it as one. Optional test runs in
+  Windows Sandbox come after version 1; do not build anything for them before.
 
 ## Decisions
 

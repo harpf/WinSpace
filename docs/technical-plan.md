@@ -12,17 +12,19 @@ Contents: [Scope](#1-scope-of-version-1) · [Platforms](#supported-platforms) ·
 [Tool modules](#9-tool-modules) · [VS Code](#10-vs-code-integration) ·
 [Safety](#11-safety) · [Errors](#12-errors-and-logging) · [Testing](#13-testing) ·
 [Build and release](#14-build-and-release) · [Risks](#15-risks) ·
-[Milestones](#16-milestones)
+[Milestones](#16-milestones) ·
+[After version 1](#17-after-version-1-windows-sandbox)
 
 ## 1. Scope of version 1
 
 | Included | Later | Not planned |
 | --- | --- | --- |
-| VS Code extension, `winspace.yaml` | Command line tool for use without VS Code | Security sandbox |
+| VS Code extension, `winspace.yaml` | Command line tool for use without VS Code | Security sandbox as the basis of a space |
 | Windows 11, Windows Server 2022 and 2025 | | Windows Server 2016 and older |
 | Windows PowerShell 5.1 and PowerShell 7 | Go | Linux programs |
 | Node, Python, Git | Databases and other services | Registry isolation |
 | Terminals, tasks, Pester in the Test Explorer | Custom tools by URL | GUI installers |
+| | Test runs in Windows Sandbox, optional, see [section 17](#17-after-version-1-windows-sandbox) | |
 
 Version 1 is successful when a developer can clone a repository with a
 `winspace.yaml`, open it on a Windows machine that has only VS Code, and get
@@ -83,6 +85,7 @@ outside the scope.
 | 14a | Accepted | A module comes only from the source named for it. There is no fallback to the PowerShell Gallery. | A public package with the same name must not replace an internal one. |
 | 14b | Accepted | Credentials are kept in the secret storage of VS Code, never in `winspace.yaml`. | The file is committed. |
 | 14c | Accepted | A module from a path is not pinned. Changed content with the same version causes a warning, not a stop. | Paths are meant for modules under development. |
+| 15 | Accepted | Test runs in Windows Sandbox come after version 1, as an option. | Requested by the project owner. Spaces must keep working without virtualization and admin rights. |
 
 ## 3. Architecture
 
@@ -638,3 +641,42 @@ docs/
 
 A milestone starts only when the one before it is done. If M0 misses the start
 time targets, decision 2 is reviewed before M1.
+
+## 17. After version 1: Windows Sandbox
+
+Not part of M0 to M4. Nothing is built for it before version 1 is released, and no
+other part may depend on it.
+
+**Purpose:** test runs that change the registry, install programs or run code that is
+not trusted. A space does not separate these, see P09 in the
+[problem log](problems.md). For testing a module with an empty state, a space is
+enough and faster.
+
+**Idea:**
+
+1. The user chooses "Run tests in Windows Sandbox" or sets it for the project.
+2. WinSpace starts the sandbox with the `wsb` command line tool. The project and the
+   verified archives are shared read-only, a result folder is writable.
+3. Inside, a normal space is created from the same `winspace.yaml` and the tests run.
+4. WinSpace reads the result and closes the sandbox.
+
+**Known limits**, from Microsoft's documentation:
+
+- Windows 11 Pro, Enterprise or Education from version 24H2 for the `wsb` tool. Home
+  is not supported, and the documentation does not name Windows Server.
+- Only one sandbox runs at a time, so 5.1 and 7 are tested one after the other.
+- The Windows feature must be switched on once with admin rights. WinSpace explains
+  this but does not do it.
+- In a virtual machine, nested virtualization is needed.
+
+**To be examined first:**
+
+- How long start, setup and a test run take.
+- Whether output can be shown while the tests run, or only the result at the end.
+- Whether it works when VS Code is connected through Remote-SSH or a tunnel.
+- What is shared: the project must not be writable, and credentials for
+  repositories must not enter the sandbox. Modules are therefore downloaded outside.
+- Whether the network is switched off by default.
+
+Windows Server would need Windows containers with Hyper-V isolation. This is only
+considered if there is a concrete need.
