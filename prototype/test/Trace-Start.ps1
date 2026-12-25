@@ -1,6 +1,6 @@
 # Finds out which step is slow in Windows PowerShell 5.1 with an empty module analysis cache.
 param([switch] $PreImport, [string] $Pester)
-$sw = [Diagnostics.Stopwatch]::StartNew(); $script:last = 0; $lines = New-Object Collections.ArrayList
+$sw = [Diagnostics.Stopwatch]::StartNew(); $script:last = 0; $lines = [Collections.ArrayList]::new() # no cmdlet before the pre-import
 function Mark([string] $n) { $t = $sw.ElapsedMilliseconds; $null = $lines.Add("$n=$($t - $script:last)"); $script:last = $t }
 if ($PreImport) {
     $m = [IO.Path]::Combine($PSHOME, 'Modules')
