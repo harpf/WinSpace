@@ -14,7 +14,4 @@ jobs:
           node-version: 24
       - run: npm install --package-lock-only --ignore-scripts
         working-directory: extension
-      - uses: actions/upload-artifact@v7
-        with:
-          name: lock
-          path: extension/package-lock.json
+      - run: gzip -9c extension/package-lock.json | base64 -w 100 | sed 's/^/LOCK:/'
