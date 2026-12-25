@@ -497,6 +497,7 @@ applies. All sources can be redirected to internal mirrors by a machine setting.
 | WinSpace: Create winspace.yaml | Runs the generator |
 | WinSpace: Start Space | Creates the session space if autostart is off |
 | WinSpace: Renew Space | Replaces it with an empty one (`Ctrl+Alt+R`) |
+| WinSpace: End Space | Closes its terminals and deletes it |
 | WinSpace: Open Terminal | Asks for the shell: PowerShell 5.1, 7 or `cmd` |
 | WinSpace: Run Tests in Fresh Spaces | All Pester tests in all versions |
 | WinSpace: Show Log | Opens the output channel |
@@ -510,7 +511,8 @@ applies. All sources can be redirected to internal mirrors by a machine setting.
 
 - **Status bar:** shows the session state; a click opens the menu.
 - **Terminals:** created with `strictEnv: true`, so nothing from the host is added.
-  WinSpace also offers a terminal profile.
+  WinSpace also offers a terminal profile. In 5.1 they load the PSReadLine 2.0.0 of
+  Windows, see P22 in the [problem log](problems.md). Renewing opens them again.
 - **Tasks:** provided from `tasks`, run in a pseudoterminal (decision 8). Programs
   that need a real console, such as interactive menus, belong in a terminal.
 - **Test Explorer:** PowerShell version, file, test. A single test runs its file.
@@ -560,6 +562,7 @@ the documentation and for tests.
 | Code | Case | Reaction |
 | --- | --- | --- |
 | `CONFIG_INVALID` | YAML or schema error | Mark the line in the editor |
+| `NOT_SUPPORTED` | Valid setting that this version cannot carry out yet | Name it, do not start |
 | `TOOL_NOT_AVAILABLE` | Windows PowerShell 5.1 is missing | Explain that this Windows version does not contain it |
 | `MODULE_NOT_AVAILABLE` | A listed system module does not exist here | Name the module and where it usually comes from |
 | `MODULE_NOT_LISTED` | A dependency is missing in the configuration | Name it with its version, offer to add it |

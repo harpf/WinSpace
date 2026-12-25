@@ -3,10 +3,12 @@
 A project is configured by one file: `winspace.yaml` in the project folder. Commit it
 to your repository, together with `winspace.lock`.
 
-> **State of development.** The current extension reads the file, checks everything
-> described here and marks errors in the editor. It does **not create spaces yet**, so
-> the settings have no further effect. The effects described are the planned behaviour
-> from the [technical plan](technical-plan.md).
+> **State of development.** The current extension checks everything described here. It can
+> carry out `space`, `tools.powershell`, `env`, `powershell.module` and
+> `powershell.dependencies` from the PowerShell Gallery. `tasks` are ignored for now. With
+> any other entry (`node`, `python`, `git`, a list under `systemModules`, `path`,
+> `repositories`, `clean`, `setup`) the space does not start and the message names the
+> entry. Their effects described here are planned, see the [technical plan](technical-plan.md).
 
 - [Smallest file](#smallest-file) · [Complete example](#complete-example)
 - [Basic rules](#basic-rules)
@@ -289,19 +291,20 @@ They belong to a computer, not to a project, so a project cannot change them.
 
 | Setting | Default | Effect | State |
 | --- | --- | --- | --- |
-| `winspace.root` | `%LOCALAPPDATA%\winspace` | Folder for spaces and downloaded archives | planned |
+| `winspace.root` | `%LOCALAPPDATA%\winspace` | Folder for spaces and downloaded archives. A change needs a reload of the window | available |
 | `winspace.mirrors` | empty | Replacement addresses for downloads | planned |
-| `winspace.allowHttpFor` | empty | Hosts that may be reached without HTTPS | planned |
+| `winspace.allowHttpFor` | empty | Hosts that may be reached without HTTPS. A change needs a reload of the window | available |
 
 | Command | Effect | State |
 | --- | --- | --- |
 | WinSpace: Show Log | Opens the log | available |
 | WinSpace: Create winspace.yaml | Proposes a file for the project | planned |
-| WinSpace: Start Space | Creates the space if `autostart` is `false` | planned |
-| WinSpace: Renew Space (`Ctrl+Alt+R`) | Replaces the space with an empty one | planned |
-| WinSpace: Open Terminal | Asks for PowerShell 5.1, 7 or `cmd` | planned |
+| WinSpace: Start Space | Creates the space if `autostart` is `false` | available |
+| WinSpace: Renew Space (`Ctrl+Alt+R`) | Replaces the space with an empty one and opens its terminals again | available |
+| WinSpace: End Space | Closes its terminals and deletes the space | available |
+| WinSpace: Open Terminal | Asks for PowerShell 5.1, 7 or `cmd` | available |
 | WinSpace: Run Tests in Fresh Spaces | All Pester tests in all versions | planned |
-| WinSpace: Delete Downloaded Archives | Frees disk space | planned |
+| WinSpace: Delete Downloaded Archives | Frees disk space | available |
 
 The extension [YAML](https://marketplace.visualstudio.com/items?itemName=redhat.vscode-yaml)
 by Red Hat additionally offers completion and descriptions while you type. WinSpace
@@ -311,6 +314,7 @@ passes its schema on to it. The checks also work without it.
 
 | Message | What to do |
 | --- | --- |
+| `This version of WinSpace does not support: ...` | Remove the entry for now, see the state of development above |
 | `must be in quotes: "3.1"` | Write the version you mean in quotes, for example `"3.10.11"` |
 | `must be an exact version such as ...` | Give all parts of the version |
 | `Unknown entry "...". Did you mean "..."?` | Correct the name |

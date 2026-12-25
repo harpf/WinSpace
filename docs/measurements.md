@@ -51,10 +51,30 @@ PackageManagement, plus Pester. Three runs per server.
 | Delete the space | 0.1 to 0.2 s | 0.2 to 0.3 s |
 
 Creating and loading together take 7 to 12 s and stay below the target of 15 s for a
-session. The first start of 5.1 with such modules does not: it varied between 6.5 and
-27 s. Loading only the space's settings takes 0.1 s, so the time is lost while the
-modules load. The probable cause is the search through all Windows modules (P03). This
-must be solved before 5.1 terminals are usable.
+session.
+
+## Why the first start of 5.1 is slow
+
+Measured in package 1.10: five new, empty spaces one after the other on the same machine.
+Each started 5.1, loaded PackageManagement, PowerShellGet and Pester and then called a
+command that does not exist. One run per server.
+
+| Start | Server 2022 | Server 2025 |
+| --- | --- | --- |
+| First on this machine | 21.5 s | 34.2 s |
+| - of this, the unknown command | 6.3 s | 17.2 s |
+| Second to fifth, each with an empty space | 2.4 s | 3.2 to 3.4 s |
+| - of this, the unknown command | 1.0 s | 1.6 to 1.7 s |
+
+So the empty cache of the space costs 1 to 2 s, not 20. The rest occurs once per machine.
+The probable cause is that Windows reads the files from disk for the first time; this was
+not examined separately. Switching off the search for commands while modules load changed
+nothing. The numbers of packages 1.7 and 1.8 above are all first starts.
+
+## Session in VS Code
+
+Renewing a space with 5.1, 7 and no modules, measured by the integration test: 1.7 s twice
+on Server 2025, 3.7 and 10.2 s on Server 2022. The target is 15 s.
 
 ## Findings
 

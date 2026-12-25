@@ -19,7 +19,7 @@ and what was decided. Read it before working on the affected part.
 | --- | --- | --- | --- | --- |
 | [P01](#p01-new-powershell-processes-see-modules-of-the-computer) | New PowerShell processes see modules of the computer | accepted | confirmed | 1.8 |
 | [P02](#p02-install-module-in-tests-writes-to-the-user-profile) | `Install-Module` in tests writes to the user profile | open | expected | 1.15 |
-| [P03](#p03-first-unknown-command-is-slow) | First unknown command is slow | open | confirmed | 1.14 |
+| [P03](#p03-first-unknown-command-is-slow) | First unknown command is slow | accepted | probable | 1.10 |
 | [P04](#p04-start-time-with-active-defender-is-unknown) | Start time with active Defender is unknown | open | confirmed | 0.4 |
 | [P05](#p05-windows-11-and-remote-connections-are-untested) | Windows 11 and remote connections are untested | open | confirmed | 0.4, 1.13 |
 | [P06](#p06-shares-through-ssh-or-a-tunnel) | Shares through SSH or a tunnel | open | expected | 1.13, 1.17 |
@@ -27,6 +27,7 @@ and what was decided. Read it before working on the affected part.
 | [P08](#p08-no-published-checksum-for-some-downloads) | No published checksum for some downloads | open | expected | 1.18, 2.1 |
 | [P20](#p20-programs-that-detach-themselves-survive) | Programs that detach themselves survive | open | expected | 1.9 |
 | [P21](#p21-umlauts-from-powershell-arrive-damaged) | Umlauts from PowerShell arrive damaged | solved | confirmed | 1.7 |
+| [P22](#p22-51-terminal-without-psreadline) | 5.1 terminal without PSReadLine | solved | confirmed | 1.10 |
 | [P09](#p09-registry-programdata-and-gac-are-shared) | Registry, `ProgramData` and GAC are shared | accepted | expected | |
 | [P10](#p10-some-user-folders-stay-real) | Some user folders stay real | accepted | confirmed | |
 | [P11](#p11-other-extensions-run-outside-the-space) | Other extensions run outside the space | accepted | expected | 3.4 |
@@ -74,9 +75,12 @@ Solved in M1 except for one folder.
 - **Effect:** with all system modules available, the first command that does not exist
   took 4 to 16 s in 5.1. Loading PowerShellGet and Pester in a new space once took 27 s. With PowerShell 7 or a module list it took less than 1 s. Some
   modules look for optional commands while they load, so `Import-Module` can be affected.
-- **Cause:** PowerShell searches all modules, because the cache is empty.
-- **Next step:** important for 1.10, because a 5.1 terminal would open too slowly.
-  Find out which commands start the search, then compare a module list with other ways.
+- **Cause:** PowerShell searches all modules, because the cache is empty. That alone costs
+  only 1 to 2 s. The long times occur once per machine, probably because Windows reads the
+  files from disk for the first time. See [measurements](measurements.md).
+- **Decision:** accepted. Later spaces on the same machine start in 2 to 4 s although they
+  are empty. Keeping the cache between spaces would break the rule that a space starts empty.
+- **Still unknown:** the effect of active Defender (P04).
 
 ### P04 Start time with active Defender is unknown
 
@@ -124,8 +128,9 @@ Solved in M1 except for one folder.
   connection is lost.
 - **What happens then:** the space moves to `trash` or stays, and the next start removes
   it after the program has ended.
-- **Next step:** check in 1.9 how often this happens. A Windows job object would solve it,
-  but needs native code.
+- **State:** in the integration test on both servers (1.9), terminals, renewals, a cancelled
+  start and closing the window left no space behind. Programs that detach themselves on
+  purpose are not part of that test. A Windows job object would solve it, but needs native code.
 
 ## Accepted limitations
 
@@ -216,3 +221,12 @@ the next Windows release brings PowerShell 7 as the upgrade for 5.1; versions up
 - **Effect:** paths with umlauts were wrong in the output that WinSpace reads.
 - **Cause:** without a visible console, PowerShell writes in the old encoding of Windows.
 - **Solution:** the start script switches to UTF-8 if the output is read by a program.
+
+### P22 5.1 terminal without PSReadLine
+
+- **Effect:** no colors, completion menu or search in the history in a 5.1 terminal.
+- **Cause:** PSReadLine 2.0.0 comes with Windows, but is in `Program Files`, where modules
+  installed later are as well. A space does not offer this folder.
+- **Solution:** terminals load exactly the 2.0.0 of Windows by its path. If it is missing, the
+  terminal works without it. This is the only module from that folder that reaches a space.
+  Test runs do not get it. The history is stored in the space.

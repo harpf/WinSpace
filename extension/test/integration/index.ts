@@ -30,7 +30,7 @@ export async function run(): Promise<void> {
   assert.deepEqual(problems(), []);
   step("valid file has no problems");
 
-  const line = document.getText().split(/\r?\n/).findIndex((l) => l.includes("powershell:"));
+  const line = document.getText().split(/\r?\n/).findIndex((l) => l.startsWith("  powershell:"));
   await editor.edit((e) => e.insert(new vscode.Position(line, 0), "  python: 3.10\n"));
   const [problem] = await until("problem appears", () => problems().length > 0 && problems());
   assert.ok(problem);
@@ -89,14 +89,14 @@ async function spaces(project: Project, uri: vscode.Uri, step: (text: string) =>
   const is = (kind: string) => assert.equal(session.state.kind, kind);
   const first = session.prepared?.space;
   assert.ok(first);
-  assert.match(await fs.readFile(path.join(project.folder.uri.fsPath, "winspace.lock"), "utf8"), /7\.6\.11/);
+  assert.match(await fs.readFile(path.join(project.folder.uri.fsPath, "winspace.lock"), "utf8"), /7\.6\.11[^]*Pester/);
   step("space starts by itself and writes winspace.lock");
 
   process.env.WINSPACE_TEST_LEAK = "leak";
   for (const version of ["5.1", "7.6.11"]) {
     const text = await inTerminal(project, version, (out) =>
-      `[IO.File]::WriteAllText('${out}', ("$($PSVersionTable.PSVersion)|$env:WINSPACE_TEST_LEAK|$env:TERM_PROGRAM|$env:PSModulePath|$(prompt)|$([bool](Get-Module PSReadLine))|$PWD|END"))`);
-    const [number, leak, , modules, prompt, readLine, cwd] = text.split("|");
+      `[IO.File]::WriteAllText('${out}', ("$($PSVersionTable.PSVersion)|$env:WINSPACE_TEST_LEAK|$env:TERM_PROGRAM|$env:PSModulePath|$(prompt)|$([bool](Get-Module PSReadLine))|$PWD|$((Get-Module -ListAvailable Pester).Version -join ',')|END"))`);
+    const [number, leak, , modules, prompt, readLine, cwd, pester] = text.split("|");
     assert.ok(number?.startsWith(version), text);
     assert.equal(leak, "");
     assert.ok(modules?.startsWith(`${first.paths.modules};`), text);
@@ -104,6 +104,7 @@ async function spaces(project: Project, uri: vscode.Uri, step: (text: string) =>
     assert.ok(prompt?.startsWith(`[Space PS ${version}] `), text);
     assert.equal(readLine, "True", text);
     assert.equal(cwd?.toLowerCase(), project.folder.uri.fsPath.toLowerCase());
+    assert.equal(pester, "5.7.1"); // the runners have other versions installed
     step(`terminal with PowerShell ${version}`);
   }
   const cmd = await inTerminal(project, "cmd", (out) => `(echo %WINSPACE%& echo END)> "${out}"`);
