@@ -2,6 +2,7 @@
 
 Status: complete. All decisions were accepted by the project owner on 2026-12-25.
 Changes to a decision are recorded in this file. Work packages: [work-packages.md](work-packages.md).
+Introduction with diagrams: [how-a-space-works.md](how-a-space-works.md).
 
 Contents: [Scope](#1-scope-of-version-1) · [Platforms](#supported-platforms) · [Decisions](#2-decisions) ·
 [Architecture](#3-architecture) · [Files on disk](#4-files-on-disk) ·
@@ -326,7 +327,9 @@ The environment is built from scratch instead of filtering the host's.
 | Own variables | `WINSPACE`, `WINSPACE_PROJECT`, then `env` from the configuration |
 
 PowerShell adds user and system module folders while it starts. `PSModulePath` is
-therefore set by a script inside the process.
+therefore set by a script inside the process. In 5.1 the script first loads two core
+modules by path; otherwise the empty cache delays the start by 13 s or more, see
+[measurements](measurements.md).
 
 Known gaps, to be documented for users:
 

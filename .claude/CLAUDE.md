@@ -6,16 +6,16 @@ project creates a fresh space from it.
 
 ## Status
 
-The repository holds no product code yet. Two prototypes exist outside of it and
-are to be merged here:
+No product code yet. `prototype/` holds the PS Space prototype (JavaScript, German
+messages) as a temporary proof; do not develop it further. A second prototype,
+`modenv` (Go CLI), exists outside of the repository as a reference only.
 
-- **PS Space**: VS Code extension (plain JavaScript) with PowerShell scripts.
-  Creates and deletes spaces, runs Pester through the Test Explorer.
-- **modenv**: Go CLI. Downloads pinned tools, verifies SHA-256, writes a lock file.
+Current milestone: M0. 0.1 to 0.3 are done, 0.4 is a manual test by the project
+owner, see `docs/m0-manual-test.md`. Work on packages one at a time and in order.
 
-The current milestone is M0. Packages are listed in `docs/work-packages.md`; work
-on one at a time and in order. Update this section and add build and test
-commands as soon as code lands.
+- Test on Windows: push to a branch `m0/**`; the workflow `M0 prototype` runs on
+  both servers.
+- Test locally on Windows: `node prototype/test/smoke.js`
 
 ## Requirements
 

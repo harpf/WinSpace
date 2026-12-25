@@ -2,7 +2,7 @@
   "name": "ps-space",
   "displayName": "PS Space",
   "description": "Frische, abgeschirmte Entwicklungs- und Testumgebungen für PowerShell-Module mit Windows PowerShell 5.1 und PowerShell 7. Ohne WSL und Docker.",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "publisher": "local",
   "engines": {
     "vscode": "^1.90.0"
