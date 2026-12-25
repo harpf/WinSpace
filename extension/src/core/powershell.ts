@@ -1,5 +1,6 @@
 import * as fs from "node:fs/promises";
 import * as path from "node:path";
+import { windowsModules } from "./environment.ts";
 import { WinSpaceError } from "./errors.ts";
 import { NotFoundError, type HttpClient } from "./http.ts";
 import { run, type ProcessIO } from "./processes.ts";
@@ -52,9 +53,9 @@ export function powerShellSetup(archive: string): ToolSetup {
 export async function shellsOf(space: Space, versions: string[]): Promise<Shell[]> {
   const system = path.join(process.env.SystemRoot ?? "C:\\Windows", "System32", "WindowsPowerShell", "v1.0");
   const shells = versions.map((version): Shell => {
-    if (version === "5.1") return { edition: "5.1", version, file: path.join(system, "powershell.exe"), systemModules: [path.join(system, "Modules")] };
+    if (version === "5.1") return { edition: "5.1", version, file: path.join(system, "powershell.exe"), systemModules: [windowsModules(process.env.SystemRoot)] };
     const folder = path.join(space.paths.tools, TOOL_ID);
-    return { edition: "7", version, file: path.join(folder, "pwsh.exe"), systemModules: [path.join(folder, "Modules"), path.join(system, "Modules")] };
+    return { edition: "7", version, file: path.join(folder, "pwsh.exe"), systemModules: [path.join(folder, "Modules"), windowsModules(process.env.SystemRoot)] };
   });
   for (const shell of shells) {
     if (await fs.stat(shell.file).then((s) => s.isFile(), () => false)) continue;

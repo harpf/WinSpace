@@ -68,6 +68,7 @@ export function buildEnvironment({ host, paths, project, tools, configured, plat
   env.set("PIP_CACHE_DIR", p.join(paths.cache, "pip"));
   env.set("PSModuleAnalysisCachePath", p.join(paths.cache, "ModuleAnalysisCache"));
 
+  if (windows) env.set("PSModulePath", `${paths.modules};${windowsModules(env.get("SystemRoot"))}`);
   for (const tool of tools) for (const [name, value] of Object.entries(tool.variables)) env.set(name, value);
 
   const root = env.get("SystemRoot") ?? "C:\\Windows";
@@ -88,6 +89,16 @@ export function buildEnvironment({ host, paths, project, tools, configured, plat
     env.set(name, value.replace(/\$\{([^}]*)\}/g, (all, key: string) => placeholders[key] ?? all));
   }
   return env.toObject();
+}
+
+/**
+ * Module folder of Windows PowerShell 5.1, deliberately written with "\\.\\". If 5.1 finds
+ * its own folder in PSModulePath, it adds the folders of the computer. It does not
+ * recognize this spelling and leaves the variable as it is. This also covers every 5.1 that
+ * is started later from a space. See P01 in docs/problems.md.
+ */
+export function windowsModules(systemRoot = "C:\\Windows"): string {
+  return `${systemRoot}\\System32\\WindowsPowerShell\\v1.0\\.\\Modules`;
 }
 
 /** Windows treats "Path" and "PATH" as the same variable, so only one may be passed on. */

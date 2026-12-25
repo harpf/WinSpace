@@ -50,7 +50,7 @@ it("5.1 and 7 load a module with dependencies from the PowerShell Gallery", { sk
       const [app, pester, version, available] = output.trim().split(/\r?\n/);
       assert.equal(app, `2.2.5 ${path.join(space.paths.modules, "PackageManagement")}`, output);
       assert.equal(pester, path.join(space.paths.modules, "Pester"));
-      assert.ok(version?.startsWith(shell.version), version);
+      assert.equal(version?.startsWith(shell.version), true, String(version));
       // The runners have other versions of Pester installed
       assert.equal(available, "5.7.1");
     }

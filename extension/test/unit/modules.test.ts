@@ -7,6 +7,7 @@ import { tmpdir } from "node:os";
 import * as path from "node:path";
 import { after, afterEach, before, beforeEach, describe, it } from "node:test";
 import { parseConfig } from "../../src/core/config.ts";
+import { windowsModules } from "../../src/core/environment.ts";
 import { HttpClient } from "../../src/core/http.ts";
 import { emptyLock, type Lock } from "../../src/core/lock.ts";
 import { installModules } from "../../src/core/modules.ts";
@@ -23,13 +24,13 @@ const scripts = path.resolve(import.meta.dirname, "../../scripts");
 function findShells(): Shell[] {
   const shells: Shell[] = [];
   const system = path.join(process.env.SystemRoot ?? "", "System32", "WindowsPowerShell", "v1.0");
-  if (windows) shells.push({ edition: "5.1", version: "5.1", file: path.join(system, "powershell.exe"), systemModules: [path.join(system, "Modules")] });
+  if (windows) shells.push({ edition: "5.1", version: "5.1", file: path.join(system, "powershell.exe"), systemModules: [windowsModules(process.env.SystemRoot)] });
   const candidates = [process.env.WINSPACE_PWSH, ...(process.env.PATH ?? "").split(path.delimiter).map((d) => path.join(d, windows ? "pwsh.exe" : "pwsh"))];
   for (const file of candidates) {
     try {
       if (!file) continue;
       accessSync(file);
-      shells.push({ edition: "7", version: "7", file, systemModules: [path.join(path.dirname(file), "Modules"), ...(windows ? [path.join(system, "Modules")] : [])] });
+      shells.push({ edition: "7", version: "7", file, systemModules: [path.join(path.dirname(file), "Modules"), ...(windows ? [windowsModules(process.env.SystemRoot)] : [])] });
       break;
     } catch {
       // not in this folder
@@ -187,6 +188,23 @@ for (const shell of shells) {
       assert.deepEqual(modulePath?.split(path.delimiter), [space.paths.modules, ...shell.systemModules]);
       // Without the early loading of the core modules, 5.1 needs more than 10 seconds
       assert.ok(Date.now() - start < 10_000, `start took ${Date.now() - start} ms`);
+    });
+
+    it("keeps the modules of the computer out of child processes", { skip: !windows }, async () => {
+      const expected = [space.paths.modules, windowsModules(process.env.SystemRoot)];
+      const show = "`$env:PSModulePath + '|' + [bool](Get-Command Get-FileHash -ErrorAction SilentlyContinue)";
+      const five = path.join(process.env.SystemRoot ?? "", "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
+      const { output } = await call(`& '${five}' -NoProfile -Command "${show}"`);
+      assert.equal(output, `${expected.join(";")}|True`);
+      let direct = "";
+      await run(space, { file: path.join(process.env.SystemRoot ?? "", "System32", "cmd.exe"), args: ["/d", "/c", "powershell", "-NoProfile", "-Command", "$env:PSModulePath"], cwd: project }, { onOutput: (t) => (direct += t) });
+      assert.equal(direct.trim(), expected.join(";"));
+      const seven = shells.find((s) => s.edition === "7");
+      assert.ok(seven);
+      const paths = (await call(`& '${seven.file}' -NoProfile -Command "\`$env:PSModulePath"; Start-Job { $env:PSModulePath } | Receive-Job -Wait`)).output.split(/;|\r?\n/);
+      // One folder remains with PowerShell 7, see P01
+      const outside = new Set(paths.filter((p) => !p.startsWith(space.paths.root) && !p.startsWith(path.dirname(seven.file)) && p !== windowsModules(process.env.SystemRoot)));
+      assert.deepEqual([...outside], [path.join(process.env.ProgramFiles ?? "", "PowerShell", "Modules")]);
     });
 
     it("reports a module that cannot be loaded", async () => {
