@@ -19,7 +19,7 @@ and what was decided. Read it before working on the affected part.
 | --- | --- | --- | --- | --- |
 | [P01](#p01-new-powershell-processes-see-modules-of-the-computer) | New PowerShell processes see modules of the computer | accepted | confirmed | 1.8 |
 | [P02](#p02-install-module-in-tests-writes-to-the-user-profile) | `Install-Module` in tests writes to the user profile | open | expected | 1.15 |
-| [P03](#p03-first-unknown-command-is-slow) | First unknown command is slow | accepted | probable | 1.10 |
+| [P03](#p03-first-unknown-command-is-slow) | First unknown command is slow | accepted | confirmed | 1.10 |
 | [P04](#p04-start-time-with-active-defender-is-unknown) | Start time with active Defender is unknown | open | confirmed | 0.4 |
 | [P05](#p05-windows-11-and-remote-connections-are-untested) | Windows 11 and remote connections are untested | open | confirmed | 0.4, 1.13 |
 | [P06](#p06-shares-through-ssh-or-a-tunnel) | Shares through SSH or a tunnel | open | expected | 1.13, 1.17 |
