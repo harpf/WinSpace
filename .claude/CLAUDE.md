@@ -48,6 +48,9 @@ changed decisions there. In short:
 - `winspace.yaml` accepts exact versions only.
 - `powershell.systemModules` is `all` or a list. With a list, nothing else may be
   available except the three core modules.
+- PowerShell modules come from the Gallery, other repositories (NuGet v2, v3, folder)
+  or a path. Never fall back from a named source to the Gallery. Credentials only
+  in VS Code secret storage.
 - Messages are in English; German follows in M4. No telemetry.
 
 ## Planned layout

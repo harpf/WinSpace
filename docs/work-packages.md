@@ -35,7 +35,10 @@ The prototype keeps its German messages. It is removed at the end of M1.
 | 1.14 | `systemModules`: `all` or list | Only named modules can be called or imported in 5.1 and 7; decoy test passes on both servers | 1.7 |
 | 1.15 | Compare modules with the lock file, block `Install-Module` in terminals and tests | A missing, additional or unlisted module stops the start | 1.14 |
 | 1.16 | Log of loaded modules after test runs | Modules from outside cause a warning | 1.11, 1.15 |
-| 1.17 | Remove `prototype/`, add `examples/powershell-module` | Only the new code remains | 1.11 to 1.16 |
+| 1.17 | Module source: path | Relative, absolute and share; wrong version stops; source stays unchanged | 1.7 |
+| 1.18 | Module sources: NuGet v2, v3 and folder with packages | One module of each kind loads in 5.1 and 7; no fallback to the Gallery | 1.7 |
+| 1.19 | Login for repositories | Token is stored and sent only for its address; nothing in log, lock file or space | 1.10, 1.18 |
+| 1.20 | Remove `prototype/`, add `examples/powershell-module` | Only the new code remains | 1.11 to 1.19 |
 
 ## M2 Tools
 
