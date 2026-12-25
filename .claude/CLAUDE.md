@@ -8,12 +8,13 @@ project creates a fresh space from it.
 
 `extension/` holds the new extension. It checks `winspace.yaml`, creates a space with
 PowerShell 5.1, 7 and modules from the Gallery for each profile, opens terminals in
-it and runs Pester tests in spaces of their own. Valid settings that are not built yet stop
+it and runs Pester tests in spaces of their own. A generator proposes `winspace.yaml` for
+PowerShell projects. Valid settings that are not built yet stop
 the start with `NOT_SUPPORTED`; remove them from `unsupported` in `prepare.ts` when they are
 built. `prototype/` holds the old PS Space prototype
 (JavaScript, German messages) as a reference; do not develop it further.
 
-Done: 0.1 to 0.3, 1.1 to 1.11, 1.21. Open: 0.4, a manual test by the project owner, see
+Done: 0.1 to 0.3, 1.1 to 1.12, 1.21. Open: 0.4, a manual test by the project owner, see
 `docs/m0-manual-test.md`. Its result can change decision 2, so tools are
 unpacked only in `placeTools` in `space.ts`. Work on packages one at a time and in order.
 

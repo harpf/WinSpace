@@ -11,7 +11,7 @@ to your repository, together with `winspace.lock`. [Profiles](#profiles) add var
 > entry. Their effects described here are planned, see the [technical plan](technical-plan.md).
 
 - [Smallest file](#smallest-file) · [Complete example](#complete-example)
-- [Basic rules](#basic-rules)
+- [Creating the file](#creating-the-file) · [Basic rules](#basic-rules)
 - Entries: [version](#version) · [name](#name) · [space](#space) · [tools](#tools) ·
   [powershell](#powershell) · [clean](#clean) · [env](#env) · [setup](#setup) ·
   [tasks](#tasks)
@@ -19,6 +19,26 @@ to your repository, together with `winspace.lock`. [Profiles](#profiles) add var
 - [Examples for typical projects](#examples-for-typical-projects)
 - [Settings in VS Code](#settings-in-vs-code)
 - [Error messages](#error-messages)
+
+## Creating the file
+
+The command **WinSpace: Create winspace.yaml** proposes a file for the open folder. There is
+also a button for it in the WinSpace view.
+
+| Found in the folder | Result |
+| --- | --- |
+| One module manifest (`.psd1` with `ModuleVersion`) | File for this module |
+| Several manifests | Asks which module the project is about |
+| No manifest | Creates a small module with a first test, or a file for a project with scripts only |
+
+- The file contains PowerShell 5.1, the newest LTS version of PowerShell 7 and the newest
+  supported Pester. If the manifest names only one edition, for example
+  `CompatiblePSEditions = 'Core'`, only that PowerShell is listed.
+- A folder `tests` or `test` is entered as `tests`.
+- Without a network, WinSpace takes the versions it knows and says so in the log.
+- Existing files are never overwritten. The space starts as soon as the file exists; change
+  the file afterwards as you like.
+- Projects for Node and Python are not proposed yet.
 
 ## Smallest file
 
@@ -373,7 +393,7 @@ They belong to a computer, not to a project, so a project cannot change them.
 | Command | Effect | State |
 | --- | --- | --- |
 | WinSpace: Show Log | Opens the log | available |
-| WinSpace: Create winspace.yaml | Proposes a file for the project | planned |
+| WinSpace: Create winspace.yaml | Proposes a file for the project, see [creating the file](#creating-the-file) | available |
 | WinSpace: Start Space | Creates the space if `autostart` is `false` | available |
 | WinSpace: Renew Space (`Ctrl+Alt+R`) | Replaces the space with an empty one and opens its terminals again | available |
 | WinSpace: End Space | Closes its terminals and deletes the space | available |

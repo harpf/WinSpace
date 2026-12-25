@@ -5,6 +5,7 @@ import * as vscode from "vscode";
 import { deleteAllArchives } from "../core/delete.ts";
 import { WinSpaceError } from "../core/errors.ts";
 import { HttpClient } from "../core/http.ts";
+import { createProject } from "./create.ts";
 import { BASE, createFile, forgetProject, isProfileName, listTemplates, newProfileText, profileFile, saveTemplate, templateFolder, useTemplate } from "../core/profiles.ts";
 import { cleanLeftovers } from "../core/space.ts";
 import { Browser, type Entry } from "./browser.ts";
@@ -97,6 +98,7 @@ export function activate(context: vscode.ExtensionContext): Api {
       }), { placeHolder: "Switch to which profile? Other spaces keep running." });
       if (picked) await project.switchTo(picked.profile);
     },
+    create: () => createProject(shared.http, (text) => log.info(text)),
     runTests: () => explorer.runAll(),
     createProfile: async () => {
       const project = await current.pick();

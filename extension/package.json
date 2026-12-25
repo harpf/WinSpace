@@ -2,7 +2,7 @@
   "name": "winspace",
   "displayName": "WinSpace",
   "description": "Fresh, disposable development environments for Windows, defined in YAML. No WSL, no Docker, no admin rights.",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "publisher": "harpf",
   "license": "MIT",
   "repository": {
@@ -37,6 +37,12 @@
   },
   "contributes": {
     "commands": [
+      {
+        "command": "winspace.create",
+        "title": "Create winspace.yaml",
+        "category": "WinSpace",
+        "icon": "$(new-file)"
+      },
       {
         "command": "winspace.start",
         "title": "Start Space",
@@ -214,7 +220,7 @@
     "viewsWelcome": [
       {
         "view": "winspace.profiles",
-        "contents": "No folder of this window contains a winspace.yaml.\n[Use Template](command:winspace.useTemplate)"
+        "contents": "No folder of this window contains a winspace.yaml.\n[Create winspace.yaml](command:winspace.create)\n[Use Template](command:winspace.useTemplate)"
       },
       {
         "view": "winspace.projects",

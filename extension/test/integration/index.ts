@@ -8,25 +8,23 @@ import { listProjects } from "../../src/core/profiles.ts";
 import type { Browser, Entry } from "../../src/vscode/browser.ts";
 import type { Project } from "../../src/vscode/projects.ts";
 import type { TestExplorer } from "../../src/vscode/tests.ts";
-
-async function until<T>(what: string, check: () => T | undefined | false, ms = 20_000): Promise<T> {
-  for (const end = Date.now() + ms; Date.now() < end; await new Promise((r) => setTimeout(r, 100))) {
-    const value = check();
-    if (value) return value;
-  }
-  throw new Error(`Timeout: ${what}`);
-}
+import { runEmpty } from "./empty.ts";
+import { until } from "./until.ts";
 
 /** Runs inside a real VS Code with test/integration/project open. */
 export async function run(): Promise<void> {
+  const folder = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
+  assert.ok(folder);
+  if (path.basename(folder) === "new-module") {
+    await runEmpty(folder);
+    return console.log("ALL OK");
+  }
   const step = (text: string) => console.log(`ok ${text}`);
   const extension = vscode.extensions.getExtension("harpf.winspace");
   assert.ok(extension, "extension is not installed");
   await until("start by itself, because the project has a winspace.yaml", () => extension.isActive);
   step("starts by itself");
 
-  const folder = vscode.workspace.workspaceFolders?.[0]?.uri.fsPath;
-  assert.ok(folder);
   const uri = vscode.Uri.file(path.join(folder, "winspace.yaml"));
   const document = await vscode.workspace.openTextDocument(uri);
   const editor = await vscode.window.showTextDocument(document);
