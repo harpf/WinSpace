@@ -13,7 +13,7 @@ are to be merged here:
   Creates and deletes spaces, runs Pester through the Test Explorer.
 - **modenv**: Go CLI. Downloads pinned tools, verifies SHA-256, writes a lock file.
 
-Update this section and add build and test commands as soon as code lands.
+The current milestone is M0, see `docs/technical-plan.md`. Update this section and add build and test commands as soon as code lands.
 
 ## Requirements
 
@@ -22,34 +22,37 @@ Update this section and add build and test commands as soon as code lands.
   user's profile may reach it: no module caches, no `PSModulePath` entries, no
   leftover packages, no `TEMP` files.
 - Windows PowerShell 5.1 and PowerShell 7 are both first-class.
-- General purpose: PowerShell is one tool module beside Node, Python, Go and Git.
-- `winspace.yaml` is the only configuration file. WinSpace can generate it.
+- General purpose: PowerShell is one tool module beside Node, Python and
+  Git. Go follows after version 1.
+- `winspace.yaml` is the only file users configure. WinSpace can generate it, and
+  writes `winspace.lock` itself.
 - WinSpace is not a security sandbox. Never describe it as one.
 
-## Open decisions
+## Decisions
 
-Ask before building on either answer:
+`docs/technical-plan.md` is binding. Ask before deviating from it, and record
+changed decisions there. In short:
 
-- Whether verified tool archives may be kept on disk between spaces. Packages
-  from npm, pip and the PowerShell Gallery are always downloaded again.
-- Whether a space works on a copy of the project, so that `node_modules` and
-  `.venv` do not stay behind in the project folder.
-- Whether the CLI stays in Go or its logic moves into the extension.
+- One space per session, shared by terminals and tasks. Test runs get their own.
+- Tool archives stay on disk after verification and are unpacked for every
+  space. Packages are always downloaded again.
+- Work happens in the project folder. Folders under `clean` are removed at start.
+- The extension is written in TypeScript. Version 1 has no CLI.
 
 ## Planned layout
 
 - `extension/` VS Code extension
-- `cli/` command line tool
 - `schema/` JSON schema for `winspace.yaml`
 - `examples/` sample projects, also used by the tests
-- `docs/` user documentation
+- `docs/` technical plan and user documentation
 
 ## Working rules
 
 - Code, comments, commit messages and documentation are in English.
 - Work on a branch; do not commit to `main` directly.
 - Pin exact versions and verify checksums of everything WinSpace downloads.
-- Delete only inside a space's own folder, and never follow links while deleting.
+- Delete only inside a space's own folder or `clean` entries that pass the checks
+  in the plan. Never follow links while deleting.
 - Setup commands run project code: only run them in a trusted VS Code workspace.
 - Say so when something was not tested on Windows. Linux results do not cover
   Windows PowerShell 5.1.

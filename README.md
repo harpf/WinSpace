@@ -5,7 +5,8 @@ Describe your tools, dependencies and setup steps in one YAML file and start
 every session and test run in a clean space. No WSL, no Docker, no admin rights.
 
 > **Status: early development.** There is no release yet. This page describes
-> the goals and the planned design, both of which may change.
+> the goals and the planned design. Details are in the
+> [technical plan](docs/technical-plan.md).
 
 ## Why
 
@@ -19,7 +20,7 @@ empty every time.
 - **Always clean:** every session and test run starts from an empty space.
 - **Native Windows:** no WSL, Linux, Docker or admin rights.
 - **PowerShell 5.1 and 7:** develop and test modules in both versions.
-- **More than PowerShell:** Node, Python, Go and Git as further tools.
+- **More than PowerShell:** Node, Python and Git as further tools.
 - **Reproducible:** pinned versions, shared through your repository.
 - **Part of VS Code:** terminals, tasks and tests run inside the space.
 
@@ -28,10 +29,10 @@ empty every time.
 WinSpace generates a `winspace.yaml` for your project. Draft:
 
 ```yaml
+version: 1
 name: my-project
 
 space:
-  fresh: always      # start empty every time
   autostart: true    # set up when the project opens
 
 tools:
@@ -42,6 +43,9 @@ powershell:
   module: MyModule/MyModule.psd1
   dependencies:
     Pester: "5.7.1"
+
+clean:               # removed at every start
+  - node_modules
 
 env:
   APP_ENV: dev
@@ -57,8 +61,8 @@ tasks:
 
 1. Open a project in VS Code and let WinSpace create `winspace.yaml`.
 2. When you open a trusted project, WinSpace sets up a new space from that file.
-3. Terminals, tasks and tests run in the space.
-4. When you close it, the space is deleted.
+3. Terminals and tasks run in that space. Every Pester run gets its own.
+4. When you close the project, the space is deleted.
 
 ## Not a security sandbox
 
@@ -71,10 +75,9 @@ machine. Only open projects you trust.
 | Path | Content |
 | --- | --- |
 | `extension/` | VS Code extension |
-| `cli/` | Command line tool |
 | `schema/` | JSON schema for `winspace.yaml` |
 | `examples/` | Sample projects |
-| `docs/` | User documentation |
+| `docs/` | Technical plan and user documentation |
 | `.claude/` | Instructions and settings for Claude Code |
 
 ## License
