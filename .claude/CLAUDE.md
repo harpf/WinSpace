@@ -46,6 +46,8 @@ changed decisions there. In short:
 - The extension is written in TypeScript. Version 1 has no CLI.
 - Tasks run in a pseudoterminal owned by WinSpace, not as VS Code process tasks.
 - `winspace.yaml` accepts exact versions only.
+- `powershell.systemModules` is `all` or a list. With a list, nothing else may be
+  available except the three core modules.
 - Messages are in English; German follows in M4. No telemetry.
 
 ## Planned layout

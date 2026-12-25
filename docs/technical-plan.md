@@ -1,6 +1,7 @@
 # Technical plan
 
-Status: complete. All decisions were accepted by the project owner on 2026-12-25.
+Status: complete. All decisions except 13a were accepted by the project owner on
+2026-12-25.
 Changes to a decision are recorded in this file. Work packages: [work-packages.md](work-packages.md).
 Introduction with diagrams: [how-a-space-works.md](how-a-space-works.md).
 
@@ -76,6 +77,8 @@ outside the scope.
 | 10 | Accepted | Messages are in English first; German follows through the VS Code localization files in M4. | The repository is English. |
 | 11 | Accepted | One extension without telemetry. | No user data has to be handled. |
 | 12 | Accepted | Start time targets, measured in M0: test space 5 s, session with PowerShell 7 15 s, archives already on disk. | Decides whether the fallback for decision 2 is needed. |
+| 13 | Accepted | `powershell.systemModules` is either `all` or a list. With a list, only modules named in `winspace.yaml` are available. | Requested by the project owner. |
+| 13a | Proposed | With a list, dependencies of modules must be named too. If one is missing, the start stops and offers to add it. | Otherwise modules would be available that nobody listed. |
 
 ## 3. Architecture
 
@@ -188,6 +191,7 @@ tools:
 powershell:
   module: MyModule/MyModule.psd1
   tests: tests
+  systemModules: all        # or a list: [Dism, Microsoft.PowerShell.Archive]
   dependencies:
     Pester: "5.7.1"
 
@@ -216,6 +220,7 @@ tasks:
 | `tools.node`, `.python`, `.git` | version | none | One exact version each |
 | `powershell.module` | path | none | `.psd1` or `.psm1` that is loaded in terminals |
 | `powershell.tests` | path | whole project | Where `*.Tests.ps1` files are searched |
+| `powershell.systemModules` | `all` or list of names | `all` | Modules of Windows and PowerShell, see [below](#available-powershell-modules) |
 | `powershell.dependencies` | name: version | none | Modules from the PowerShell Gallery |
 | `clean` | list of paths | none | Folders removed at every start, see [Safety](#11-safety) |
 | `env` | name: text | none | Extra variables; may use `${project}` and `${space}` |
@@ -232,6 +237,46 @@ Rules:
 - Secrets do not belong in the file. Reading them from elsewhere comes later.
 - The JSON schema in `schema/` is the single source for validation and for
   completion in the editor.
+
+### Available PowerShell modules
+
+| Module | `systemModules: all` | `systemModules: [list]` |
+| --- | --- | --- |
+| The project's own module | yes | yes |
+| Named under `dependencies` | yes | yes |
+| Dependencies of those and `RequiredModules` | added automatically, recorded in the lock file | must be named, otherwise the start stops |
+| System modules | all | only those in the list |
+| Three core modules (`Microsoft.PowerShell.Management`, `.Utility`, `.Security`) | yes | yes, PowerShell does not work without them |
+| Installed by the user or under `C:\Program Files` | no | no |
+
+System modules are those in the module folders of Windows and of PowerShell itself.
+Their version belongs to the system and cannot be chosen; the log lists it. A
+listed module that no configured PowerShell version has stops the start with
+`MODULE_NOT_AVAILABLE`; if only one version lacks it, the log says so. An empty
+list is allowed.
+
+How the list is enforced, tested on Windows Server 2022 and 2025 with 5.1 and 7:
+
+- The space contains a folder with one junction per listed module. `PSModulePath`
+  consists of this folder and the modules of the space.
+- 5.1 loads commands of system modules automatically even if they are not in
+  `PSModulePath`. With a list, automatic loading is therefore switched off in 5.1
+  and the listed modules and dependencies are loaded at the start. The project's
+  own module is not loaded for tests; they import it by name.
+
+Checks, for both settings:
+
+- Before the space is ready, its module folder is compared with the lock file. A
+  missing or additional module stops the start.
+- `Install-Module`, `Install-PSResource` and similar commands are blocked in
+  terminals and tests, because they write to the real user profile.
+  `Install-SpaceModule` works in terminals; the log marks such modules as not
+  configured.
+- After a test run the log lists all loaded modules with version and path and warns
+  about modules from outside the space and the system folders.
+
+This prevents accidents, not intent: a script can load a module by its full path,
+change `PSModulePath`, or start a new PowerShell process, see section 8.
 
 ### Generator
 
@@ -427,6 +472,8 @@ the documentation and for tests.
 | `CONFIG_INVALID` | YAML or schema error | Mark the line in the editor |
 | `VERSION_NOT_FOUND` | Version does not exist | Name the version and the source |
 | `TOOL_NOT_AVAILABLE` | Windows PowerShell 5.1 is missing | Explain that this Windows version does not contain it |
+| `MODULE_NOT_AVAILABLE` | A listed system module does not exist here | Name the module and where it usually comes from |
+| `MODULE_NOT_LISTED` | A dependency is missing in the configuration | Name it with its version, offer to add it |
 | `DOWNLOAD_FAILED` | Network, proxy, HTTP error | Retry twice, then stop |
 | `CHECKSUM_MISMATCH` | Download was changed | Stop, delete the file |
 | `CLEAN_REFUSED` | A deletion rule is not met | Stop, name the folder and the rule |
@@ -454,7 +501,9 @@ Windows 11 x64 is the system that needs manual tests.
 Cases that must always be covered:
 
 - A second run finds nothing from the first: files, modules, variables, caches.
-- Host variables and user modules are not visible.
+- Host variables and user modules are not visible. Decoy modules in the user profile
+  and under `C:\Program Files` prove this.
+- With a list, no other system module can be called or imported, in 5.1 and 7.
 - Deletion never leaves the allowed folders: links, `..`, tracked files.
 - Changed download, broken archive, no network, cancel in every step.
 - VS Code was killed: the next start cleans up, foreign folders stay.
