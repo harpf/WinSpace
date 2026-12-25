@@ -68,5 +68,7 @@ changed decisions there. In short:
 - Delete only inside a space's own folder or `clean` entries that pass the checks
   in the plan. Never follow links while deleting.
 - Setup commands run project code: only run them in a trusted VS Code workspace.
+- Read `docs/problems.md` before working on a part it covers. Record every new
+  problem there in the same pull request, including how sure the cause is.
 - Say so when something was not tested on Windows. Linux results do not cover
   Windows PowerShell 5.1.

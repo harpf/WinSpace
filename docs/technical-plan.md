@@ -1,9 +1,9 @@
 # Technical plan
 
-Status: complete. All decisions except 14a to 14c were accepted by the project
-owner on 2026-12-25.
+Status: complete. All decisions were accepted by the project owner on 2026-12-25.
 Changes to a decision are recorded in this file. Work packages: [work-packages.md](work-packages.md).
 Introduction with diagrams: [how-a-space-works.md](how-a-space-works.md).
+Known problems and their solutions: [problems.md](problems.md).
 
 Contents: [Scope](#1-scope-of-version-1) · [Platforms](#supported-platforms) · [Decisions](#2-decisions) ·
 [Architecture](#3-architecture) · [Files on disk](#4-files-on-disk) ·
@@ -80,9 +80,9 @@ outside the scope.
 | 13 | Accepted | `powershell.systemModules` is either `all` or a list. With a list, only modules named in `winspace.yaml` are available. | Requested by the project owner. |
 | 13a | Accepted | With a list, dependencies of modules must be named too. If one is missing, the start stops and offers to add it. | Otherwise modules would be available that nobody listed. |
 | 14 | Accepted | PowerShell modules can come from a path or from any PowerShell repository, not only from the PowerShell Gallery. | Requested by the project owner. |
-| 14a | Proposed | A module comes only from the source named for it. There is no fallback to the PowerShell Gallery. | A public package with the same name must not replace an internal one. |
-| 14b | Proposed | Credentials are kept in the secret storage of VS Code, never in `winspace.yaml`. | The file is committed. |
-| 14c | Proposed | A module from a path is not pinned. Changed content with the same version causes a warning, not a stop. | Paths are meant for modules under development. |
+| 14a | Accepted | A module comes only from the source named for it. There is no fallback to the PowerShell Gallery. | A public package with the same name must not replace an internal one. |
+| 14b | Accepted | Credentials are kept in the secret storage of VS Code, never in `winspace.yaml`. | The file is committed. |
+| 14c | Accepted | A module from a path is not pinned. Changed content with the same version causes a warning, not a stop. | Paths are meant for modules under development. |
 
 ## 3. Architecture
 

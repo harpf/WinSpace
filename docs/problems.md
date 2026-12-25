@@ -1,0 +1,171 @@
+# Problem log
+
+Problems found while planning, building and testing WinSpace: what happens, why,
+and what was decided. Read it before working on the affected part.
+
+**Rules**
+
+- Add an entry when a problem costs time, surprises, or limits users. Simple typing
+  errors do not belong here.
+- Numbers are never reused. Solved entries stay, because the cause can return.
+- Say how sure the entry is. *Confirmed* means seen in a test or in official
+  documentation. *Expected* means it follows from how Windows or PowerShell works,
+  but nobody has seen it here yet.
+- Status: `open`, `accepted` (limitation that stays), `solved`.
+
+## Overview
+
+| No. | Problem | Status | Sure | Package |
+| --- | --- | --- | --- | --- |
+| [P01](#p01-new-powershell-processes-see-modules-of-the-computer) | New PowerShell processes see modules of the computer | open | expected | 1.8 |
+| [P02](#p02-install-module-in-tests-writes-to-the-user-profile) | `Install-Module` in tests writes to the user profile | open | expected | 1.15 |
+| [P03](#p03-first-unknown-command-is-slow) | First unknown command is slow | open | confirmed | 1.14 |
+| [P04](#p04-start-time-with-active-defender-is-unknown) | Start time with active Defender is unknown | open | confirmed | 0.4 |
+| [P05](#p05-windows-11-and-remote-connections-are-untested) | Windows 11 and remote connections are untested | open | confirmed | 0.4, 1.13 |
+| [P06](#p06-shares-through-ssh-or-a-tunnel) | Shares through SSH or a tunnel | open | expected | 1.13, 1.17 |
+| [P07](#p07-debugger-in-a-space) | Debugger in a space | open | expected | 3.1 |
+| [P08](#p08-no-published-checksum-for-some-downloads) | No published checksum for some downloads | open | expected | 1.18, 2.1 |
+| [P09](#p09-registry-programdata-and-gac-are-shared) | Registry, `ProgramData` and GAC are shared | accepted | expected | |
+| [P10](#p10-getfolderpath-returns-real-user-folders) | `GetFolderPath` returns real user folders | accepted | expected | |
+| [P11](#p11-other-extensions-run-outside-the-space) | Other extensions run outside the space | accepted | expected | 3.4 |
+| [P12](#p12-vs-code-is-not-supported-on-windows-server) | VS Code is not supported on Windows Server | accepted | confirmed | |
+| [P13](#p13-future-windows-versions-replace-powershell-51) | Future Windows versions replace PowerShell 5.1 | accepted | confirmed | |
+| [P14](#p14-51-needs-more-than-13-s-for-the-first-command) | 5.1 needs more than 13 s for the first command | solved | confirmed | 0.3 |
+| [P15](#p15-51-does-not-find-its-own-commands) | 5.1 does not find its own commands | solved | confirmed | 0.3 |
+| [P16](#p16-51-loads-system-modules-that-are-not-allowed) | 5.1 loads system modules that are not allowed | solved | confirmed | 1.14 |
+| [P17](#p17-checksum-file-of-powershell-has-changing-encoding) | Checksum file of PowerShell has changing encoding | solved | confirmed | |
+| [P18](#p18-synced-project-copy-breaks-the-editor) | Synced project copy breaks the editor | solved | expected | |
+
+"Solved" for P14 to P17 means solved in the prototype or in a test. The new code in
+M1 must include the same solution.
+
+## Open
+
+### P01 New PowerShell processes see modules of the computer
+
+- **Effect:** `powershell`, `pwsh` or `Start-Job`, started from a space, can find
+  modules installed on the computer, for example an older version.
+- **Cause:** PowerShell adds the user and system module folders at every start. The
+  script that removes them runs only in the first process.
+- **Next step:** for 7, examine `powershell.config.json` in the unpacked copy. For
+  5.1 no solution is known.
+
+### P02 `Install-Module` in tests writes to the user profile
+
+- **Effect:** with PowerShell 7 a test could change the computer.
+- **Cause:** the prototype blocks the command only in terminals.
+- **Next step:** block it in tests too.
+
+### P03 First unknown command is slow
+
+- **Effect:** with all system modules available, the first command that does not
+  exist took up to 10 s in 5.1 on Server 2025 and 3.6 s on Server 2022. With
+  PowerShell 7 or a module list it took less than 1 s.
+- **Cause:** PowerShell searches all modules, because the cache is empty.
+- **Next step:** measure again in 1.14. Recommend a list if the time matters.
+
+### P04 Start time with active Defender is unknown
+
+- **Effect:** the measured times may be too good.
+- **Cause:** real-time protection is off on the GitHub runners.
+- **Next step:** manual test, then decision in 0.5.
+
+### P05 Windows 11 and remote connections are untested
+
+- **Effect:** WinSpace may behave differently there, especially after a lost
+  connection.
+- **Cause:** automatic tests run only on Windows Server and without VS Code. The
+  integration test in VS Code has only run on Linux.
+- **Next step:** [manual test](m0-manual-test.md).
+
+### P06 Shares through SSH or a tunnel
+
+- **Effect:** a module or repository on a second server may not be reachable,
+  although it works when working directly on the machine.
+- **Cause:** Windows does not pass some logins on to a further server.
+- **Next step:** test with SSH and tunnel, give a clear message.
+
+### P07 Debugger in a space
+
+- **Effect:** breakpoints set in the editor do not work in a space.
+- **Cause:** the PowerShell extension uses its own process outside the space. Its
+  documentation promises only best effort for 5.1.
+- **Next step:** examine in 3.1. `Set-PSBreakpoint` and `Wait-Debugger` in the
+  terminal are the alternative.
+
+### P08 No published checksum for some downloads
+
+- **Effect:** a bad first download would not be noticed.
+- **Cause:** for Python, Git and PowerShell modules no reliable source has been
+  chosen yet.
+- **Next step:** decide in 1.18 and 2.1. Until then the first download defines the
+  checksum in the lock file.
+
+## Accepted limitations
+
+### P09 Registry, `ProgramData` and GAC are shared
+
+A space separates files and variables, not Windows. If version 1 of a module stores
+settings in the registry or registers DLLs in the Global Assembly Cache, version 2
+in a space can be affected. Use a virtual machine if this matters.
+
+### P10 `GetFolderPath` returns real user folders
+
+`[Environment]::GetFolderPath()` asks Windows and ignores the redirected variables.
+Code in a space should use `$env:APPDATA`, `$env:LOCALAPPDATA` or `$HOME`.
+
+### P11 Other extensions run outside the space
+
+The terminal of the PowerShell extension and the language services see the modules
+and tools of the computer. Only WinSpace terminals, tasks and tests are in a space.
+
+### P12 VS Code is not supported on Windows Server
+
+Microsoft excludes Windows Server in the
+[requirements](https://code.visualstudio.com/docs/supporting/requirements).
+WinSpace is built and tested for it anyway. Errors in VS Code itself cannot be
+solved here.
+
+### P13 Future Windows versions replace PowerShell 5.1
+
+According to the [PowerShell team](https://devblogs.microsoft.com/powershell/?p=21040)
+the next Windows release brings PowerShell 7 as the upgrade for 5.1; versions up to
+26H2 keep 5.1. WinSpace cannot supply 5.1 itself and reports `TOOL_NOT_AVAILABLE`.
+
+## Solved
+
+### P14 5.1 needs more than 13 s for the first command
+
+- **Cause:** with an empty module cache, 5.1 analyses all Windows modules.
+- **Solution:** load `Microsoft.PowerShell.Management` and `.Utility` by path before
+  any other command. Even `New-Object` before that triggers the search. The step
+  then takes about 0.05 s.
+- **Details:** [measurements](measurements.md)
+
+### P15 5.1 does not find its own commands
+
+- **Effect:** `Get-FileHash` was unknown.
+- **Cause:** the parent process was PowerShell 7 and passed on its `PSModulePath`.
+- **Solution:** never pass this variable to a new process.
+
+### P16 5.1 loads system modules that are not allowed
+
+- **Effect:** `Get-Disk` was found although its module was not in the list.
+- **Cause:** automatic loading in 5.1 also searches the Windows module folder when it
+  is not in `PSModulePath`.
+- **Solution:** with a list, set `$PSModuleAutoLoadingPreference = 'None'` in 5.1 and
+  load the allowed modules at the start.
+
+### P17 Checksum file of PowerShell has changing encoding
+
+- **Effect:** the checksum was not found.
+- **Cause:** `hashes.sha256` of PowerShell releases was seen in UTF-16 as well as
+  UTF-8.
+- **Solution:** detect the encoding by the byte order mark.
+
+### P18 Synced project copy breaks the editor
+
+- **Cause:** if a space works on a copy, VS Code does not find `node_modules` and
+  `.venv`, and syncing can lose changes.
+- **Solution:** decision 3 in the [technical plan](technical-plan.md): work in the
+  project folder and remove the folders under `clean`.

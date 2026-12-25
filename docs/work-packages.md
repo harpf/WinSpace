@@ -81,4 +81,5 @@ The prototype keeps its German messages. It is removed at the end of M1.
 - Tests cover the change and pass on Windows Server 2022 and 2025.
 - Both PowerShell versions were tested if scripts were changed.
 - Plan, schema and documentation match the code.
+- New problems and solved ones are recorded in `docs/problems.md`.
 - No new runtime dependency without a reason.

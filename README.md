@@ -7,7 +7,8 @@ every session and test run in a clean space. No WSL, no Docker, no admin rights.
 > **Status: early development.** There is no release yet. This page describes
 > the goals and the planned design. Details are in the
 > [technical plan](docs/technical-plan.md) and the
-> [work packages](docs/work-packages.md).
+> [work packages](docs/work-packages.md). Known limits are in the
+> [problem log](docs/problems.md).
 
 ## Why
 
