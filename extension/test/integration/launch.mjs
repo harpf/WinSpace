@@ -13,15 +13,19 @@ try {
   await cp(path.join(root, "test/integration/project"), project, { recursive: true });
   await mkdir(path.join(profile, "User"), { recursive: true });
   await writeFile(path.join(profile, "User", "settings.json"), JSON.stringify({ "winspace.root": spaces }));
-  await runTests({
-    ...(process.env.VSCODE_PATH ? { vscodeExecutablePath: process.env.VSCODE_PATH } : { version: process.env.VSCODE_VERSION ?? "stable" }),
-    extensionDevelopmentPath: root,
-    extensionTestsPath: path.join(root, "dist/test/index.cjs"),
-    launchArgs: [project, "--disable-workspace-trust", "--disable-extensions", `--user-data-dir=${profile}`],
-  });
-  // The window is closed now. Its space must be gone or wait in "trash".
-  const left = await readdir(path.join(spaces, "spaces")).catch(() => []);
-  if (left.length > 0) throw new Error(`Left behind after closing: ${left.join(", ")}`);
+  const empty = path.join(tmp, "new-module");
+  await mkdir(empty);
+  for (const folder of [project, empty]) {
+    await runTests({
+      ...(process.env.VSCODE_PATH ? { vscodeExecutablePath: process.env.VSCODE_PATH } : { version: process.env.VSCODE_VERSION ?? "stable" }),
+      extensionDevelopmentPath: root,
+      extensionTestsPath: path.join(root, "dist/test/index.cjs"),
+      launchArgs: [folder, "--disable-workspace-trust", "--disable-extensions", `--user-data-dir=${profile}`],
+    });
+    // The window is closed now. Its space must be gone or wait in "trash".
+    const left = await readdir(path.join(spaces, "spaces")).catch(() => []);
+    if (left.length > 0) throw new Error(`Left behind after closing: ${left.join(", ")}`);
+  }
 } catch (e) {
   console.error(e);
   process.exitCode = 1;

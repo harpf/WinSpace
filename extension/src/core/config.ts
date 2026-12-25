@@ -8,7 +8,7 @@ export const CONFIG_FILE = "winspace.yaml";
 /** Name of the built-in repository. */
 export const GALLERY = "PSGallery";
 /** WinSpace supports only the newest generation of Pester, decision 17 of the technical plan. */
-const PESTER_MAJOR = "6";
+export const PESTER_MAJOR = "6";
 /** For messages and new files. */
 export const PESTER_EXAMPLE = "6.3.0";
 

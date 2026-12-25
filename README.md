@@ -13,7 +13,8 @@ session and test run in a clean space. No WSL, no Docker, no admin rights.
 > | Terminals for PowerShell and `cmd` | works, tested on Windows Server 2022 and 2025 |
 > | Profiles with parallel spaces, view for profiles, projects and templates | works, tested on Windows Server 2022 and 2025 |
 > | Pester tests in the Test Explorer, each run in a fresh space | works, tested on Windows Server 2022 and 2025 |
-> | Own module sources, generator for `winspace.yaml` | in work (milestone M1) |
+> | Creating `winspace.yaml` and a new module | works, tested on Windows Server 2022 and 2025 |
+> | Own module sources | in work (milestone M1) |
 > | Node, Python, Git | planned (M2) |
 > | Debugger | planned (M3) |
 

@@ -40,6 +40,9 @@ export async function loadConfig(project: string, profile: string): Promise<Conf
   return profile === BASE ? parseConfig(base) : parseProfile(await read(profileFile(profile)), base);
 }
 
+/** Name for winspace.yaml, from the name of the folder. */
+export const projectName = (project: string) => path.basename(project).replace(/[^A-Za-z0-9._-]+/g, "-").replace(/^[^A-Za-z0-9]+/, "") || "project";
+
 /** Never overwrites a file. */
 export async function createFile(folder: string, name: string, text: string): Promise<string> {
   const file = path.join(folder, name);
@@ -83,7 +86,7 @@ export async function useTemplate(root: string, template: string, project: strin
   const doc = parseDocument(text);
   if (doc.errors.length > 0 || !isMap(doc.contents)) throw new WinSpaceError("CONFIG_INVALID", `The template "${template}" is not valid YAML.`);
   if (profile === BASE) {
-    doc.set("name", path.basename(project).replace(/[^A-Za-z0-9._-]+/g, "-").replace(/^[^A-Za-z0-9]+/, "") || "project");
+    doc.set("name", projectName(project));
   } else for (const entry of ["name", "space"]) doc.delete(entry);
   return createFile(project, profileFile(profile), doc.toString({ lineWidth: 0 }));
 }

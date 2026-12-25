@@ -373,6 +373,11 @@ never overwrites an existing one.
 | `requirements.txt` or `pyproject.toml` | Python, virtual environment, `clean: .venv` |
 | nothing | asks for the tools; can create a module skeleton |
 
+The newest LTS version of PowerShell comes from `aka.ms/pwsh-buildinfo-lts`, which PowerShell
+itself uses for update notifications, the one of Pester from the PowerShell Gallery. Both
+are only a proposal in the file; checksums are verified when the tools are loaded. Without
+an answer, versions built into WinSpace are used.
+
 ## 6. Lock file: `winspace.lock`
 
 JSON, written by WinSpace, sorted by name so that changes stay readable.
