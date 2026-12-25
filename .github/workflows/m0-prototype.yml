@@ -32,6 +32,9 @@ jobs:
       - name: Measure start times
         if: always()
         run: node prototype/test/measure.js ${{ matrix.os }}
+      - name: Trace slow start of 5.1
+        if: always()
+        run: node prototype/test/trace.js ${{ matrix.os }}
       - uses: actions/upload-artifact@v7
         if: always()
         with:
