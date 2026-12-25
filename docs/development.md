@@ -13,7 +13,7 @@
 
 | File in `src/core/` | Purpose |
 | --- | --- |
-| `config.ts` | Reads and checks `winspace.yaml`, returns the settings or problems with position |
+| `config.ts` | Reads and checks `winspace.yaml` and profiles, returns the settings or problems with position |
 | `projectPath.ts` | Rules for paths in the project |
 | `delete.ts` | The only place that decides what may be deleted |
 | `removeTree.ts` | Deletes a folder without following links |
@@ -24,6 +24,8 @@
 | `lock.ts` | Reads and writes `winspace.lock` |
 | `session.ts` | States of a project's space: start, renew, cancel, end |
 | `prepare.ts` | All steps from `winspace.yaml` to a usable space |
+| `profiles.ts` | Files of profiles and templates, list of known projects |
+| `profileSchema.ts` | Derives the schema of profiles |
 | `space.ts` | Creates and ends spaces, removes leftovers |
 | `environment.ts` | Builds the variables of a space |
 | `processes.ts` | Runs programs in a space and ends them with their children |
@@ -35,7 +37,8 @@
 | File in `src/vscode/` | Purpose |
 | --- | --- |
 | `extension.ts` | Commands, status bar, settings |
-| `projects.ts` | One session per folder with a `winspace.yaml`, messages |
+| `projects.ts` | Folders with a `winspace.yaml`, one session per profile, messages |
+| `browser.ts` | View with profiles, projects and templates |
 | `terminals.ts` | Terminals in spaces |
 | `diagnostics.ts` | Marks errors in `winspace.yaml` |
 

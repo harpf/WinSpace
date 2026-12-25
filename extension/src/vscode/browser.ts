@@ -104,11 +104,13 @@ async function profileDetails(project: Project, profile: string): Promise<Entry[
   if (!config) return [{ ...at, label: "The file has errors", description: "", icon: "error" }];
   const base = profile === BASE ? undefined : (await project.config(BASE)).config;
   const inBase = base && details(base);
-  return [...details(config)].map(([label, { text, icon }]) => {
+  const own = details(config);
+  const removed: Entry[] = [...(inBase?.keys() ?? [])].filter((label) => !own.has(label)).map((label) => ({ ...at, label, icon: "circle-slash", description: "not in this profile" }));
+  return [...own].map(([label, { text, icon }]): Entry => {
     const old = inBase?.get(label);
     const mark = !inBase ? "" : !old ? "only here" : old.text !== text ? `instead of ${old.text}` : "";
     return { ...at, label, icon, description: [text, mark].filter(Boolean).join(" · ") };
-  });
+  }).concat(removed);
 }
 
 /** The three lists of the WinSpace view: profiles of the window, known projects, templates. */

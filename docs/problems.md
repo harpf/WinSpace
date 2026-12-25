@@ -28,6 +28,7 @@ and what was decided. Read it before working on the affected part.
 | [P20](#p20-programs-that-detach-themselves-survive) | Programs that detach themselves survive | open | expected | 1.9 |
 | [P21](#p21-umlauts-from-powershell-arrive-damaged) | Umlauts from PowerShell arrive damaged | solved | confirmed | 1.7 |
 | [P22](#p22-51-terminal-without-psreadline) | 5.1 terminal without PSReadLine | solved | confirmed | 1.10 |
+| [P23](#p23-parallel-spaces-share-the-project-folder) | Parallel spaces share the project folder | open | expected | 2.2, 2.3 |
 | [P09](#p09-registry-programdata-and-gac-are-shared) | Registry, `ProgramData` and GAC are shared | accepted | expected | |
 | [P10](#p10-some-user-folders-stay-real) | Some user folders stay real | accepted | confirmed | |
 | [P11](#p11-other-extensions-run-outside-the-space) | Other extensions run outside the space | accepted | expected | 3.4 |
@@ -230,3 +231,13 @@ the next Windows release brings PowerShell 7 as the upgrade for 5.1; versions up
 - **Solution:** terminals load exactly the 2.0.0 of Windows by its path. If it is missing, the
   terminal works without it. This is the only module from that folder that reaches a space.
   Test runs do not get it. The history is stored in the space.
+
+### P23 Parallel spaces share the project folder
+
+- **Effect:** once `clean` and `setup` exist (M2), starting one profile could delete
+  `node_modules` or `.venv` while another profile uses it, or two profiles could need
+  different contents.
+- **Cause:** spaces of several profiles run side by side, but work happens in the one
+  project folder (decision 3).
+- **Next step:** decide in 2.2, for example refuse `clean` while another space of the project
+  runs. PowerShell modules are not affected, they are inside each space.

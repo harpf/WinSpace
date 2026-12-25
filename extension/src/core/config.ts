@@ -93,7 +93,7 @@ export function parseProfile(text: string, baseText: string): ConfigResult {
   }
   if (!raw) return { config: undefined, problems: finish() };
 
-  const merged = mergeGroups(base.raw as unknown as Group, raw as unknown as Group) as unknown as RawConfig;
+  const merged = mergeGroups({ ...base.raw }, { ...raw }) as unknown as RawConfig;
   for (const path of removals) {
     let group: unknown = merged;
     for (const step of path.slice(0, -1)) group = isGroup(group) ? group[sameName(group, String(step)) ?? ""] : undefined;

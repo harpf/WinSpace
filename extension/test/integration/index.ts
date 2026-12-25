@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
 import * as fs from "node:fs/promises";
 import * as path from "node:path";
 import * as vscode from "vscode";
 import type { Api } from "../../src/vscode/extension.ts";
+import { listProjects } from "../../src/core/profiles.ts";
 import type { Browser, Entry } from "../../src/vscode/browser.ts";
 import type { Project } from "../../src/vscode/projects.ts";
 
@@ -55,7 +57,9 @@ export async function run(): Promise<void> {
   const project = await until("project is found", () => projects.all[0]);
   const session = project.session();
   await until("the first start ends", () => ["ready", "failed"].includes(session.state.kind), 180_000);
-  assert.deepEqual(JSON.parse(await fs.readFile(path.join(vscode.workspace.getConfiguration("winspace").get<string>("root") ?? "", "projects.json"), "utf8")).map((p: { name: string }) => p.name), ["integration"]);
+  const root = vscode.workspace.getConfiguration("winspace").get<string>("root") ?? "";
+  await until("project is remembered", () => existsSync(path.join(root, "projects.json")));
+  assert.deepEqual((await listProjects(root)).map((p) => p.name), ["integration"]);
   step("project is in the list of known projects");
   if (process.platform === "win32") {
     await spaces(project, uri, step);
@@ -156,6 +160,8 @@ async function spaces(project: Project, uri: vscode.Uri, step: (text: string) =>
   step("starts again on request");
 }
 
+const text = (value: unknown) => (typeof value === "string" ? value : "?");
+
 async function entries(browser: Browser, parent?: Entry): Promise<[Entry, vscode.TreeItem][]> {
   const list = (await browser.profiles.getChildren(parent)) ?? [];
   return Promise.all(list.map(async (e): Promise<[Entry, vscode.TreeItem]> => [e, await browser.profiles.getTreeItem(e)]));
@@ -188,9 +194,9 @@ async function profiles(project: Project, browser: Browser, step: (text: string)
   step("two profiles run side by side with different versions of a module");
 
   const list = await entries(browser);
-  assert.deepEqual(list.map(([, i]) => `${String(i.label)}: ${String(i.description)}`), ["default: ready", "old: active · ready"]);
-  const inside = (await entries(browser, list[1]?.[0])).map(([, i]) => `${String(i.label)}: ${String(i.description)}`);
-  assert.deepEqual(inside, ["PowerShell 5.1: ", "Pester: 4.10.1 · instead of 5.7.1", "A: variable"]);
+  assert.deepEqual(list.map(([, i]) => `${text(i.label)}: ${text(i.description)}`), ["default: ready", "old: active · ready"]);
+  const inside = (await entries(browser, list[1]?.[0])).map(([, i]) => `${text(i.label)}: ${text(i.description)}`);
+  assert.deepEqual(inside, ["PowerShell 5.1: ", "Pester: 4.10.1 · instead of 5.7.1", "A: variable", "PowerShell 7.6.11: not in this profile"]);
   step("the view shows profiles and their differences");
 
   const open = vscode.window.terminals.length;

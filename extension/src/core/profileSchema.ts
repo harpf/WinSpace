@@ -7,7 +7,7 @@ const GROUPS = ["tools", "powershell", "env", "tasks"];
  * needs that; WinSpace checks removals itself to give better messages.
  */
 export function profileSchema(schema: Schema, { removals = false } = {}): Schema {
-  const { name: _name, space: _space, ...properties } = schema.properties as Record<string, Schema>;
+  const properties = Object.fromEntries(Object.entries(schema.properties as Record<string, Schema>).filter(([name]) => name !== "name" && name !== "space"));
   const orNull = (s: Schema): Schema => ({ anyOf: [{ type: "null", description: "Removes the entry of winspace.yaml." }, s] });
   const entries = (s: Schema): Schema => ({
     ...s,

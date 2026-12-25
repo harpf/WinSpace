@@ -7,12 +7,13 @@ project creates a fresh space from it.
 ## Status
 
 `extension/` holds the new extension. It checks `winspace.yaml`, creates a space with
-PowerShell 5.1, 7 and modules from the Gallery, and opens terminals in it. Valid settings
+PowerShell 5.1, 7 and modules from the Gallery for each profile, and opens terminals in it.
+Valid settings
 that are not built yet stop the start with `NOT_SUPPORTED`; remove them from `unsupported`
 in `prepare.ts` when they are built. `prototype/` holds the old PS Space prototype
 (JavaScript, German messages) as a reference; do not develop it further.
 
-Done: 0.1 to 0.3, 1.1 to 1.10. Open: 0.4, a manual test by the project owner, see
+Done: 0.1 to 0.3, 1.1 to 1.10, 1.21. Open: 0.4, a manual test by the project owner, see
 `docs/m0-manual-test.md`. Its result can change decision 2, so tools are
 unpacked only in `placeTools` in `space.ts`. Work on packages one at a time and in order.
 
@@ -37,8 +38,8 @@ The workflow `CI` runs them on both Windows servers, `Real sources` runs `test:t
 - Windows PowerShell 5.1 and PowerShell 7 are both first-class.
 - General purpose: PowerShell is one tool module beside Node, Python and
   Git. Go follows after version 1.
-- `winspace.yaml` is the only file users configure. WinSpace can generate it, and
-  writes `winspace.lock` itself.
+- Users configure `winspace.yaml` and optional profiles `winspace.<name>.yaml` that contain
+  only the differences. WinSpace can generate `winspace.yaml` and writes the lock files itself.
 - WinSpace is not a security sandbox. Never describe it as one. Optional test runs in
   Windows Sandbox come after version 1; do not build anything for them before.
 
@@ -47,7 +48,8 @@ The workflow `CI` runs them on both Windows servers, `Real sources` runs `test:t
 `docs/technical-plan.md` is binding. Ask before deviating from it, and record
 changed decisions there. In short:
 
-- One space per session, shared by terminals and tasks. Test runs get their own.
+- One space per profile, shared by its terminals and tasks. Profiles run side by side. Test
+  runs get their own space.
 - Tool archives stay on disk after verification and are unpacked for every
   space. Packages are always downloaded again.
 - Work happens in the project folder. Folders under `clean` are removed at start.

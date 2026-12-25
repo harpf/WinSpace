@@ -1,7 +1,7 @@
 # Configuration reference
 
 A project is configured by one file: `winspace.yaml` in the project folder. Commit it
-to your repository, together with `winspace.lock`.
+to your repository, together with `winspace.lock`. [Profiles](#profiles) add variants of it.
 
 > **State of development.** The current extension checks everything described here. It can
 > carry out `space`, `tools.powershell`, `env`, `powershell.module` and
@@ -15,6 +15,7 @@ to your repository, together with `winspace.lock`.
 - Entries: [version](#version) · [name](#name) · [space](#space) · [tools](#tools) ·
   [powershell](#powershell) · [clean](#clean) · [env](#env) · [setup](#setup) ·
   [tasks](#tasks)
+- [Profiles](#profiles) · [View in the side bar](#view-in-the-side-bar) · [Templates](#templates)
 - [Examples for typical projects](#examples-for-typical-projects)
 - [Settings in VS Code](#settings-in-vs-code)
 - [Error messages](#error-messages)
@@ -240,6 +241,62 @@ trust in VS Code.
 Named commands that appear as tasks in VS Code. They run in the space with `cmd.exe`.
 Names follow the same rule as `name`.
 
+## Profiles
+
+A profile is a variant of the project, for example "only 5.1" or "with an older Pester". It
+is a file beside `winspace.yaml` named `winspace.<name>.yaml` and contains **only the
+differences**:
+
+```yaml
+# winspace.legacy.yaml
+version: 1
+
+tools:
+  powershell: ["5.1"]
+
+powershell:
+  module:                 # no value: removed in this profile
+  dependencies:
+    Pester: "4.10.1"      # other version, all other modules stay
+```
+
+| In the profile | Effect |
+| --- | --- |
+| Entry under `tools`, `powershell`, `dependencies`, `repositories`, `env` or `tasks` | Added, or replaces the entry with the same name |
+| List such as `tools.powershell`, `clean` or `setup` | Replaces the whole list |
+| Entry of these groups without a value | Removed. It must exist in `winspace.yaml`. |
+| `name`, `space` | Not allowed; they belong to the project |
+
+- The name has up to 40 letters, digits, `_` and `-`.
+- **Every profile has its own space.** Several can run side by side in one window. All of
+  them work in the same project folder.
+- One profile is **active**: commands and new terminals use it, and it starts with the
+  project. VS Code remembers it for you; it is not stored in the project.
+- **Switch Profile** (`Ctrl+Alt+W`) starts the other profile if necessary and shows its
+  terminal. The previous space keeps running until you end it.
+- Each profile has its own lock file, `winspace.<name>.lock`. Commit it too.
+
+### View in the side bar
+
+The WinSpace icon in the activity bar opens three lists:
+
+| List | Content |
+| --- | --- |
+| Profiles in This Window | All profiles with their state, tools, modules and differences to `winspace.yaml` |
+| Projects on This Computer | Projects that were opened with WinSpace; a click opens the folder |
+| Templates on This Computer | Your own configurations for other projects |
+
+The list of projects is a file on your computer, `projects.json` in the folder of
+`winspace.root`. "Remove from List" does not touch the project.
+
+### Templates
+
+"Save as Template" copies the file of a profile to `templates` in the folder of
+`winspace.root`. "Use Template in This Project" copies it into a project: as `winspace.yaml`
+if there is none, otherwise as a new profile. Existing files are never overwritten. Later
+changes of a template do not affect projects. To delete a template, open the folder with
+"Open Folder with Templates".
+
 ## Examples for typical projects
 
 PowerShell module for both versions:
@@ -303,6 +360,9 @@ They belong to a computer, not to a project, so a project cannot change them.
 | WinSpace: Renew Space (`Ctrl+Alt+R`) | Replaces the space with an empty one and opens its terminals again | available |
 | WinSpace: End Space | Closes its terminals and deletes the space | available |
 | WinSpace: Open Terminal | Asks for PowerShell 5.1, 7 or `cmd` | available |
+| WinSpace: Switch Profile (`Ctrl+Alt+W`) | Makes another profile active and shows its terminal | available |
+| WinSpace: Create Profile | Creates `winspace.<name>.yaml` | available |
+| WinSpace: Save as Template, Use Template in This Project, Edit Template, Open Folder with Templates | See [templates](#templates) | available |
 | WinSpace: Run Tests in Fresh Spaces | All Pester tests in all versions | planned |
 | WinSpace: Delete Downloaded Archives | Frees disk space | available |
 
