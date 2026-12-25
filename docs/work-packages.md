@@ -32,7 +32,13 @@ The prototype keeps its German messages. It is removed at the end of M1.
 | 1.11 | VS Code: Test Explorer for Pester | Results match the prototype | 1.10 |
 | 1.12 | Generator for PowerShell projects | An empty folder becomes a working module project | 1.10 |
 | 1.13 | Remote-SSH and Remote Tunnels, also from a browser: session end, reconnect, leftovers; examine Server Core | Checked on Server 2022 and 2025, result for Server Core is in the plan | 1.10 |
-| 1.14 | Remove `prototype/`, add `examples/powershell-module` | Only the new code remains | 1.11, 1.12, 1.13 |
+| 1.14 | `systemModules`: `all` or list | Only named modules can be called or imported in 5.1 and 7; decoy test passes on both servers | 1.7 |
+| 1.15 | Compare modules with the lock file, block `Install-Module` in terminals and tests | A missing, additional or unlisted module stops the start | 1.14 |
+| 1.16 | Log of loaded modules after test runs | Modules from outside cause a warning | 1.11, 1.15 |
+| 1.17 | Module source: path | Relative, absolute and share; wrong version stops; source stays unchanged | 1.7 |
+| 1.18 | Module sources: NuGet v2, v3 and folder with packages | One module of each kind loads in 5.1 and 7; no fallback to the Gallery | 1.7 |
+| 1.19 | Login for repositories | Token is stored and sent only for its address; nothing in log, lock file or space | 1.10, 1.18 |
+| 1.20 | Remove `prototype/`, add `examples/powershell-module` | Only the new code remains | 1.11 to 1.19 |
 
 ## M2 Tools
 
@@ -75,4 +81,5 @@ The prototype keeps its German messages. It is removed at the end of M1.
 - Tests cover the change and pass on Windows Server 2022 and 2025.
 - Both PowerShell versions were tested if scripts were changed.
 - Plan, schema and documentation match the code.
+- New problems and solved ones are recorded in `docs/problems.md`.
 - No new runtime dependency without a reason.

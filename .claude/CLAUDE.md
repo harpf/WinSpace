@@ -6,16 +6,16 @@ project creates a fresh space from it.
 
 ## Status
 
-The repository holds no product code yet. Two prototypes exist outside of it and
-are to be merged here:
+No product code yet. `prototype/` holds the PS Space prototype (JavaScript, German
+messages) as a temporary proof; do not develop it further. A second prototype,
+`modenv` (Go CLI), exists outside of the repository as a reference only.
 
-- **PS Space**: VS Code extension (plain JavaScript) with PowerShell scripts.
-  Creates and deletes spaces, runs Pester through the Test Explorer.
-- **modenv**: Go CLI. Downloads pinned tools, verifies SHA-256, writes a lock file.
+Current milestone: M0. 0.1 to 0.3 are done, 0.4 is a manual test by the project
+owner, see `docs/m0-manual-test.md`. Work on packages one at a time and in order.
 
-The current milestone is M0. Packages are listed in `docs/work-packages.md`; work
-on one at a time and in order. Update this section and add build and test
-commands as soon as code lands.
+- Test on Windows: push to a branch `m0/**`; the workflow `M0 prototype` runs on
+  both servers.
+- Test locally on Windows: `node prototype/test/smoke.js`
 
 ## Requirements
 
@@ -46,6 +46,11 @@ changed decisions there. In short:
 - The extension is written in TypeScript. Version 1 has no CLI.
 - Tasks run in a pseudoterminal owned by WinSpace, not as VS Code process tasks.
 - `winspace.yaml` accepts exact versions only.
+- `powershell.systemModules` is `all` or a list. With a list, nothing else may be
+  available except the three core modules.
+- PowerShell modules come from the Gallery, other repositories (NuGet v2, v3, folder)
+  or a path. Never fall back from a named source to the Gallery. Credentials only
+  in VS Code secret storage.
 - Messages are in English; German follows in M4. No telemetry.
 
 ## Planned layout
@@ -63,5 +68,7 @@ changed decisions there. In short:
 - Delete only inside a space's own folder or `clean` entries that pass the checks
   in the plan. Never follow links while deleting.
 - Setup commands run project code: only run them in a trusted VS Code workspace.
+- Read `docs/problems.md` before working on a part it covers. Record every new
+  problem there in the same pull request, including how sure the cause is.
 - Say so when something was not tested on Windows. Linux results do not cover
   Windows PowerShell 5.1.

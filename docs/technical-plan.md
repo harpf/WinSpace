@@ -2,6 +2,8 @@
 
 Status: complete. All decisions were accepted by the project owner on 2026-12-25.
 Changes to a decision are recorded in this file. Work packages: [work-packages.md](work-packages.md).
+Introduction with diagrams: [how-a-space-works.md](how-a-space-works.md).
+Known problems and their solutions: [problems.md](problems.md).
 
 Contents: [Scope](#1-scope-of-version-1) · [Platforms](#supported-platforms) · [Decisions](#2-decisions) ·
 [Architecture](#3-architecture) · [Files on disk](#4-files-on-disk) ·
@@ -75,6 +77,12 @@ outside the scope.
 | 10 | Accepted | Messages are in English first; German follows through the VS Code localization files in M4. | The repository is English. |
 | 11 | Accepted | One extension without telemetry. | No user data has to be handled. |
 | 12 | Accepted | Start time targets, measured in M0: test space 5 s, session with PowerShell 7 15 s, archives already on disk. | Decides whether the fallback for decision 2 is needed. |
+| 13 | Accepted | `powershell.systemModules` is either `all` or a list. With a list, only modules named in `winspace.yaml` are available. | Requested by the project owner. |
+| 13a | Accepted | With a list, dependencies of modules must be named too. If one is missing, the start stops and offers to add it. | Otherwise modules would be available that nobody listed. |
+| 14 | Accepted | PowerShell modules can come from a path or from any PowerShell repository, not only from the PowerShell Gallery. | Requested by the project owner. |
+| 14a | Accepted | A module comes only from the source named for it. There is no fallback to the PowerShell Gallery. | A public package with the same name must not replace an internal one. |
+| 14b | Accepted | Credentials are kept in the secret storage of VS Code, never in `winspace.yaml`. | The file is committed. |
+| 14c | Accepted | A module from a path is not pinned. Changed content with the same version causes a warning, not a stop. | Paths are meant for modules under development. |
 
 ## 3. Architecture
 
@@ -187,6 +195,7 @@ tools:
 powershell:
   module: MyModule/MyModule.psd1
   tests: tests
+  systemModules: all        # or a list: [Dism, Microsoft.PowerShell.Archive]
   dependencies:
     Pester: "5.7.1"
 
@@ -215,7 +224,9 @@ tasks:
 | `tools.node`, `.python`, `.git` | version | none | One exact version each |
 | `powershell.module` | path | none | `.psd1` or `.psm1` that is loaded in terminals |
 | `powershell.tests` | path | whole project | Where `*.Tests.ps1` files are searched |
-| `powershell.dependencies` | name: version | none | Modules from the PowerShell Gallery |
+| `powershell.systemModules` | `all` or list of names | `all` | Modules of Windows and PowerShell, see [below](#available-powershell-modules) |
+| `powershell.repositories` | name: address | none | Further repositories, see [below](#sources-of-powershell-modules) |
+| `powershell.dependencies` | name: version or source | none | Modules to load, see [below](#sources-of-powershell-modules) |
 | `clean` | list of paths | none | Folders removed at every start, see [Safety](#11-safety) |
 | `env` | name: text | none | Extra variables; may use `${project}` and `${space}` |
 | `setup` | list of commands | none | Run in order in the project folder, stop at the first error |
@@ -227,10 +238,108 @@ Rules:
 - Versions must be quoted. YAML reads an unquoted `3.10` as the number 3.1, so
   numbers are rejected with a hint.
 - Unknown fields are errors, because a typo would otherwise be ignored.
-- Paths are relative and must stay inside the project.
-- Secrets do not belong in the file. Reading them from elsewhere comes later.
+- Paths are relative and must stay inside the project. Sources of PowerShell
+  modules and repositories are the exception: they are only read.
+- Secrets do not belong in the file. Credentials for repositories are asked for.
 - The JSON schema in `schema/` is the single source for validation and for
   completion in the editor.
+
+### Available PowerShell modules
+
+| Module | `systemModules: all` | `systemModules: [list]` |
+| --- | --- | --- |
+| The project's own module | yes | yes |
+| Named under `dependencies` | yes | yes |
+| Dependencies of those and `RequiredModules` | added automatically, recorded in the lock file | must be named, otherwise the start stops |
+| System modules | all | only those in the list |
+| Three core modules (`Microsoft.PowerShell.Management`, `.Utility`, `.Security`) | yes | yes, PowerShell does not work without them |
+| Installed by the user or under `C:\Program Files` | no | no |
+
+System modules are those in the module folders of Windows and of PowerShell itself.
+Their version belongs to the system and cannot be chosen; the log lists it. A
+listed module that no configured PowerShell version has stops the start with
+`MODULE_NOT_AVAILABLE`; if only one version lacks it, the log says so. An empty
+list is allowed.
+
+How the list is enforced, tested on Windows Server 2022 and 2025 with 5.1 and 7:
+
+- The space contains a folder with one junction per listed module. `PSModulePath`
+  consists of this folder and the modules of the space.
+- 5.1 loads commands of system modules automatically even if they are not in
+  `PSModulePath`. With a list, automatic loading is therefore switched off in 5.1
+  and the listed modules and dependencies are loaded at the start. The project's
+  own module is not loaded for tests; they import it by name.
+
+Checks, for both settings:
+
+- Before the space is ready, its module folder is compared with the lock file. A
+  missing or additional module stops the start.
+- `Install-Module`, `Install-PSResource` and similar commands are blocked in
+  terminals and tests, because they write to the real user profile.
+  `Install-SpaceModule` works in terminals; the log marks such modules as not
+  configured.
+- After a test run the log lists all loaded modules with version and path and warns
+  about modules from outside the space and the system folders.
+
+This prevents accidents, not intent: a script can load a module by its full path,
+change `PSModulePath`, or start a new PowerShell process, see section 8.
+
+### Sources of PowerShell modules
+
+```yaml
+powershell:
+  module: MyModule/MyModule.psd1
+  repositories:
+    company: https://pkgs.dev.azure.com/org/project/_packaging/feed/nuget/v3/index.json
+    share: \\server\psrepository
+  dependencies:
+    Pester: "5.7.1"                 # PowerShell Gallery
+    Company.Tools:                  # another repository
+      version: "2.0.0"
+      repository: company
+    Company.Common:                 # folder or network share
+      version: "1.4.0"
+      path: ..\Company.Common
+```
+
+| Source | Address | Version 1 |
+| --- | --- | --- |
+| PowerShell Gallery | built in | yes |
+| NuGet v2, for example NuGet.Server | web address without `index.json` | yes |
+| NuGet v3, for example Azure Artifacts, GitHub Packages, Artifactory | address ending in `index.json` | yes |
+| Folder or network share with `.nupkg` files | path | yes |
+| Module folder | `path` of the dependency | yes |
+| Container registries, for example Azure Container Registry | | later |
+
+Repositories:
+
+- `dependencies` still needs an exact version. It is downloaded directly from the
+  given repository and its checksum is recorded in the lock file together with the
+  address.
+- Repositories registered on the computer are not used, because another computer
+  may not have them. The generator can offer their addresses.
+- Dependencies of a module are looked up in the same repository only. If one is not
+  there, the start stops with `MODULE_NOT_LISTED` until it is named with its source.
+- Addresses must use HTTPS. Plain HTTP is possible only for hosts that the user
+  allows in a machine setting.
+
+Paths:
+
+- Allowed are relative paths, absolute paths and network shares. The path contains
+  the module's manifest directly or in a subfolder named after the version.
+- `ModuleVersion` in the manifest must match `version`, otherwise the start stops.
+- The module is copied into the space. The source is never changed or locked.
+- The lock file records version and content checksum. See decision 14c.
+
+Credentials:
+
+- If a repository answers that a login is required, WinSpace asks for user name and
+  token and shows the full address. The answer is kept in the secret storage of
+  VS Code for exactly this address and is sent nowhere else, including redirects to
+  other hosts.
+- Credentials never reach the space, its environment, the lock file or the log.
+- Shares use the Windows login. Through SSH or a tunnel, access to a second server
+  can fail for that reason; the message says so.
 
 ### Generator
 
@@ -326,7 +435,9 @@ The environment is built from scratch instead of filtering the host's.
 | Own variables | `WINSPACE`, `WINSPACE_PROJECT`, then `env` from the configuration |
 
 PowerShell adds user and system module folders while it starts. `PSModulePath` is
-therefore set by a script inside the process.
+therefore set by a script inside the process. In 5.1 the script first loads two core
+modules by path; otherwise the empty cache delays the start by 13 s or more, see
+[measurements](measurements.md).
 
 Known gaps, to be documented for users:
 
@@ -347,7 +458,7 @@ Known gaps, to be documented for users:
 | Node | ZIP from nodejs.org | `SHASUMS256.txt` |
 | Python | NuGet package `python` | to be decided in M2 |
 | Git | MinGit ZIP from the GitHub release | to be decided in M2 |
-| PowerShell modules | PowerShell Gallery | to be decided in M1 |
+| PowerShell modules | PowerShell Gallery, other repositories, paths | to be decided in M1 |
 
 Where nothing better is found, the rule for missing checksums from section 6
 applies. All sources can be redirected to internal mirrors by a machine setting.
@@ -375,6 +486,7 @@ applies. All sources can be redirected to internal mirrors by a machine setting.
 | --- | --- | --- |
 | `winspace.root` | `%LOCALAPPDATA%\winspace` | Location of spaces and archives |
 | `winspace.mirrors` | empty | Replacement addresses per source |
+| `winspace.allowHttpFor` | empty | Hosts that may be reached without HTTPS |
 
 - **Status bar:** shows the session state; a click opens the menu.
 - **Terminals:** created with `strictEnv: true`, so nothing from the host is added.
@@ -397,7 +509,7 @@ WinSpace is not a security sandbox. Programs run with the rights of the user.
 **Running code.** `setup`, `tasks`, modules and tests run only in a trusted
 workspace. A project cannot set mirrors, because those are machine settings.
 
-**Downloads.** HTTPS only, except for mirrors the user configures. Entries in
+**Downloads.** HTTPS only, except for mirrors and hosts the user allows. Entries in
 archives that lead outside the target folder or are links are rejected.
 
 **Deleting.** All deletions go through one function with these rules:
@@ -424,6 +536,10 @@ the documentation and for tests.
 | `CONFIG_INVALID` | YAML or schema error | Mark the line in the editor |
 | `VERSION_NOT_FOUND` | Version does not exist | Name the version and the source |
 | `TOOL_NOT_AVAILABLE` | Windows PowerShell 5.1 is missing | Explain that this Windows version does not contain it |
+| `MODULE_NOT_AVAILABLE` | A listed system module does not exist here | Name the module and where it usually comes from |
+| `MODULE_NOT_LISTED` | A dependency is missing in the configuration | Name it with its version, offer to add it |
+| `MODULE_VERSION_MISMATCH` | Folder contains another version than configured | Show both versions |
+| `REPOSITORY_LOGIN` | Login missing or rejected | Ask again, offer to delete the stored login |
 | `DOWNLOAD_FAILED` | Network, proxy, HTTP error | Retry twice, then stop |
 | `CHECKSUM_MISMATCH` | Download was changed | Stop, delete the file |
 | `CLEAN_REFUSED` | A deletion rule is not met | Stop, name the folder and the rule |
@@ -432,7 +548,7 @@ the documentation and for tests.
 | `SPACE_BUSY` | Files are still in use | Retry, then leave it in `trash` |
 
 The log lists versions, the duration of each step and all commands. It never
-contains values of `env` or of proxy variables.
+contains values of `env` or of proxy variables, or credentials.
 
 ## 13. Testing
 
@@ -451,7 +567,13 @@ Windows 11 x64 is the system that needs manual tests.
 Cases that must always be covered:
 
 - A second run finds nothing from the first: files, modules, variables, caches.
-- Host variables and user modules are not visible.
+- Host variables and user modules are not visible. Decoy modules in the user profile
+  and under `C:\Program Files` prove this.
+- A module is installed on the computer as v1 and configured as v2: the space finds
+  and loads only v2, and the computer keeps v1.
+- Every kind of source delivers the configured version, also with a login. A package
+  with the same name in the PowerShell Gallery is not used instead.
+- With a list, no other system module can be called or imported, in 5.1 and 7.
 - Deletion never leaves the allowed folders: links, `..`, tracked files.
 - Changed download, broken archive, no network, cancel in every step.
 - VS Code was killed: the next start cleans up, foreign folders stay.
@@ -495,6 +617,7 @@ docs/
 | Windows PowerShell 5.1 disappears from later Windows versions | Projects for 5.1 cannot run there | It stays in Windows 11 26H2 and Server 2025; clear error elsewhere |
 | Tests on a shared server change registry or services | Other users are affected | Document: use development servers, never production |
 | Servers without internet access | Tools cannot be loaded | Mirrors (2.9) and a proxy; clear message |
+| A repository differs from the NuGet protocol or its login | Modules cannot be loaded | Test with a local v2 and v3 server; real services as far as accounts exist |
 | Remote connections behave differently from a local window | Spaces are lost or stay behind | Check early in M0, own package in M1 |
 | AppLocker blocks programs in `%LOCALAPPDATA%` | Unusable in some companies | `winspace.root` can point elsewhere; clear message |
 | Files in use prevent deletion | Leftovers, failed renew | End processes first, move to `trash`, finish later |

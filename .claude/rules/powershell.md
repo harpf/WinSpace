@@ -13,6 +13,11 @@ paths:
   without BOM as ANSI.
 - Set `PSModulePath` inside the started process. PowerShell adds user and system
   folders at startup, so setting it beforehand is not enough.
+- Never pass the host's `PSModulePath` to a process. 5.1 fails with the one of 7.
+- In 5.1 load `Microsoft.PowerShell.Management` and `Microsoft.PowerShell.Utility`
+  by path before the first command. Otherwise an empty cache costs 13 s or more.
+- 5.1 loads system modules automatically even outside of `PSModulePath`. Only
+  `$PSModuleAutoLoadingPreference = 'None'` prevents this.
 - Start processes with `-NoProfile`.
 - Do not use `Install-Module` in a space: it writes to the real user profile.
 - Enable TLS 1.2 before downloading in 5.1.

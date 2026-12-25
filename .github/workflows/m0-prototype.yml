@@ -1,0 +1,46 @@
+name: M0 prototype
+on:
+  push:
+    branches: ["m0/**"]
+  pull_request:
+    paths: ["prototype/**", ".github/workflows/m0-prototype.yml"]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  proof:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+      - name: Smoke test, 5.1 and 7 twice each
+        shell: bash
+        run: |
+          set -o pipefail
+          node prototype/test/smoke.js 2>&1 | tee smoke.log || {
+            # Annotations stay readable without opening the log
+            echo "::error title=Smoke test ${{ matrix.os }}::$(tail -n 40 smoke.log | sed 's/\x1b\[[0-9;]*m//g; s/%/%25/g' | tr -d '\r' | sed ':a;N;$!ba;s/\n/%0A/g')"
+            exit 1
+          }
+      - name: Module v1 on the computer, v2 in the space
+        run: node prototype/test/conflict.js ${{ matrix.os }}
+      - name: Measure start times
+        if: always()
+        run: node prototype/test/measure.js ${{ matrix.os }}
+      - name: Trace slow start of 5.1
+        if: always()
+        run: node prototype/test/trace.js ${{ matrix.os }}
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: m0-${{ matrix.os }}
+          path: |
+            smoke.log
+            measure.json
