@@ -1,7 +1,7 @@
 # Technical plan
 
-Status: decisions 1 to 6 accepted on 2026-12-25. Windows Server was added to the
-scope on the same day. Decisions marked "Proposed" need approval before M1 starts. Work packages: [work-packages.md](work-packages.md).
+Status: complete. All decisions were accepted by the project owner on 2026-12-25.
+Changes to a decision are recorded in this file. Work packages: [work-packages.md](work-packages.md).
 
 Contents: [Scope](#1-scope-of-version-1) · [Platforms](#supported-platforms) · [Decisions](#2-decisions) ·
 [Architecture](#3-architecture) · [Files on disk](#4-files-on-disk) ·
@@ -68,13 +68,13 @@ outside the scope.
 | 5 | Accepted | Version 1 has no CLI. The Go prototype `modenv` is only a reference. | One implementation to maintain. |
 | 6 | Accepted | PowerShell comes first, then Node and Python. | It is the original use case. |
 | 7 | Accepted | Windows Server is supported beside Windows 11. | Requested by the project owner. |
-| 7a | Proposed | Server versions are 2022 and 2025 with Desktop Experience, x64. | Both can be tested automatically and are supported until at least 2031. |
+| 7a | Accepted | Server versions are 2022 and 2025 with Desktop Experience, x64. | Both can be tested automatically and are supported until at least 2031. |
 | 7b | Accepted | On servers, working directly, through Remote-SSH and through Remote Tunnels are equal. | Requested by the project owner. |
-| 8 | Proposed | Tasks run in a pseudoterminal owned by WinSpace, not as normal VS Code process tasks. | VS Code merges its own environment into process tasks, so host variables would leak in. |
-| 9 | Proposed | `winspace.yaml` accepts exact versions only. The generator fills in the newest ones, for PowerShell 7 the newest LTS version. | A project must not change without a commit. |
-| 10 | Proposed | Messages are in English first; German follows through the VS Code localization files in M4. | The repository is English. |
-| 11 | Proposed | One extension without telemetry. | No user data has to be handled. |
-| 12 | Proposed | Start time targets, measured in M0: test space 5 s, session with PowerShell 7 15 s, archives already on disk. | Decides whether the fallback for decision 2 is needed. |
+| 8 | Accepted | Tasks run in a pseudoterminal owned by WinSpace, not as normal VS Code process tasks. | VS Code merges its own environment into process tasks, so host variables would leak in. |
+| 9 | Accepted | `winspace.yaml` accepts exact versions only. The generator fills in the newest ones, for PowerShell 7 the newest LTS version. | A project must not change without a commit. |
+| 10 | Accepted | Messages are in English first; German follows through the VS Code localization files in M4. | The repository is English. |
+| 11 | Accepted | One extension without telemetry. | No user data has to be handled. |
+| 12 | Accepted | Start time targets, measured in M0: test space 5 s, session with PowerShell 7 15 s, archives already on disk. | Decides whether the fallback for decision 2 is needed. |
 
 ## 3. Architecture
 

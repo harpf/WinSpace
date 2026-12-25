@@ -36,8 +36,7 @@ commands as soon as code lands.
 ## Decisions
 
 `docs/technical-plan.md` is binding. Ask before deviating from it, and record
-changed decisions there. Entries marked "Proposed" need approval before M1
-starts. In short:
+changed decisions there. In short:
 
 - One space per session, shared by terminals and tasks. Test runs get their own.
 - Tool archives stay on disk after verification and are unpacked for every
@@ -45,6 +44,9 @@ starts. In short:
 - Work happens in the project folder. Folders under `clean` are removed at start.
 - Workflows use `windows-2022` and `windows-2025`, not `windows-latest`.
 - The extension is written in TypeScript. Version 1 has no CLI.
+- Tasks run in a pseudoterminal owned by WinSpace, not as VS Code process tasks.
+- `winspace.yaml` accepts exact versions only.
+- Messages are in English; German follows in M4. No telemetry.
 
 ## Planned layout
 
