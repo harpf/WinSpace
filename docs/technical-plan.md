@@ -522,7 +522,11 @@ archives that lead outside the target folder or are links are rejected.
 - A `clean` entry is deleted only if it is a relative path inside the project,
   Git ignores it, and it contains no tracked files. Otherwise the start stops.
   The same applies if the project is not a Git repository or Git is not found.
-- The project folder itself and `.git` can never be `clean` entries.
+- The project folder itself and `.git` can never be `clean` entries. Names that Windows
+  could understand differently are refused too: trailing dots or spaces, wildcards and
+  short names such as `GIT~1`.
+- All `clean` entries are checked before the first one is deleted.
+- `spaces` and `trash` must be real folders. If one is a link, nothing is deleted.
 - Links and junctions are removed, never followed. This is also checked for the
   folders above an entry.
 
@@ -548,6 +552,7 @@ the documentation and for tests.
 | `CLEAN_REFUSED` | A deletion rule is not met | Stop, name the folder and the rule |
 | `SETUP_FAILED` | A command returned an error | Show command, exit code, output |
 | `BLOCKED_BY_POLICY` | AppLocker, execution policy | Name the blocked file |
+| `DELETE_REFUSED` | A rule for deleting spaces is not met | Stop, delete nothing |
 | `SPACE_BUSY` | Files are still in use | Retry, then leave it in `trash` |
 
 The log lists versions, the duration of each step and all commands. It never

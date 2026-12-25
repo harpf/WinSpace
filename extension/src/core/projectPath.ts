@@ -10,7 +10,6 @@ export function parseProjectPath(value: string): { segments: string[] } | { reas
     if (segment === "..") return { reason: "must not contain \"..\"" };
     // Windows drops trailing dots and spaces, so ".git." would mean ".git"
     if (/[. ]$/.test(segment)) return { reason: `"${segment}" ends with a dot or space` };
-    // eslint-disable-next-line no-control-regex
     if (/[<>:"|?*\u0000-\u001f]/.test(segment)) return { reason: `"${segment}" contains characters that are not allowed` };
     segments.push(segment);
   }

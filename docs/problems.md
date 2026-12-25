@@ -35,6 +35,7 @@ and what was decided. Read it before working on the affected part.
 | [P16](#p16-51-loads-system-modules-that-are-not-allowed) | 5.1 loads system modules that are not allowed | solved | confirmed | 1.14 |
 | [P17](#p17-checksum-file-of-powershell-has-changing-encoding) | Checksum file of PowerShell has changing encoding | solved | confirmed | |
 | [P18](#p18-synced-project-copy-breaks-the-editor) | Synced project copy breaks the editor | solved | expected | |
+| [P19](#p19-git-distinguishes-upper-and-lower-case) | Git distinguishes upper and lower case | solved | confirmed | 1.3 |
 
 "Solved" for P14 to P17 means solved in the prototype or in a test. The new code in
 M1 must include the same solution.
@@ -74,8 +75,8 @@ M1 must include the same solution.
 
 - **Effect:** WinSpace may behave differently there, especially after a lost
   connection.
-- **Cause:** automatic tests run only on Windows Server and without VS Code. The
-  integration test in VS Code has only run on Linux.
+- **Cause:** automatic tests run on Windows Server. The new extension is tested there
+  in VS Code too, but only locally, not through a remote connection.
 - **Next step:** [manual test](m0-manual-test.md).
 
 ### P06 Shares through SSH or a tunnel
@@ -170,3 +171,12 @@ the next Windows release brings PowerShell 7 as the upgrade for 5.1; versions up
   `.venv`, and syncing can lose changes.
 - **Solution:** decision 3 in the [technical plan](technical-plan.md): work in the
   project folder and remove the folders under `clean`.
+
+### P19 Git distinguishes upper and lower case
+
+- **Effect:** for the entry `BUILD`, Git would report no tracked files although
+  `build/x` is tracked. On Windows both are the same folder, so tracked files could
+  have been deleted.
+- **Cause:** `git ls-files` compares paths exactly, also on Windows.
+- **Solution:** ask with `:(icase,literal)`. A test on Windows covers it. The option
+  `GIT_LITERAL_PATHSPECS` is not possible, because `git check-ignore` rejects it.

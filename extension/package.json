@@ -22,7 +22,7 @@
   },
   "scripts": {
     "check": "tsc",
-    "lint": "eslint .",
+    "lint": "eslint . --max-warnings 0",
     "test": "node --test \"test/unit/**/*.test.ts\"",
     "build": "node build.mjs",
     "test:integration": "node build.mjs --tests && node test/integration/launch.mjs",
