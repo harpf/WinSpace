@@ -15,3 +15,6 @@ dist/
 # Windows
 Thumbs.db
 desktop.ini
+
+# Test downloads
+.vscode-test/
