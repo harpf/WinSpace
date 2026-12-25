@@ -2,10 +2,12 @@ import * as fs from "node:fs/promises";
 import { homedir } from "node:os";
 import * as path from "node:path";
 import * as vscode from "vscode";
-import { deleteAllArchives } from "../core/delete.ts";
+import { deleteAllArchives, deleteArchive } from "../core/delete.ts";
 import { WinSpaceError } from "../core/errors.ts";
 import { HttpClient } from "../core/http.ts";
+import { requestEnd } from "../core/inventory.ts";
 import { createProject } from "./create.ts";
+import { ModuleManager } from "./modules.ts";
 import { BASE, createFile, forgetProject, isProfileName, listTemplates, newProfileText, profileFile, saveTemplate, templateFolder, useTemplate } from "../core/profiles.ts";
 import { cleanLeftovers } from "../core/space.ts";
 import { Browser, type Entry } from "./browser.ts";
@@ -22,6 +24,7 @@ export interface Api {
   projects: Projects;
   browser: Browser;
   tests: TestExplorer;
+  modules: ModuleManager;
 }
 
 export function activate(context: vscode.ExtensionContext): Api {
@@ -48,6 +51,7 @@ export function activate(context: vscode.ExtensionContext): Api {
     explorer.refreshSoon();
   }));
 
+  const modules = new ModuleManager(shared.http, (text) => log.info(text));
   /** The clicked entry of the view, otherwise the active profile. */
   const target = async (entry?: Entry): Promise<{ project: Project; profile: string } | undefined> => {
     if (entry && (entry.kind === "profile" || entry.kind === "detail")) return entry;
@@ -137,8 +141,48 @@ export function activate(context: vscode.ExtensionContext): Api {
       await forgetProject(root, entry.known.path);
       browser.refresh();
     },
+    addModule: async (entry) => {
+      const t = await target(entry);
+      if (t) await modules.add(t.project, t.profile);
+    },
+    changeModule: async (entry) => {
+      if (entry?.kind === "detail") await modules.changeVersion(entry.project, entry.profile, entry.label);
+    },
+    removeModule: async (entry) => {
+      if (entry?.kind === "detail") await modules.remove(entry.project, entry.profile, entry.label);
+    },
+    checkUpdates: async (entry) => {
+      const t = await target(entry);
+      if (t) await modules.checkUpdates(t.project, t.profile);
+    },
+    refreshStorage: () => browser.refresh(),
+    endSpace: async (entry) => {
+      if (entry?.kind !== "space") return;
+      const { id, owner, project: folder } = entry.space;
+      if (owner === "own") {
+        for (const p of current.all) for (const profile of p.profiles) if (p.session(profile).prepared?.space.id === id) await p.stop(profile);
+      } else if (owner === "other") {
+        const sure = "End Space";
+        const text = `End the space of ${folder} in another window? Its terminals are closed there.`;
+        if ((await vscode.window.showWarningMessage(text, { modal: true }, sure)) !== sure) return;
+        const ended = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: "WinSpace: waiting for the other window" }, () => requestEnd(root, id));
+        if (!ended) void vscode.window.showWarningMessage("WinSpace: the other window does not react. Close it, then use \"Clean Up\".");
+      }
+      browser.refresh();
+    },
+    cleanUp: async () => {
+      const { removed, left } = await cleanLeftovers(root);
+      browser.refresh();
+      void vscode.window.showInformationMessage(`WinSpace: ${removed.length} spaces of closed windows were deleted${left.length > 0 ? `, ${left.length} are still in use` : ""}. Spaces in use stay.`);
+    },
+    deleteArchive: async (entry) => {
+      if (entry?.kind !== "archive") return;
+      await deleteArchive(root, entry.archive.id);
+      browser.refresh();
+    },
     deleteArchives: async () => {
       const { deleted, left } = await deleteAllArchives(root);
+      browser.refresh();
       void vscode.window.showInformationMessage(`WinSpace: ${deleted} archives deleted${left > 0 ? `, ${left} are in use` : ""}. They are loaded again when needed.`);
     },
     menu: async () => {
@@ -178,7 +222,7 @@ export function activate(context: vscode.ExtensionContext): Api {
     (e: unknown) => log.warn(`Leftovers could not be removed: ${String(e)}`),
   );
   void current.refresh();
-  return { projects: current, browser, tests: explorer };
+  return { projects: current, browser, tests: explorer, modules };
 }
 
 /** VS Code waits only a few seconds. What is not finished then is removed at the next start. */

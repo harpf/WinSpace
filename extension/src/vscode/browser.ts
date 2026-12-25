@@ -1,6 +1,7 @@
 import * as path from "node:path";
 import * as vscode from "vscode";
 import type { Config } from "../core/config.ts";
+import { formatSize, takeInventory, type ArchiveInfo, type SpaceInfo } from "../core/inventory.ts";
 import { BASE, listProjects, listTemplates, templateFolder, type KnownProject } from "../core/profiles.ts";
 import { describeState, profileLabel, type Project, type Projects } from "./projects.ts";
 
@@ -8,9 +9,12 @@ import { describeState, profileLabel, type Project, type Projects } from "./proj
 export type Entry =
   | { kind: "folder"; project: Project }
   | { kind: "profile"; project: Project; profile: string }
-  | { kind: "detail"; project: Project; profile: string; label: string; description: string; icon: string }
+  | { kind: "detail"; project: Project; profile: string; label: string; description: string; icon: string; module?: boolean }
   | { kind: "known"; known: KnownProject }
-  | { kind: "template"; template: string };
+  | { kind: "template"; template: string }
+  | { kind: "group"; label: string; description: string; context: string; children: Entry[] }
+  | { kind: "space"; space: SpaceInfo }
+  | { kind: "archive"; archive: ArchiveInfo };
 
 /** What a space contains, one line per tool, module and variable. Values of variables stay out. */
 export function details(config: Config): Map<string, { text: string; icon: string }> {
@@ -75,6 +79,7 @@ function describeEntry(entry: Entry): vscode.TreeItem {
       const item = new vscode.TreeItem(entry.label, None);
       item.description = entry.description;
       item.iconPath = new vscode.ThemeIcon(entry.icon);
+      if (entry.module) item.contextValue = "module";
       item.command = open(entry.project.file(entry.profile));
       return item;
     }
@@ -95,7 +100,45 @@ function describeEntry(entry: Entry): vscode.TreeItem {
       item.command = { command: "winspace.editTemplate", title: "Edit", arguments: [entry] };
       return item;
     }
+    case "group": {
+      const item = new vscode.TreeItem(entry.label, entry.children.length > 0 ? Expanded : None);
+      item.id = entry.label;
+      item.description = entry.description;
+      item.contextValue = entry.context;
+      return item;
+    }
+    case "space": {
+      const { id, owner, kind, project, profile, created, size } = entry.space;
+      const item = new vscode.TreeItem(`${path.basename(project) || id}${profile === BASE ? "" : `, ${profile}`}`, None);
+      const where = { own: "this window", other: "other window", left: "left behind" }[owner];
+      item.id = id;
+      item.description = [kind === "test" ? "test run" : "", where, formatSize(size)].filter(Boolean).join(" · ");
+      item.tooltip = [project, `Space ${id}`, created && `Created: ${created.toLocaleString()}`].filter(Boolean).join("\n");
+      item.iconPath = new vscode.ThemeIcon(owner === "left" ? "debris" : kind === "test" ? "beaker" : "package");
+      item.contextValue = owner === "left" ? "space-left" : `space-${kind}`;
+      return item;
+    }
+    case "archive": {
+      const { id, title, size } = entry.archive;
+      const item = new vscode.TreeItem(title ?? `${id.slice(0, 12)}...`, None);
+      item.id = id;
+      item.description = formatSize(size) + (title === undefined ? " · used by no known project" : "");
+      item.tooltip = id;
+      item.iconPath = new vscode.ThemeIcon("file-zip");
+      item.contextValue = "archive";
+      return item;
+    }
   }
+}
+
+async function storageEntries(root: string): Promise<Entry[]> {
+  const { spaces, archives, trash } = await takeInventory(root);
+  const total = (list: { size: number }[]) => (list.length === 0 ? "none" : `${list.length} · ${formatSize(list.reduce((sum, e) => sum + e.size, 0))}`);
+  return [
+    { kind: "group", label: "Spaces", description: total(spaces), context: "spaces", children: spaces.map((space) => ({ kind: "space", space })) },
+    { kind: "group", label: "Downloads", description: total(archives), context: "archives", children: archives.map((archive) => ({ kind: "archive", archive })) },
+    ...(trash > 0 ? [{ kind: "group", label: "Waiting for deletion", description: `${formatSize(trash)} · still in use`, context: "trash", children: [] } satisfies Entry] : []),
+  ];
 }
 
 async function profileDetails(project: Project, profile: string): Promise<Entry[]> {
@@ -109,14 +152,17 @@ async function profileDetails(project: Project, profile: string): Promise<Entry[
   return [...own].map(([label, { text, icon }]): Entry => {
     const old = inBase?.get(label);
     const mark = !inBase ? "" : !old ? "only here" : old.text !== text ? `instead of ${old.text}` : "";
-    return { ...at, label, icon, description: [text, mark].filter(Boolean).join(" · ") };
+    return { ...at, label, icon, module: icon === "library", description: [text, mark].filter(Boolean).join(" · ") };
   }).concat(removed);
 }
 
-/** The three lists of the WinSpace view: profiles of the window, known projects, templates. */
+/** The lists of the WinSpace view: profiles of the window, known projects, templates, storage. */
 export class Browser implements vscode.Disposable {
   readonly profiles: vscode.TreeDataProvider<Entry>;
+  readonly storage: vscode.TreeDataProvider<Entry>;
   readonly #trees: Tree[];
+  readonly #storage: Tree;
+  #timer: NodeJS.Timeout | undefined;
   readonly #disposables: vscode.Disposable[];
 
   constructor(root: string, projects: () => Projects) {
@@ -129,23 +175,31 @@ export class Browser implements vscode.Disposable {
     });
     const known = new Tree(async () => (await listProjects(root)).map((k) => ({ kind: "known", known: k })));
     const templates = new Tree(async () => (await listTemplates(root)).map((template) => ({ kind: "template", template })));
+    const storage = new Tree(async (parent) => (parent?.kind === "group" ? parent.children : storageEntries(root)));
     // Templates can also be added and deleted in the Explorer of Windows
     const watcher = vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(vscode.Uri.file(templateFolder(root)), "*.yaml"));
     this.profiles = profiles;
+    this.storage = storage;
     this.#trees = [profiles, known, templates];
+    this.#storage = storage;
     this.#disposables = [
       watcher, watcher.onDidCreate(() => templates.refresh()), watcher.onDidDelete(() => templates.refresh()),
       vscode.window.registerTreeDataProvider("winspace.profiles", profiles),
       vscode.window.registerTreeDataProvider("winspace.projects", known),
       vscode.window.registerTreeDataProvider("winspace.templates", templates),
+      vscode.window.registerTreeDataProvider("winspace.storage", storage),
     ];
   }
 
   refresh(): void {
     for (const tree of this.#trees) tree.refresh();
+    // Sizes are counted anew, so not at every single step of a start
+    clearTimeout(this.#timer);
+    this.#timer = setTimeout(() => this.#storage.refresh(), 1000);
   }
 
   dispose(): void {
+    clearTimeout(this.#timer);
     for (const d of this.#disposables) d.dispose();
   }
 }

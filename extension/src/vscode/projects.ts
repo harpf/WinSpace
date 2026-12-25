@@ -2,6 +2,7 @@ import * as path from "node:path";
 import * as vscode from "vscode";
 import type { ConfigResult } from "../core/config.ts";
 import { WinSpaceError } from "../core/errors.ts";
+import { onEndRequest } from "../core/inventory.ts";
 import type { HttpClient } from "../core/http.ts";
 import { prepareSpace, type Prepared } from "../core/prepare.ts";
 import { BASE, listProfiles, loadConfig, profileFile, profileOf, rememberProject } from "../core/profiles.ts";
@@ -58,10 +59,19 @@ export class Project {
     if (!session) {
       const { root, scripts, http, log } = this.#context;
       const say = (text: string) => log.info(`[${this.#name(profile)}] ${text}`);
+      let stopWaiting = () => {};
       const created: Session = (session = new Session(
         (control) => prepareSpace({ project: this.folder.uri.fsPath, profile, root, scripts, http, log: say }, control),
         (state) => {
-          if (state.kind === "ready") say(`Space ${created.prepared?.space.id ?? ""} is ready`);
+          const space = created.prepared?.space;
+          if (state.kind === "ready" || state.kind === "outdated") {
+            stopWaiting();
+            if (space) stopWaiting = onEndRequest(space.paths.root, () => {
+              say(`Space ${space.id} is ended from another window`);
+              void this.stop(profile).then(() => vscode.window.showInformationMessage(`WinSpace: the space of ${this.#name(profile)} was ended from another window.`));
+            });
+          } else stopWaiting();
+          if (state.kind === "ready") say(`Space ${space?.id ?? ""} is ready`);
           this.#onChange();
         },
       ));

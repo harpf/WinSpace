@@ -6,6 +6,8 @@ import * as vscode from "vscode";
 import type { Api } from "../../src/vscode/extension.ts";
 import { listProjects } from "../../src/core/profiles.ts";
 import type { Browser, Entry } from "../../src/vscode/browser.ts";
+import { requestEnd } from "../../src/core/inventory.ts";
+import type { ModuleManager } from "../../src/vscode/modules.ts";
 import type { Project } from "../../src/vscode/projects.ts";
 import type { TestExplorer } from "../../src/vscode/tests.ts";
 import { runEmpty } from "./empty.ts";
@@ -52,7 +54,7 @@ export async function run(): Promise<void> {
   await vscode.commands.executeCommand("winspace.showLog");
   step("log opens");
 
-  const { projects, browser, tests } = extension.exports as Api;
+  const { projects, browser, tests, modules } = extension.exports as Api;
   const project = await until("project is found", () => projects.all[0]);
   const session = project.session();
   await until("the first start ends", () => ["ready", "failed"].includes(session.state.kind), 180_000);
@@ -65,6 +67,7 @@ export async function run(): Promise<void> {
     await pester(project, tests, step);
     await profiles(project, browser, step);
     await pesterOfProfile(project, tests, step);
+    await administration(project, browser, modules, step);
   }
   else {
     // Without Windows PowerShell there is no space, but a clear message
@@ -306,4 +309,39 @@ async function pesterOfProfile(project: Project, explorer: TestExplorer, step: (
   assert.equal((messages[0]?.location?.range.start.line ?? 0) + 1, 17);
   await project.setActive("");
   step("tests of a profile run with its Pester 6.2.0");
+}
+
+async function administration(project: Project, browser: Browser, modules: ModuleManager, step: (text: string) => void): Promise<void> {
+  const session = project.session("");
+  const space = session.prepared?.space;
+  assert.ok(space);
+  const list = async (parent?: Entry) => Promise.all(((await browser.storage.getChildren(parent)) ?? []).map(async (e) => ({ entry: e, item: await browser.storage.getTreeItem(e) })));
+  const [spacesGroup, downloads] = await list();
+  const shown = await list(spacesGroup?.entry);
+  assert.ok(shown.some(({ item }) => item.id === space.id && /this window · [\d.]+ MB/.test(text(item.description))), JSON.stringify(shown.map((s) => s.item)));
+  assert.deepEqual((await list(downloads?.entry)).map(({ item }) => text(item.label)), ["powershell 7.6.11"]);
+  step("the storage view shows spaces and downloads");
+
+  const file = project.file("").fsPath;
+  const before = await fs.readFile(file, "utf8");
+  await modules.set(project, "", "PowerShellGet", "2.2.5");
+  assert.equal(await fs.readFile(file, "utf8"), before.replace(/(Pester: "6.3.0"\r?\n)/, '$1    PowerShellGet: "2.2.5"\n').replace(/\n/g, before.includes("\r\n") ? "\r\n" : "\n").replace(/\r\r/g, "\r"));
+  assert.equal(session.state.kind, "outdated");
+  await assert.rejects(modules.set(project, "", "Pester", "5.8.0"), /only Pester 6/);
+  await modules.remove(project, "", "powershellget");
+  assert.equal(await fs.readFile(file, "utf8"), before);
+  assert.equal(session.state.kind, "ready");
+  step("modules are added and removed without other changes to the file");
+
+  await modules.remove(project, "old", "Pester");
+  assert.match(await fs.readFile(project.file("old").fsPath, "utf8"), /^    Pester:\s*$/m);
+  assert.deepEqual((await project.config("old")).config?.powershell.dependencies, []);
+  step("a profile marks a module as removed");
+
+  // As from another window: only the file in the space tells it
+  assert.equal(await requestEnd(path.dirname(path.dirname(space.paths.root)), space.id), true);
+  await until("session ends", () => session.state.kind === "none");
+  assert.equal(vscode.window.terminals.filter((t) => (t.creationOptions as vscode.TerminalOptions).env?.WINSPACE === space.paths.root).length, 0);
+  step("a space ends on request of another window");
+  assert.ok(await project.use(""));
 }

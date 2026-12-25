@@ -2,7 +2,7 @@
   "name": "winspace",
   "displayName": "WinSpace",
   "description": "Fresh, disposable development environments for Windows, defined in YAML. No WSL, no Docker, no admin rights.",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "publisher": "harpf",
   "license": "MIT",
   "repository": {
@@ -136,6 +136,54 @@
         "title": "Remove from List",
         "category": "WinSpace",
         "icon": "$(close)"
+      },
+      {
+        "command": "winspace.addModule",
+        "title": "Add PowerShell Module",
+        "category": "WinSpace",
+        "icon": "$(add)"
+      },
+      {
+        "command": "winspace.changeModule",
+        "title": "Change Version",
+        "category": "WinSpace",
+        "icon": "$(versions)"
+      },
+      {
+        "command": "winspace.removeModule",
+        "title": "Remove Module",
+        "category": "WinSpace",
+        "icon": "$(trash)"
+      },
+      {
+        "command": "winspace.checkUpdates",
+        "title": "Check for Newer Versions",
+        "category": "WinSpace",
+        "icon": "$(cloud-download)"
+      },
+      {
+        "command": "winspace.refreshStorage",
+        "title": "Refresh",
+        "category": "WinSpace",
+        "icon": "$(refresh)"
+      },
+      {
+        "command": "winspace.endSpace",
+        "title": "End This Space",
+        "category": "WinSpace",
+        "icon": "$(stop-circle)"
+      },
+      {
+        "command": "winspace.cleanUp",
+        "title": "Clean Up Spaces of Closed Windows",
+        "category": "WinSpace",
+        "icon": "$(clear-all)"
+      },
+      {
+        "command": "winspace.deleteArchive",
+        "title": "Delete Download",
+        "category": "WinSpace",
+        "icon": "$(trash)"
       }
     ],
     "yamlValidation": [
@@ -214,6 +262,12 @@
           "id": "winspace.templates",
           "name": "Templates on This Computer",
           "icon": "$(file)"
+        },
+        {
+          "id": "winspace.storage",
+          "name": "Spaces and Storage",
+          "icon": "$(database)",
+          "visibility": "collapsed"
         }
       ]
     },
@@ -242,6 +296,21 @@
           "command": "winspace.openTemplates",
           "when": "view == winspace.templates",
           "group": "navigation@1"
+        },
+        {
+          "command": "winspace.cleanUp",
+          "when": "view == winspace.storage",
+          "group": "navigation@1"
+        },
+        {
+          "command": "winspace.refreshStorage",
+          "when": "view == winspace.storage",
+          "group": "navigation@2"
+        },
+        {
+          "command": "winspace.deleteArchives",
+          "when": "view == winspace.storage",
+          "group": "1_more@1"
         }
       ],
       "view/item/context": [
@@ -293,7 +362,7 @@
         {
           "command": "winspace.saveAsTemplate",
           "when": "view == winspace.profiles && viewItem =~ /^profile/",
-          "group": "3_file@1"
+          "group": "4_template@1"
         },
         {
           "command": "winspace.openProjectInNewWindow",
@@ -334,6 +403,61 @@
           "command": "winspace.editTemplate",
           "when": "view == winspace.templates && viewItem == template",
           "group": "1_use@2"
+        },
+        {
+          "command": "winspace.addModule",
+          "when": "view == winspace.profiles && viewItem =~ /^profile/",
+          "group": "3_file@1"
+        },
+        {
+          "command": "winspace.checkUpdates",
+          "when": "view == winspace.profiles && viewItem =~ /^profile/",
+          "group": "3_file@2"
+        },
+        {
+          "command": "winspace.changeModule",
+          "when": "view == winspace.profiles && viewItem == module",
+          "group": "inline@1"
+        },
+        {
+          "command": "winspace.removeModule",
+          "when": "view == winspace.profiles && viewItem == module",
+          "group": "inline@2"
+        },
+        {
+          "command": "winspace.changeModule",
+          "when": "view == winspace.profiles && viewItem == module",
+          "group": "1_module@1"
+        },
+        {
+          "command": "winspace.removeModule",
+          "when": "view == winspace.profiles && viewItem == module",
+          "group": "1_module@2"
+        },
+        {
+          "command": "winspace.endSpace",
+          "when": "view == winspace.storage && viewItem == space-session",
+          "group": "inline@1"
+        },
+        {
+          "command": "winspace.endSpace",
+          "when": "view == winspace.storage && viewItem == space-session",
+          "group": "1_space@1"
+        },
+        {
+          "command": "winspace.cleanUp",
+          "when": "view == winspace.storage && viewItem == space-left",
+          "group": "inline@1"
+        },
+        {
+          "command": "winspace.deleteArchive",
+          "when": "view == winspace.storage && viewItem == archive",
+          "group": "inline@1"
+        },
+        {
+          "command": "winspace.deleteArchive",
+          "when": "view == winspace.storage && viewItem == archive",
+          "group": "1_archive@1"
         }
       ],
       "commandPalette": [
@@ -347,6 +471,26 @@
         },
         {
           "command": "winspace.forgetProject",
+          "when": "false"
+        },
+        {
+          "command": "winspace.changeModule",
+          "when": "false"
+        },
+        {
+          "command": "winspace.removeModule",
+          "when": "false"
+        },
+        {
+          "command": "winspace.refreshStorage",
+          "when": "false"
+        },
+        {
+          "command": "winspace.endSpace",
+          "when": "false"
+        },
+        {
+          "command": "winspace.deleteArchive",
           "when": "false"
         }
       ]

@@ -78,7 +78,7 @@ export async function prepareSpace({ project, profile, root, scripts, http, log,
     next.tools.powershell = entry;
     tools.push(powerShellSetup(file));
   }
-  const space = await step("Creating the space", () => createSpace(root, { kind: test === undefined ? "session" : "test", project, tools, env: config.env, signal }));
+  const space = await step("Creating the space", () => createSpace(root, { kind: test === undefined ? "session" : "test", project, profile, tools, env: config.env, signal }));
   try {
     const shells = await shellsOf(space, versions);
     if (config.powershell.module !== undefined || config.powershell.dependencies.length > 0) {

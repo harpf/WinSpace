@@ -1,0 +1,147 @@
+import * as fs from "node:fs/promises";
+import * as vscode from "vscode";
+import { parseConfig, parseProfile } from "../core/config.ts";
+import { ownVersions, removeDependency, setDependency, setPowerShell } from "../core/edit.ts";
+import { WinSpaceError } from "../core/errors.ts";
+import { moduleVersions, searchModules, type GalleryModule } from "../core/gallery.ts";
+import type { HttpClient } from "../core/http.ts";
+import { BASE, profileFile } from "../core/profiles.ts";
+import { findUpdates, type Update } from "../core/updates.ts";
+import type { Project } from "./projects.ts";
+
+/** Adds, changes and removes PowerShell modules. The result is always a change of winspace.yaml or of the profile. */
+export class ModuleManager {
+  readonly #http: HttpClient;
+  readonly #log: (text: string) => void;
+
+  constructor(http: HttpClient, log: (text: string) => void) {
+    this.#http = http;
+    this.#log = log;
+  }
+
+  async add(project: Project, profile: string): Promise<void> {
+    const module = await this.#search();
+    if (!module) return;
+    const version = await this.#pickVersion(module.name);
+    if (version !== undefined) await this.set(project, profile, module.name, version);
+  }
+
+  async changeVersion(project: Project, profile: string, name: string): Promise<void> {
+    const { config } = await project.config(profile);
+    const current = config?.powershell.dependencies.find((d) => d.name.toLowerCase() === name.toLowerCase());
+    if (current && (current.source.kind !== "repository" || current.source.repository !== "PSGallery")) {
+      void vscode.window.showInformationMessage(`WinSpace: ${name} does not come from the PowerShell Gallery. Change its version in ${profileFile(profile)}.`);
+      return;
+    }
+    const version = await this.#pickVersion(name, current?.version);
+    if (version !== undefined && version !== current?.version) await this.set(project, profile, name, version);
+  }
+
+  set(project: Project, profile: string, name: string, version: string): Promise<void> {
+    return this.#edit(project, profile, (text) => setDependency(text, name, version));
+  }
+
+  /** In a profile, a module of winspace.yaml is marked as removed; the others stay unchanged. */
+  async remove(project: Project, profile: string, name: string): Promise<void> {
+    const inBase = profile !== BASE && (await project.config(BASE)).config?.powershell.dependencies.some((d) => d.name.toLowerCase() === name.toLowerCase());
+    await this.#edit(project, profile, (text) => (inBase ? setDependency(text, name, null) : removeDependency(text, name)));
+  }
+
+  async checkUpdates(project: Project, profile: string): Promise<void> {
+    const text = (await vscode.workspace.openTextDocument(project.file(profile))).getText();
+    const { updates, unknown } = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: "WinSpace: looking for newer versions" }, () => findUpdates(this.#http, ownVersions(text), this.#log));
+    const missing = unknown.length > 0 ? ` No answer for: ${unknown.join(", ")}.` : "";
+    if (updates.length === 0) {
+      void vscode.window.showInformationMessage(`WinSpace: ${unknown.length > 0 ? "no newer versions were found." : `all versions in ${profileFile(profile)} are up to date.`}${missing}`);
+      return;
+    }
+    const picked = await vscode.window.showQuickPick(updates.map((update) => ({
+      label: update.name, description: `${update.version} → ${update.newest}`, picked: !update.major, update,
+      ...(update.major && { detail: "New main version: it may work differently" }),
+    })), { canPickMany: true, ignoreFocusOut: true, placeHolder: `Which versions should be raised in ${profileFile(profile)}?${missing}` });
+    if (picked && picked.length > 0) await this.applyUpdates(project, profile, picked.map((p) => p.update));
+  }
+
+  applyUpdates(project: Project, profile: string, updates: Update[]): Promise<void> {
+    return this.#edit(project, profile, (text) => updates.reduce((t, u) => (u.kind === "powershell" ? setPowerShell(t, u.version, u.newest) : setDependency(t, u.name, u.newest)), text));
+  }
+
+  /** Changes the file in the editor, so that it can be undone there. */
+  async #edit(project: Project, profile: string, change: (text: string) => string): Promise<void> {
+    const document = await vscode.workspace.openTextDocument(project.file(profile));
+    const [before, unsaved] = [document.getText(), document.isDirty];
+    const after = change(before);
+    if (after === before) return;
+    const { problems } = profile === BASE ? parseConfig(after) : parseProfile(after, await fs.readFile(project.file(BASE).fsPath, "utf8"));
+    if (problems[0]) throw new WinSpaceError("CONFIG_INVALID", `${profileFile(profile)} was not changed: ${problems[0].message}`);
+    const edit = new vscode.WorkspaceEdit();
+    edit.replace(document.uri, new vscode.Range(document.positionAt(0), document.positionAt(before.length)), after);
+    if (!(await vscode.workspace.applyEdit(edit))) throw new WinSpaceError("CONFIG_INVALID", `${profileFile(profile)} could not be changed.`);
+    if (unsaved) {
+      // The user was working on it and decides when it is saved
+      await vscode.window.showTextDocument(document);
+      return;
+    }
+    await document.save();
+    await project.configSaved();
+    if (project.session(profile).state.kind !== "outdated") return;
+    void vscode.window.showInformationMessage(`WinSpace: ${profileFile(profile)} was changed. The space still has the old state.`, "Renew Space").then((answer) => {
+      if (answer) void project.renew(profile);
+    });
+  }
+
+  /** Searches while the user types. */
+  #search(): Promise<GalleryModule | undefined> {
+    const pick = vscode.window.createQuickPick<vscode.QuickPickItem & { module?: GalleryModule }>();
+    pick.placeholder = "Search a module in the PowerShell Gallery";
+    pick.ignoreFocusOut = true;
+    pick.matchOnDescription = pick.matchOnDetail = true;
+    let timer: NodeJS.Timeout | undefined;
+    let control = new AbortController();
+    pick.onDidChangeValue((value) => {
+      clearTimeout(timer);
+      control.abort();
+      if (value.trim().length < 2) return void (pick.items = []);
+      timer = setTimeout(() => {
+        const mine = (control = new AbortController());
+        pick.busy = true;
+        searchModules(this.#http, value.trim(), mine.signal).then((modules) => {
+          if (mine.signal.aborted) return;
+          pick.items = modules.length > 0
+            // Always shown: the Gallery finds more than the text that is visible here
+            ? modules.map((module) => ({ label: module.name, description: `${module.version} · ${module.authors}`, detail: module.description.slice(0, 200), alwaysShow: true, module }))
+            : [{ label: "Nothing was found", alwaysShow: true }];
+          pick.busy = false;
+        }, (e: unknown) => {
+          if (mine.signal.aborted) return;
+          this.#log(`The search failed: ${String(e)}`);
+          pick.items = [{ label: "The PowerShell Gallery does not answer", detail: e instanceof Error ? e.message : String(e), alwaysShow: true }];
+          pick.busy = false;
+        });
+      }, 300);
+    });
+    return new Promise((resolve) => {
+      pick.onDidAccept(() => {
+        const module = pick.selectedItems[0]?.module;
+        if (!module) return;
+        resolve(module);
+        pick.hide();
+      });
+      pick.onDidHide(() => {
+        clearTimeout(timer);
+        control.abort();
+        pick.dispose();
+        resolve(undefined);
+      });
+      pick.show();
+    });
+  }
+
+  async #pickVersion(name: string, current?: string): Promise<string | undefined> {
+    const versions = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: `WinSpace: asking for versions of ${name}` }, () => moduleVersions(this.#http, name));
+    if (versions.length === 0) throw new WinSpaceError("VERSION_NOT_FOUND", `The PowerShell Gallery has no version of ${name} that WinSpace supports.`);
+    const items = versions.map((label, i): vscode.QuickPickItem => ({ label, description: [i === 0 ? "newest" : "", label === current ? "current" : ""].filter(Boolean).join(" · ") }));
+    const picked = await vscode.window.showQuickPick(items, { placeHolder: `Which version of ${name}?`, ignoreFocusOut: true });
+    return picked?.label;
+  }
+}
