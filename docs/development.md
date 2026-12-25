@@ -22,6 +22,8 @@
 | `store.ts` | Loads archives, checks them and keeps them on disk |
 | `unpack.ts` | Unpacks ZIP files and refuses dangerous names |
 | `lock.ts` | Reads and writes `winspace.lock` |
+| `session.ts` | States of a project's space: start, renew, cancel, end |
+| `prepare.ts` | All steps from `winspace.yaml` to a usable space |
 | `space.ts` | Creates and ends spaces, removes leftovers |
 | `environment.ts` | Builds the variables of a space |
 | `processes.ts` | Runs programs in a space and ends them with their children |
@@ -29,6 +31,13 @@
 | `modules.ts` | Chooses versions and loads PowerShell modules |
 | `versions.ts`, `nuspec.ts` | Version rules and package descriptions |
 | `errors.ts` | Errors with stable codes |
+
+| File in `src/vscode/` | Purpose |
+| --- | --- |
+| `extension.ts` | Commands, status bar, settings |
+| `projects.ts` | One session per folder with a `winspace.yaml`, messages |
+| `terminals.ts` | Terminals in spaces |
+| `diagnostics.ts` | Marks errors in `winspace.yaml` |
 
 `extension/scripts/` holds the PowerShell scripts that run in a space. They contain ASCII
 characters only, because 5.1 reads other files wrongly.

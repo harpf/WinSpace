@@ -3,10 +3,12 @@
 param(
     [Parameter(Mandatory)][string] $Modules,
     [Parameter(Mandatory)][string] $SystemModules,
-    [string] $Module
+    [string] $Module,
+    # Only in terminals: text for the prompt
+    [string] $Label
 )
 & {
-    param($Modules, $SystemModules, $Module)
+    param($Modules, $SystemModules, $Module, $Label)
     $ErrorActionPreference = 'Stop'
     if ($PSVersionTable.PSVersion.Major -eq 5) {
         # Before any other command: with an empty cache 5.1 searches all Windows modules, which
@@ -20,5 +22,15 @@ param(
     }
     # PowerShell has added the module folders of the computer by now. Only this removes them.
     $env:PSModulePath = $Modules + [IO.Path]::PathSeparator + $SystemModules
+    if ($Label) {
+        if ($PSVersionTable.PSVersion.Major -eq 5) {
+            # Editing, colors and history of the command line. It comes with Windows, but not in the
+            # folder of the system modules. Only the version of Windows, not one installed later.
+            # The history itself is in the space.
+            $edit = [IO.Path]::Combine($env:ProgramFiles, 'WindowsPowerShell', 'Modules', 'PSReadLine', '2.0.0', 'PSReadLine.psd1')
+            if (Test-Path -LiteralPath $edit) { Import-Module $edit -Global -ErrorAction SilentlyContinue }
+        }
+        ${function:global:prompt} = [scriptblock]::Create("'[Space PS $Label] ' + `$PWD.ProviderPath + '> '")
+    }
     if ($Module) { Import-Module $Module -Global -Force }
-} $Modules $SystemModules $Module
+} $Modules $SystemModules $Module $Label

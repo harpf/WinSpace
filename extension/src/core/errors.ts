@@ -9,6 +9,7 @@ export type ErrorCode =
   | "LOCK_INVALID"
   | "MODULE_CONFLICT"
   | "MODULE_INVALID"
+  | "NOT_SUPPORTED"
   | "SPACE_BUSY"
   | "TOOL_NOT_AVAILABLE"
   | "VERSION_NOT_FOUND";

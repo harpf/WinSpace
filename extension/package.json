@@ -2,23 +2,114 @@
   "name": "winspace",
   "displayName": "WinSpace",
   "description": "Fresh, disposable development environments for Windows, defined in YAML. No WSL, no Docker, no admin rights.",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "publisher": "harpf",
   "license": "MIT",
-  "repository": { "type": "git", "url": "https://github.com/harpf/WinSpace.git", "directory": "extension" },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/harpf/WinSpace.git",
+    "directory": "extension"
+  },
   "type": "module",
-  "engines": { "vscode": "^1.90.0" },
-  "categories": ["Testing", "Other"],
-  "extensionKind": ["workspace"],
+  "engines": {
+    "vscode": "^1.90.0"
+  },
+  "categories": [
+    "Testing",
+    "Other"
+  ],
+  "extensionKind": [
+    "workspace"
+  ],
   "main": "./dist/extension.cjs",
-  "activationEvents": ["workspaceContains:winspace.yaml"],
+  "activationEvents": [
+    "workspaceContains:winspace.yaml"
+  ],
   "capabilities": {
-    "untrustedWorkspaces": { "supported": false, "description": "WinSpace runs commands from the project." },
-    "virtualWorkspaces": { "supported": false, "description": "WinSpace needs a project folder on disk." }
+    "untrustedWorkspaces": {
+      "supported": false,
+      "description": "WinSpace runs commands from the project."
+    },
+    "virtualWorkspaces": {
+      "supported": false,
+      "description": "WinSpace needs a project folder on disk."
+    }
   },
   "contributes": {
-    "commands": [{ "command": "winspace.showLog", "title": "Show Log", "category": "WinSpace" }],
-    "yamlValidation": [{ "fileMatch": "winspace.yaml", "url": "./dist/winspace.schema.json" }]
+    "commands": [
+      {
+        "command": "winspace.start",
+        "title": "Start Space",
+        "category": "WinSpace"
+      },
+      {
+        "command": "winspace.renew",
+        "title": "Renew Space",
+        "category": "WinSpace"
+      },
+      {
+        "command": "winspace.stop",
+        "title": "End Space",
+        "category": "WinSpace"
+      },
+      {
+        "command": "winspace.terminal",
+        "title": "Open Terminal",
+        "category": "WinSpace"
+      },
+      {
+        "command": "winspace.showLog",
+        "title": "Show Log",
+        "category": "WinSpace"
+      },
+      {
+        "command": "winspace.deleteArchives",
+        "title": "Delete Downloaded Archives",
+        "category": "WinSpace"
+      }
+    ],
+    "yamlValidation": [
+      {
+        "fileMatch": "winspace.yaml",
+        "url": "./dist/winspace.schema.json"
+      }
+    ],
+    "keybindings": [
+      {
+        "command": "winspace.renew",
+        "key": "ctrl+alt+r",
+        "when": "winspace.active"
+      }
+    ],
+    "terminal": {
+      "profiles": [
+        {
+          "id": "winspace.terminal",
+          "title": "WinSpace",
+          "icon": "package"
+        }
+      ]
+    },
+    "configuration": {
+      "title": "WinSpace",
+      "properties": {
+        "winspace.root": {
+          "type": "string",
+          "default": "",
+          "scope": "machine",
+          "markdownDescription": "Folder for spaces and downloaded archives. Empty: `%LOCALAPPDATA%\\winspace`. A short path is better, because Windows PowerShell 5.1 can fail with long ones."
+        },
+        "winspace.allowHttpFor": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "default": [],
+          "scope": "machine",
+          "description": "Host names that may be reached without HTTPS."
+        }
+      }
+    }
   },
   "scripts": {
     "check": "tsc",
