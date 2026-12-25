@@ -128,7 +128,8 @@ async function spaces(project: Project, uri: vscode.Uri, step: (text: string) =>
   step("terminal with cmd");
 
   const text = await fs.readFile(uri.fsPath, "utf8");
-  await fs.writeFile(uri.fsPath, `${text}env:\n  A: b\n`);
+  const eol = text.includes("\r\n") ? "\r\n" : "\n"; // VS Code would unify mixed ones
+  await fs.writeFile(uri.fsPath, `${text}env:${eol}  A: b${eol}`);
   await until("change is noticed", () => session.state.kind === "outdated");
   step("a change of winspace.yaml makes the space outdated");
 
@@ -325,7 +326,7 @@ async function administration(project: Project, browser: Browser, modules: Modul
   const file = project.file("").fsPath;
   const before = await fs.readFile(file, "utf8");
   await modules.set(project, "", "PowerShellGet", "2.2.5");
-  assert.equal(await fs.readFile(file, "utf8"), before.replace(/(Pester: "6.3.0"\r?\n)/, '$1    PowerShellGet: "2.2.5"\n').replace(/\n/g, before.includes("\r\n") ? "\r\n" : "\n").replace(/\r\r/g, "\r"));
+  assert.equal(await fs.readFile(file, "utf8"), before.replace(/( *Pester: "6.3.0")(\r?\n)/, '$1$2    PowerShellGet: "2.2.5"$2'));
   assert.equal(session.state.kind, "outdated");
   await assert.rejects(modules.set(project, "", "Pester", "5.8.0"), /only Pester 6/);
   await modules.remove(project, "", "powershellget");
