@@ -13,7 +13,9 @@ are to be merged here:
   Creates and deletes spaces, runs Pester through the Test Explorer.
 - **modenv**: Go CLI. Downloads pinned tools, verifies SHA-256, writes a lock file.
 
-The current milestone is M0, see `docs/technical-plan.md`. Update this section and add build and test commands as soon as code lands.
+The current milestone is M0. Packages are listed in `docs/work-packages.md`; work
+on one at a time and in order. Update this section and add build and test
+commands as soon as code lands.
 
 ## Requirements
 
@@ -31,7 +33,8 @@ The current milestone is M0, see `docs/technical-plan.md`. Update this section a
 ## Decisions
 
 `docs/technical-plan.md` is binding. Ask before deviating from it, and record
-changed decisions there. In short:
+changed decisions there. Entries marked "Proposed" need approval before M1
+starts. In short:
 
 - One space per session, shared by terminals and tasks. Test runs get their own.
 - Tool archives stay on disk after verification and are unpacked for every

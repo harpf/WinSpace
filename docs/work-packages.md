@@ -1,0 +1,77 @@
+# Work packages
+
+Breakdown of the milestones in the [technical plan](technical-plan.md). One
+package is about one pull request. "After" names packages that must be done first.
+
+## M0 Proof
+
+| ID | Package | Done when | After |
+| --- | --- | --- | --- |
+| 0.1 | Import the PS Space prototype unchanged into `prototype/` | Files are in the repository, marked as temporary | |
+| 0.2 | Windows workflow with the prototype's smoke test | 5.1 and 7 pass twice in a row with the real PowerShell Gallery | 0.1 |
+| 0.3 | Measure the start time per step, with and without archives on disk | Numbers are in `docs/measurements.md` | 0.2 |
+| 0.4 | Manual test in VS Code on Windows 11 | Terminal, renew, tests and close are checked in 5.1 and 7 | 0.2 |
+| 0.5 | Review | Decisions 2 and 12 are confirmed or changed | 0.3, 0.4 |
+
+The prototype keeps its German messages. It is removed at the end of M1.
+
+## M1 Core
+
+| ID | Package | Done when | After |
+| --- | --- | --- | --- |
+| 1.1 | Project skeleton: TypeScript, bundling, lint, tests, CI | An empty extension is built and tested on Windows | 0.5 |
+| 1.2 | Schema and Config | All fields are checked; errors point to the line | 1.1 |
+| 1.3 | Safe deletion | All rules from section 11 have tests, including junctions | 1.1 |
+| 1.4 | Store and Lock | Changed, broken and missing downloads are handled | 1.1 |
+| 1.5 | Space and environment | Nothing from the host is visible; leftovers are removed | 1.3 |
+| 1.6 | Runner | Cancel ends the whole process tree | 1.5 |
+| 1.7 | PowerShell tool module and module loading | 5.1 and 7 load the sample module with dependencies | 1.4, 1.6 |
+| 1.8 | Child processes: examine `powershell.config.json` for 7 | Result is recorded, solution built or gap documented | 1.7 |
+| 1.9 | Session with all states | Start, renew, cancel and failure are tested | 1.2, 1.7 |
+| 1.10 | VS Code: commands, status bar, terminals, trust | Integration test passes | 1.9 |
+| 1.11 | VS Code: Test Explorer for Pester | Results match the prototype | 1.10 |
+| 1.12 | Generator for PowerShell projects | An empty folder becomes a working module project | 1.10 |
+| 1.13 | Remove `prototype/`, add `examples/powershell-module` | Only the new code remains | 1.11, 1.12 |
+
+## M2 Tools
+
+| ID | Package | Done when | After |
+| --- | --- | --- | --- |
+| 2.1 | Checksums for Python and Git | Source of the checksum is decided and in the plan | 1.4 |
+| 2.2 | `clean` with Git checks and lock | All refusal cases are tested | 1.3 |
+| 2.3 | `setup` | Output, errors and cancel work | 1.9 |
+| 2.4 | Tasks in a pseudoterminal | Host variables are not visible; colors and cancel work | 1.10 |
+| 2.5 | Node | `examples/node-app` passes | 2.2, 2.3 |
+| 2.6 | Python | `examples/python-app` passes with a new `.venv` | 2.1, 2.2, 2.3 |
+| 2.7 | Git | `git` works in a space without Git on the host | 2.1 |
+| 2.8 | Generator for Node and Python | Both examples can be generated | 2.5, 2.6 |
+| 2.9 | Mirrors and proxy | Start works against a local mirror only | 2.5, 2.6 |
+| 2.10 | Nightly tool tests | Failures open an issue | 2.5, 2.6, 2.7 |
+
+## M3 Comfort
+
+| ID | Package | Done when | After |
+| --- | --- | --- | --- |
+| 3.1 | Examine debugging with the PowerShell extension in both versions | Decision is in the plan | M2 |
+| 3.2 | Debugger | A breakpoint in the module stops in a space, or the gap is documented | 3.1 |
+| 3.3 | Isolated tests for Node and Python | Leftovers in the project do not affect the result | M2 |
+| 3.4 | Python interpreter of the space in the editor | Completion works without manual steps | M2 |
+| 3.5 | Reload after changes to `winspace.yaml` | The outdated state is shown and can be renewed | M2 |
+
+## M4 Release
+
+| ID | Package | Done when | After |
+| --- | --- | --- | --- |
+| 4.1 | User documentation and troubleshooting by error code | Every code from section 12 is covered | M3 |
+| 4.2 | German messages | All texts are translated | M3 |
+| 4.3 | Test on a fresh Windows 11 and in a restricted company setup | Checklist is complete | M3 |
+| 4.4 | Notice file, changelog, icon, Marketplace account | Requirements of the Marketplace are met | M3 |
+| 4.5 | Release workflow | A tag creates a release with VSIX and checksum | 4.4 |
+| 4.6 | Version 1.0 | VSIX is published on GitHub and in the Marketplace | 4.1 to 4.5 |
+
+## Definition of done
+
+- Tests cover the change and pass on Windows.
+- Both PowerShell versions were tested if scripts were changed.
+- Plan, schema and documentation match the code.
+- No new runtime dependency without a reason.
