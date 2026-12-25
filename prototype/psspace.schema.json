@@ -6,7 +6,7 @@
   "properties": {
     "module": { "type": "string", "description": "Pfad zur .psd1 oder .psm1 des Moduls, relativ zu dieser Datei." },
     "editions": { "type": "array", "items": { "enum": ["5.1", "7"] }, "uniqueItems": true, "minItems": 1, "description": "PowerShell-Versionen, in denen getestet wird." },
-    "powershell7": { "type": "string", "pattern": "^7\\.\\d+\\.\\d+$", "description": "Genaue Version von PowerShell 7, z. B. 7.5.4." },
+    "powershell7": { "type": "string", "pattern": "^7\\.\\d+\\.\\d+$", "description": "Genaue Version von PowerShell 7, z. B. 7.6.11." },
     "dependencies": { "type": "object", "additionalProperties": { "type": "string" }, "description": "Module aus der PowerShell Gallery: genaue Version oder \"latest\"." },
     "env": { "type": "object", "additionalProperties": { "type": "string" }, "description": "Zusätzliche Umgebungsvariablen." },
     "path": { "type": "array", "items": { "type": "string" }, "description": "Zusätzliche Ordner im PATH, relativ zu dieser Datei oder absolut." }

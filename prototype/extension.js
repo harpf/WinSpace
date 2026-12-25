@@ -6,7 +6,7 @@ const https = require('https');
 const crypto = require('crypto');
 const S = require('./space');
 
-const FALLBACK_PWSH = '7.5.4';
+const FALLBACK_PWSH = '7.6.11';
 const terminals = new Map(); // Terminal -> { dir, edition, folder }
 let controller, status;
 

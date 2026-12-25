@@ -24,7 +24,7 @@ code --install-extension ps-space.vsix
 {
   "module": "MeinModul/MeinModul.psd1",
   "editions": ["5.1", "7"],
-  "powershell7": "7.5.4",
+  "powershell7": "7.6.11",
   "dependencies": { "Pester": "5.7.1" },
   "env": { "MEINE_VARIABLE": "wert" },
   "path": ["tools"]

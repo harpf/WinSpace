@@ -25,7 +25,7 @@ function readConfig(project) {
   if (typeof c.module !== 'string' || !/\.psd1$|\.psm1$/i.test(c.module)) throw new Error(`${CONFIG}: "module" muss auf eine .psd1 oder .psm1 zeigen.`);
   if (!fs.existsSync(path.resolve(project, c.module))) throw new Error(`${CONFIG}: ${c.module} gibt es nicht.`);
   if (!Array.isArray(c.editions) || !c.editions.length || c.editions.some(e => !EDITIONS[e])) throw new Error(`${CONFIG}: "editions" darf nur "5.1" und "7" enthalten.`);
-  if (c.powershell7 && !/^7\.\d+\.\d+$/.test(c.powershell7)) throw new Error(`${CONFIG}: "powershell7" braucht eine genaue Version wie 7.5.4.`);
+  if (c.powershell7 && !/^7\.\d+\.\d+$/.test(c.powershell7)) throw new Error(`${CONFIG}: "powershell7" braucht eine genaue Version wie 7.6.11.`);
   for (const [n, v] of Object.entries(c.dependencies)) {
     if (!/^[A-Za-z0-9][\w.-]*$/.test(n) || !/^(latest|\d+(\.\d+){1,3}(-[\w.]+)?)$/.test(v)) throw new Error(`${CONFIG}: ungültige Abhängigkeit "${n}": "${v}".`);
   }
