@@ -20,6 +20,8 @@ commands as soon as code lands.
 ## Requirements
 
 - Native Windows only. Never depend on WSL, Linux, Docker or admin rights.
+- Platforms: Windows 11 and Windows Server 2022 and 2025, x64. On servers the
+  extension must also work through Remote-SSH.
 - A space always starts empty. Nothing from an earlier session or from the
   user's profile may reach it: no module caches, no `PSModulePath` entries, no
   leftover packages, no `TEMP` files.
@@ -40,6 +42,7 @@ starts. In short:
 - Tool archives stay on disk after verification and are unpacked for every
   space. Packages are always downloaded again.
 - Work happens in the project folder. Folders under `clean` are removed at start.
+- Workflows use `windows-2022` and `windows-2025`, not `windows-latest`.
 - The extension is written in TypeScript. Version 1 has no CLI.
 
 ## Planned layout

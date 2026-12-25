@@ -37,7 +37,7 @@ space:
   autostart: true    # set up when the project opens
 
 tools:
-  powershell: ["5.1", "7.5.4"]
+  powershell: ["5.1", "7.6.11"]
   node: "22.11.0"
 
 powershell:
@@ -64,6 +64,11 @@ tasks:
 2. When you open a trusted project, WinSpace sets up a new space from that file.
 3. Terminals and tasks run in that space. Every Pester run gets its own.
 4. When you close the project, the space is deleted.
+
+## Planned platforms
+
+Windows 11 and Windows Server 2022 and 2025, x64. On servers, connect with VS Code
+Remote-SSH from a client, because VS Code itself is not supported on Windows Server.
 
 ## Not a security sandbox
 

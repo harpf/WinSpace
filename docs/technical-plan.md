@@ -1,9 +1,9 @@
 # Technical plan
 
-Status: decisions 1 to 6 accepted on 2026-12-25. Decisions 7 to 12 are proposed
-and need approval before M1 starts. Work packages: [work-packages.md](work-packages.md).
+Status: decisions 1 to 6 accepted on 2026-12-25. Windows Server was added to the
+scope on the same day. Decisions marked "Proposed" need approval before M1 starts. Work packages: [work-packages.md](work-packages.md).
 
-Contents: [Scope](#1-scope-of-version-1) · [Decisions](#2-decisions) ·
+Contents: [Scope](#1-scope-of-version-1) · [Platforms](#supported-platforms) · [Decisions](#2-decisions) ·
 [Architecture](#3-architecture) · [Files on disk](#4-files-on-disk) ·
 [Configuration](#5-configuration-winspaceyaml) · [Lock file](#6-lock-file-winspacelock) ·
 [Lifecycle](#7-lifecycle) · [Environment](#8-environment-of-a-space) ·
@@ -16,7 +16,8 @@ Contents: [Scope](#1-scope-of-version-1) · [Decisions](#2-decisions) ·
 
 | Included | Later | Not planned |
 | --- | --- | --- |
-| VS Code extension, `winspace.yaml` | Command line tool | Security sandbox |
+| VS Code extension, `winspace.yaml` | Command line tool, needed for Server Core and use without VS Code | Security sandbox |
+| Windows 11, Windows Server 2022 and 2025 | | Windows Server 2016 and older |
 | Windows PowerShell 5.1 and PowerShell 7 | Go | Linux programs |
 | Node, Python, Git | Databases and other services | Registry isolation |
 | Terminals, tasks, Pester in the Test Explorer | Custom tools by URL | GUI installers |
@@ -24,6 +25,30 @@ Contents: [Scope](#1-scope-of-version-1) · [Decisions](#2-decisions) ·
 Version 1 is successful when a developer can clone a repository with a
 `winspace.yaml`, open it on a Windows machine that has only VS Code, and get
 working terminals and tests without installing anything else.
+
+### Supported platforms
+
+x64 only.
+
+| System | Support | Tested |
+| --- | --- | --- |
+| Windows 11 | yes | by hand before a release |
+| Windows Server 2025 and 2022, Desktop Experience | yes | on every pull request |
+| Windows Server 2019 | may work, no promise | no; GitHub offers no runner for it |
+| Windows Server 2016 | no | Microsoft ends support on 2027-01-12 |
+| Server Core, Nano Server | later, with the CLI | no |
+
+On a server there are two ways to use WinSpace:
+
+1. **Remote-SSH, recommended.** VS Code runs on a Windows 11 client. The extension
+   and all spaces run on the server.
+2. **VS Code directly on the server.** WinSpace is built to work there, but
+   Microsoft does not support VS Code on Windows Server. Problems in VS Code itself
+   cannot be solved here.
+
+Several users working at the same time on one Remote Desktop server, FSLogix
+profiles and non-persistent desktops are not supported by VS Code either and are
+outside the scope.
 
 ## 2. Decisions
 
@@ -35,9 +60,11 @@ working terminals and tests without installing anything else.
 | 4 | Accepted | The extension is written in TypeScript. | The components need clear interfaces. |
 | 5 | Accepted | Version 1 has no CLI. The Go prototype `modenv` is only a reference. | One implementation to maintain. |
 | 6 | Accepted | PowerShell comes first, then Node and Python. | It is the original use case. |
-| 7 | Proposed | Supported platform is Windows 11 x64. Others may work but are not tested. | Keeps the test matrix small. |
+| 7 | Accepted | Windows Server is supported beside Windows 11. | Requested by the project owner. |
+| 7a | Proposed | Server versions are 2022 and 2025 with Desktop Experience, x64. | Both can be tested automatically and are supported until at least 2031. |
+| 7b | Proposed | Remote-SSH is the recommended way on servers. | VS Code itself is not supported on Windows Server. |
 | 8 | Proposed | Tasks run in a pseudoterminal owned by WinSpace, not as normal VS Code process tasks. | VS Code merges its own environment into process tasks, so host variables would leak in. |
-| 9 | Proposed | `winspace.yaml` accepts exact versions only. The generator fills in the newest ones. | A project must not change without a commit. |
+| 9 | Proposed | `winspace.yaml` accepts exact versions only. The generator fills in the newest ones, for PowerShell 7 the newest LTS version. | A project must not change without a commit. |
 | 10 | Proposed | Messages are in English first; German follows through the VS Code localization files in M4. | The repository is English. |
 | 11 | Proposed | One extension without telemetry. | No user data has to be handled. |
 | 12 | Proposed | Start time targets, measured in M0: test space 5 s, session with PowerShell 7 15 s, archives already on disk. | Decides whether the fallback for decision 2 is needed. |
@@ -146,7 +173,7 @@ space:
   autostart: true
 
 tools:
-  powershell: ["5.1", "7.5.4"]
+  powershell: ["5.1", "7.6.11"]
   node: "22.11.0"
   python: "3.12.7"
 
@@ -348,6 +375,9 @@ applies. All sources can be redirected to internal mirrors by a machine setting.
 - **Tasks:** provided from `tasks`, run in a pseudoterminal (decision 8). Programs
   that need a real console, such as interactive menus, belong in a terminal.
 - **Test Explorer:** PowerShell version, file, test. A single test runs its file.
+- **Remote-SSH:** the extension declares `extensionKind: ["workspace"]` and therefore
+  runs on the server. Paths, archives and settings belong to the server. A lost
+  connection must not delete the space while VS Code can still reconnect.
 - **Virtual and untrusted workspaces:** not supported, declared in `package.json`.
 - **Several folders in one window:** each folder with a `winspace.yaml` has its own
   session.
@@ -385,6 +415,7 @@ the documentation and for tests.
 | --- | --- | --- |
 | `CONFIG_INVALID` | YAML or schema error | Mark the line in the editor |
 | `VERSION_NOT_FOUND` | Version does not exist | Name the version and the source |
+| `TOOL_NOT_AVAILABLE` | Windows PowerShell 5.1 is missing | Explain that this Windows version does not contain it |
 | `DOWNLOAD_FAILED` | Network, proxy, HTTP error | Retry twice, then stop |
 | `CHECKSUM_MISMATCH` | Download was changed | Stop, delete the file |
 | `CLEAN_REFUSED` | A deletion rule is not met | Stop, name the folder and the rule |
@@ -399,11 +430,15 @@ contains values of `env` or of proxy variables.
 
 | Level | Content | Runs on |
 | --- | --- | --- |
-| Unit | Schema, lock rules, version ranges, environment, deletion rules | Windows, Linux |
-| Component | Store and spaces with a local server and small archives | Windows |
-| Tool | Real downloads and real PowerShell 5.1, 7, Node, Python | Windows, nightly and before a release |
-| Integration | Extension in a real VS Code: start, renew, terminal, tests, close | Windows |
-| Manual | Fresh Windows 11 without developer tools, checklist | before a release |
+| Unit | Schema, lock rules, version ranges, environment, deletion rules | Server 2022 and 2025, Linux |
+| Component | Store and spaces with a local server and small archives | Server 2022 and 2025 |
+| Tool | Real downloads and real PowerShell 5.1, 7, Node, Python | Server 2022 and 2025, nightly and before a release |
+| Integration | Extension in a real VS Code: start, renew, terminal, tests, close | Server 2022 and 2025 |
+| Manual | Fresh Windows 11; Remote-SSH to Server 2022 and 2025; checklist | before a release |
+
+Workflows name `windows-2022` and `windows-2025` instead of `windows-latest`, so a
+change at GitHub does not silently change the matrix. The runners are servers:
+Windows 11 x64 is the system that needs manual tests.
 
 Cases that must always be covered:
 
@@ -449,6 +484,10 @@ docs/
 | --- | --- | --- |
 | The prototypes never ran on Windows | Basic assumptions may be wrong | M0 comes before any new feature |
 | Unpacking and antivirus scans slow the start | Users turn WinSpace off | Measure in M0; fall back to a shared read-only tool folder |
+| Windows PowerShell 5.1 disappears from later Windows versions | Projects for 5.1 cannot run there | It stays in Windows 11 26H2 and Server 2025; clear error elsewhere |
+| Tests on a shared server change registry or services | Other users are affected | Document: use development servers, never production |
+| Servers without internet access | Tools cannot be loaded | Mirrors (2.9) and a proxy; clear message |
+| Remote-SSH behaves differently from a local window | Spaces are lost or stay behind | Check early in M0, own package in M1 |
 | AppLocker blocks programs in `%LOCALAPPDATA%` | Unusable in some companies | `winspace.root` can point elsewhere; clear message |
 | Files in use prevent deletion | Leftovers, failed renew | End processes first, move to `trash`, finish later |
 | Child processes see user modules | Tests are less isolated | Examine in M1, document the rest |
@@ -460,7 +499,7 @@ docs/
 
 | Milestone | Done when |
 | --- | --- |
-| M0 Proof | The existing prototype passes in GitHub Actions on Windows with 5.1 and 7, and the start time is measured |
+| M0 Proof | The existing prototype passes in GitHub Actions on Windows Server 2022 and 2025 with 5.1 and 7, and the start time is measured |
 | M1 Core | PowerShell projects run entirely from `winspace.yaml` |
 | M2 Tools | Node, Python and Git work, including `clean` and `setup` |
 | M3 Comfort | The debugger is connected and isolated tests cover Node and Python |
