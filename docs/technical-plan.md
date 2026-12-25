@@ -411,6 +411,9 @@ names the step.
 
 **Renew** ends all processes of the space, deletes it and starts at step 3.
 
+Ending a process also ends what it started, see P20 in the [problem log](problems.md)
+for the limit of this.
+
 **Close** ends all processes and moves the space to `trash`. VS Code allows only
 a short time for this, so the next start may finish the deletion.
 
@@ -442,8 +445,11 @@ The environment is built from scratch instead of filtering the host's.
 | Taken from the user | Proxy variables only |
 | Redirected | `USERPROFILE`, `HOME`, `HOMEDRIVE`, `HOMEPATH`, `APPDATA`, `LOCALAPPDATA`, `TEMP`, `TMP` |
 | Caches | `npm_config_cache`, `npm_config_prefix`, `PIP_CACHE_DIR`, `PSModuleAnalysisCachePath` |
-| `PATH` | `.venv\Scripts`, `node_modules\.bin`, tools of the space, Windows folders |
+| `PATH` | `.venv\Scripts`, `node_modules\.bin`, tools of the space, Windows folders (`System32`, `Wbem`, `WindowsPowerShell\v1.0`, `OpenSSH`) |
 | Own variables | `WINSPACE`, `WINSPACE_PROJECT`, then `env` from the configuration |
+
+If a variable of `env` has the same name as another one, `env` wins. Windows does not
+distinguish upper and lower case in names, so `Path` replaces `PATH`.
 
 PowerShell adds user and system module folders while it starts. `PSModulePath` is
 therefore set by a script inside the process. In 5.1 the script first loads two core
