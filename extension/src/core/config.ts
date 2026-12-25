@@ -1,6 +1,7 @@
-import { Ajv, type ErrorObject } from "ajv";
+import { Ajv, type ErrorObject, type ValidateFunction } from "ajv";
 import { isMap, isPair, isScalar, LineCounter, parseDocument, type Document, type Node } from "yaml";
 import schema from "../../../schema/winspace.schema.json" with { type: "json" };
+import { profileSchema } from "./profileSchema.ts";
 import { parseCleanPath, parseProjectPath } from "./projectPath.ts";
 
 export const CONFIG_FILE = "winspace.yaml";
@@ -63,10 +64,90 @@ type Path = (string | number)[];
 /** "key" marks the name of an entry, "value" its content. */
 type Report = (path: Path, message: string, target?: "key" | "value") => void;
 
-const validate = new Ajv({ allErrors: true, allowUnionTypes: true, verbose: true, keywords: ["x-expected"] }).compile<RawConfig>(schema);
+const ajv = new Ajv({ allErrors: true, allowUnionTypes: true, verbose: true, keywords: ["x-expected"] });
+const validate = ajv.compile<RawConfig>(schema);
+/** A profile has no name of its own; the file name is its name. */
+type RawProfile = Omit<RawConfig, "name" | "space">;
+const validateProfile = ajv.compile<RawProfile>(profileSchema(schema));
 
 /** Reads winspace.yaml. Reports all problems at once, each with its position. */
 export function parseConfig(text: string): ConfigResult {
+  const { raw, report, finish } = read(text, validate);
+  if (raw) checkRules(raw, report);
+  const problems = finish();
+  return raw && problems.length === 0 ? { config: toConfig(raw), problems: [] } : { config: undefined, problems };
+}
+
+/**
+ * Reads a profile, which contains only the differences to winspace.yaml. Entries of groups
+ * are replaced one by one, lists and single values as a whole; null removes an entry.
+ */
+export function parseProfile(text: string, baseText: string): ConfigResult {
+  const removals: Path[] = [];
+  const { raw, doc, report, finish } = read(text, validateProfile, removals);
+  const base = read(baseText, validate);
+  if (base.raw) checkRules(base.raw, base.report);
+  if (!base.raw || base.finish().length > 0) {
+    if (raw) report([], `${CONFIG_FILE} has errors. Correct them first, because this profile builds on it.`);
+    return { config: undefined, problems: finish() };
+  }
+  if (!raw) return { config: undefined, problems: finish() };
+
+  const merged = mergeGroups({ ...base.raw }, { ...raw }) as unknown as RawConfig;
+  for (const path of removals) {
+    let group: unknown = merged;
+    for (const step of path.slice(0, -1)) group = isGroup(group) ? group[sameName(group, String(step)) ?? ""] : undefined;
+    const name = String(path.at(-1));
+    const key = isGroup(group) ? sameName(group, name) : undefined;
+    if (isGroup(group) && key !== undefined) delete group[key];
+    else report(path, `"${path.join(".")}" is not in ${CONFIG_FILE}, so it cannot be removed.`, "key");
+  }
+  checkRules(merged, (path, message, target) => report(path, doc.hasIn(path) ? message : `Together with ${CONFIG_FILE}: ${message}`, target));
+  const problems = finish();
+  return problems.length === 0 ? { config: toConfig(merged), problems: [] } : { config: undefined, problems };
+}
+
+type Group = Record<string, unknown>;
+const isGroup = (value: unknown): value is Group => typeof value === "object" && value !== null && !Array.isArray(value);
+/** Windows does not distinguish upper and lower case in the names of modules and variables. */
+const sameName = (group: Group, name: string) => Object.keys(group).find((k) => k.toLowerCase() === name.toLowerCase());
+
+/** A module with a source is one entry, so that its parts are never mixed. */
+function mergeGroups(base: Group, changes: Group, depth = 0): Group {
+  const result: Group = { ...base };
+  for (const [name, value] of Object.entries(changes)) {
+    const key = sameName(result, name);
+    const old = key === undefined ? undefined : result[key];
+    if (key !== undefined) delete result[key];
+    // Depth 0: tools, powershell, env ...; depth 1: powershell.dependencies ...
+    result[name] = depth < 2 && isGroup(value) ? mergeGroups(isGroup(old) ? old : {}, value, depth + 1) : value;
+  }
+  return result;
+}
+
+/** Takes entries without a value out of the groups and returns where they were. */
+function takeRemovals(value: unknown, path: Path, removals: Path[]): void {
+  if (!isGroup(value)) return;
+  for (const [name, child] of Object.entries(value)) {
+    const at = [...path, name];
+    // At the top level and inside a module, an empty entry is a mistake
+    if (child === null && (path.length === 1 || (path.length === 2 && path[0] === "powershell"))) {
+      removals.push(at);
+      delete value[name];
+    } else if (path.length < 2) takeRemovals(child, at, removals);
+  }
+}
+
+interface Read<T> {
+  /** Undefined if the file does not follow the schema. */
+  raw: T | undefined;
+  doc: Document.Parsed;
+  report: Report;
+  /** All problems reported so far, in the order of the file. */
+  finish: () => ConfigProblem[];
+}
+
+function read<T>(text: string, valid: ValidateFunction<T>, removals?: Path[]): Read<T> {
   const lines = new LineCounter();
   const doc = parseDocument(text, { lineCounter: lines, prettyErrors: false, version: "1.2" });
   const problems: ConfigProblem[] = [];
@@ -83,24 +164,25 @@ export function parseConfig(text: string): ConfigResult {
   };
 
   for (const e of [...doc.errors, ...doc.warnings]) add(e.pos[0], e.pos[1], e.message);
-  if (problems.length > 0) return { config: undefined, problems };
-  if (doc.contents === null) return { config: undefined, problems: [{ message: "The file is empty.", start: position(0), end: position(0) }] };
+  const finish = () => problems.sort((a, b) => a.start.line - b.start.line || a.start.column - b.start.column);
+  const failed: Read<T> = { raw: undefined, doc, report, finish };
+  if (problems.length > 0) return failed;
+  if (doc.contents === null) {
+    add(0, 0, "The file is empty.");
+    return failed;
+  }
 
   let raw: unknown;
   try {
     raw = doc.toJS({ maxAliasCount: 100 });
   } catch (e) {
     add(0, 0, e instanceof Error ? e.message : String(e));
-    return { config: undefined, problems };
+    return failed;
   }
-  if (!validate(raw)) {
-    for (const e of validate.errors ?? []) describe(e, report);
-  } else {
-    checkRules(raw, report);
-    if (problems.length === 0) return { config: toConfig(raw), problems: [] };
-  }
-  problems.sort((a, b) => a.start.line - b.start.line || a.start.column - b.start.column);
-  return { config: undefined, problems };
+  if (removals) takeRemovals(raw, [], removals);
+  if (valid(raw)) return { ...failed, raw };
+  for (const e of valid.errors ?? []) describe(e, report);
+  return failed;
 }
 
 /** Finds the text of an entry. Falls back to the closest parent that exists. */

@@ -10,6 +10,9 @@ It consists of three things:
 
 The space exists as soon as the folder is complete. Processes come and go in it.
 
+If a project has several [profiles](configuration.md#profiles), each has its own space. They
+can run side by side and share only the project folder.
+
 ## Session
 
 Planned behaviour, see the [technical plan](technical-plan.md#7-lifecycle).

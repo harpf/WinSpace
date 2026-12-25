@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
-import { parseConfig } from "../../src/core/config.ts";
+import { parseConfig, parseProfile } from "../../src/core/config.ts";
 
 const base = "version: 1\nname: demo\n";
 const tools = "tools:\n  powershell: [\"5.1\", \"7.6.11\"]\n";
@@ -30,7 +30,11 @@ describe("valid configuration", () => {
       const text = readFileSync(new URL(file, import.meta.url), "utf8").replace(/\r\n/g, "\n");
       const blocks = [...text.matchAll(/```yaml\n([\s\S]*?)```/g)].map((m) => m[1] ?? "");
       assert.ok(blocks.length > 0);
-      for (const block of blocks) assert.deepEqual(problems(block.startsWith("version:") ? block : base + tools + block), [], block);
+      for (const block of blocks.filter((b) => b.startsWith("# winspace."))) {
+        const all = `${base}${tools}powershell:\n  module: A/A.psd1\n  dependencies:\n    Pester: "5.7.1"\n`;
+        assert.deepEqual(parseProfile(block, all).problems, [], block);
+      }
+      for (const block of blocks.filter((b) => !b.startsWith("# winspace."))) assert.deepEqual(problems(block.startsWith("version:") ? block : base + tools + block), [], block);
     }
   });
 

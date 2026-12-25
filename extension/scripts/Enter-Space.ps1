@@ -30,7 +30,7 @@ param(
             $edit = [IO.Path]::Combine($env:ProgramFiles, 'WindowsPowerShell', 'Modules', 'PSReadLine', '2.0.0', 'PSReadLine.psd1')
             if (Test-Path -LiteralPath $edit) { Import-Module $edit -Global -ErrorAction SilentlyContinue }
         }
-        ${function:global:prompt} = [scriptblock]::Create("'[Space PS $Label] ' + `$PWD.ProviderPath + '> '")
+        ${function:global:prompt} = [scriptblock]::Create("'[Space $Label] ' + `$PWD.ProviderPath + '> '")
     }
     if ($Module) { Import-Module $Module -Global -Force }
 } $Modules $SystemModules $Module $Label

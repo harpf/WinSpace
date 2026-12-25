@@ -65,7 +65,7 @@ outside the scope.
 
 | No. | Status | Decision | Reason |
 | --- | --- | --- | --- |
-| 1 | Accepted | Terminals and tasks share one space per session. | A second terminal must see modules added in the first. |
+| 1 | Changed | Terminals and tasks of a profile share one space. Several profiles can run side by side, each in its own space. Before 2026-12-25: one space per project. | A second terminal must see modules added in the first. Parallel profiles were requested by the project owner. |
 | 2 | Accepted | Verified tool archives stay on disk. They are unpacked again for every space. Packages are always downloaded again. | Keeps the start fast without reusing changed files. |
 | 3 | Accepted | Work happens in the project folder, not in a synced copy. Folders listed under `clean` are removed at every start. | VS Code has to find `node_modules` and `.venv`; syncing is error-prone. |
 | 4 | Accepted | The extension is written in TypeScript. | The components need clear interfaces. |
@@ -86,6 +86,9 @@ outside the scope.
 | 14b | Accepted | Credentials are kept in the secret storage of VS Code, never in `winspace.yaml`. | The file is committed. |
 | 14c | Accepted | A module from a path is not pinned. Changed content with the same version causes a warning, not a stop. | Paths are meant for modules under development. |
 | 15 | Accepted | Test runs in Windows Sandbox come after version 1, as an option. | Requested by the project owner. Spaces must keep working without virtualization and admin rights. |
+| 16 | Accepted | A project can have profiles: `winspace.<name>.yaml` with only the differences to `winspace.yaml`. | Requested by the project owner. |
+| 16a | Accepted | Each profile has its own lock file. It starts with the entries of `winspace.lock`. | Profiles use different versions at the same time and must not remove each other's entries. |
+| 16b | Accepted | Personal templates and the list of known projects are on the computer. Templates are copied into a project, not linked. | A project must stay complete without the computer of one person. |
 
 ## 3. Architecture
 
@@ -94,7 +97,7 @@ outside the scope.
    commands · status bar · terminals · tasks · Test Explorer · trust
                                |
                             Session
-            one per project window, owns the session space
+            one per profile in use, owns its space
         ___________|_________________|__________________
        |           |                 |                  |
      Config       Lock             Space              Runner
@@ -168,6 +171,8 @@ An outdated space keeps working; WinSpace only offers to renew it.
     cache\                     npm, pip and PowerShell analysis caches
     project\                   only in isolated test spaces
   trash\                       spaces being deleted
+  templates\                   personal templates, never deleted by WinSpace
+  projects.json                projects opened on this computer
 ```
 
 - Paths stay short because Windows PowerShell 5.1 can fail beyond 260 characters.
@@ -179,8 +184,8 @@ An outdated space keeps working; WinSpace only offers to renew it.
 - Unfinished downloads end in `.part` and are removed when their process has ended.
 - A command removes archives. Nothing is removed automatically in version 1.
 
-In the project: `winspace.yaml` and `winspace.lock`, both meant to be committed.
-WinSpace writes nothing else and does not touch `.vscode`.
+In the project: `winspace.yaml`, `winspace.lock` and the same pair for each profile, all
+meant to be committed. WinSpace writes nothing else and does not touch `.vscode`.
 
 ## 5. Configuration: `winspace.yaml`
 
@@ -347,6 +352,14 @@ Credentials:
 - Shares use the Windows login. Through SSH or a tunnel, access to a second server
   can fail for that reason; the message says so.
 
+### Profiles
+
+`winspace.<name>.yaml` follows the same schema without `name` and `space`. It is merged
+before the rules are checked: entries of groups one by one, lists and single values as a
+whole, and an entry without a value is removed. A module with its source counts as one
+entry. Errors that arise only from the combination say so and point into the profile. The
+schema for the editor is derived from `winspace.schema.json` when the extension is built.
+
 ### Generator
 
 The command "Create winspace.yaml" looks at the project and proposes a file. It
@@ -432,7 +445,7 @@ is copied back.
 
 ### Several windows
 
-VS Code opens a folder in one window only, so one session per project is assumed.
+VS Code opens a folder in one window only, so a profile has at most one session.
 `clean` additionally takes a lock in `%LOCALAPPDATA%\winspace`, in case another
 editor such as VSCodium has the same project open.
 
@@ -498,6 +511,7 @@ applies. All sources can be redirected to internal mirrors by a machine setting.
 | WinSpace: Start Space | Creates the session space if autostart is off |
 | WinSpace: Renew Space | Replaces it with an empty one (`Ctrl+Alt+R`) |
 | WinSpace: End Space | Closes its terminals and deletes it |
+| WinSpace: Switch Profile | Changes the active profile and shows its terminal (`Ctrl+Alt+W`) |
 | WinSpace: Open Terminal | Asks for the shell: PowerShell 5.1, 7 or `cmd` |
 | WinSpace: Run Tests in Fresh Spaces | All Pester tests in all versions |
 | WinSpace: Show Log | Opens the output channel |
@@ -509,7 +523,8 @@ applies. All sources can be redirected to internal mirrors by a machine setting.
 | `winspace.mirrors` | empty | Replacement addresses per source |
 | `winspace.allowHttpFor` | empty | Hosts that may be reached without HTTPS |
 
-- **Status bar:** shows the session state; a click opens the menu.
+- **View:** profiles of the window, known projects and templates in an own side bar.
+- **Status bar:** shows the state of the active profile; a click opens the menu.
 - **Terminals:** created with `strictEnv: true`, so nothing from the host is added.
   WinSpace also offers a terminal profile. In 5.1 they load the PSReadLine 2.0.0 of
   Windows, see P22 in the [problem log](problems.md). Renewing opens them again.
@@ -563,6 +578,7 @@ the documentation and for tests.
 | --- | --- | --- |
 | `CONFIG_INVALID` | YAML or schema error | Mark the line in the editor |
 | `NOT_SUPPORTED` | Valid setting that this version cannot carry out yet | Name it, do not start |
+| `FILE_EXISTS` | A profile or template would overwrite a file | Stop, name the file |
 | `TOOL_NOT_AVAILABLE` | Windows PowerShell 5.1 is missing | Explain that this Windows version does not contain it |
 | `MODULE_NOT_AVAILABLE` | A listed system module does not exist here | Name the module and where it usually comes from |
 | `MODULE_NOT_LISTED` | A dependency is missing in the configuration | Name it with its version, offer to add it |

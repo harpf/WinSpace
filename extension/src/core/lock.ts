@@ -1,12 +1,14 @@
 import { randomBytes } from "node:crypto";
 import * as fs from "node:fs/promises";
 import * as path from "node:path";
-import { deleteLockDraft } from "./delete.ts";
+import { deleteDraft } from "./delete.ts";
 import { WinSpaceError } from "./errors.ts";
 import { errorCode, whileBusy } from "./removeTree.ts";
 import { isSha256, type Artifact, type DownloadOptions, type Store } from "./store.ts";
 
 export const LOCK_FILE = "winspace.lock";
+/** Each profile has its own file, because WinSpace removes entries that are not used. */
+export const lockFile = (profile = "") => (profile === "" ? LOCK_FILE : `winspace.${profile}.lock`);
 
 /** Something that was downloaded. */
 export interface LockedDownload {
@@ -31,9 +33,9 @@ export interface Lock {
 
 export const emptyLock = (): Lock => ({ tools: {}, powershellModules: {} });
 
-export function parseLock(text: string): Lock {
+export function parseLock(text: string, name = LOCK_FILE): Lock {
   const fail = (reason: string): never => {
-    throw new WinSpaceError("LOCK_INVALID", `${LOCK_FILE} cannot be read: ${reason}. Restore it from Git. If you delete it, WinSpace creates it again and trusts what it downloads then.`);
+    throw new WinSpaceError("LOCK_INVALID", `${name} cannot be read: ${reason}. Restore it from Git. If you delete it, WinSpace creates it again and trusts what it downloads then.`);
   };
   let raw: unknown;
   try {
@@ -43,7 +45,7 @@ export function parseLock(text: string): Lock {
   }
   const object = (value: unknown, name: string): Record<string, unknown> =>
     typeof value === "object" && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : fail(`"${name}" is not a group of entries`);
-  const top = object(raw, LOCK_FILE);
+  const top = object(raw, name);
   if (top.version !== 1) return fail(`the format version ${JSON.stringify(top.version)} is unknown, a newer WinSpace may have written it`);
 
   const entry = (value: unknown, name: string): LockedDownload | LockedFolder => {
@@ -69,9 +71,18 @@ export function formatLock(lock: Lock): string {
   return `${JSON.stringify({ version: 1, tools: sorted(lock.tools), powershellModules: sorted(lock.powershellModules) }, null, 2)}\n`;
 }
 
-export async function readLock(project: string): Promise<Lock> {
+/** A profile starts with the entries of winspace.lock, so both use the same downloads. */
+export async function readLock(project: string, profile = ""): Promise<Lock> {
+  if (profile !== "") {
+    const [base, own] = [await readFile(project, LOCK_FILE), await readFile(project, lockFile(profile))];
+    return { tools: { ...base.tools, ...own.tools }, powershellModules: { ...base.powershellModules, ...own.powershellModules } };
+  }
+  return readFile(project, LOCK_FILE);
+}
+
+async function readFile(project: string, name: string): Promise<Lock> {
   try {
-    return parseLock(await fs.readFile(path.join(project, LOCK_FILE), "utf8"));
+    return parseLock(await fs.readFile(path.join(project, name), "utf8"), name);
   } catch (e) {
     if (errorCode(e) === "ENOENT") return emptyLock();
     throw e;
@@ -79,18 +90,19 @@ export async function readLock(project: string): Promise<Lock> {
 }
 
 /** Writes the file only if its content changes. Returns whether it was written. */
-export async function writeLock(project: string, lock: Lock): Promise<boolean> {
-  const file = path.join(project, LOCK_FILE);
+export async function writeLock(project: string, lock: Lock, profile = ""): Promise<boolean> {
+  const name = lockFile(profile);
+  const file = path.join(project, name);
   const text = formatLock(lock);
   const old = await fs.readFile(file, "utf8").catch(() => undefined);
   // Git may have changed the line endings
   if (old?.replace(/\r\n/g, "\n") === text) return false;
-  const draft = `${LOCK_FILE}.${randomBytes(4).toString("hex")}.tmp`;
+  const draft = `${name}.${randomBytes(4).toString("hex")}.tmp`;
   try {
     await fs.writeFile(path.join(project, draft), text, { flag: "wx" });
     await whileBusy(() => fs.rename(path.join(project, draft), file));
   } finally {
-    await deleteLockDraft(project, draft);
+    await deleteDraft(project, draft);
   }
   return true;
 }

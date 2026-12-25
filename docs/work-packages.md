@@ -17,7 +17,7 @@ The prototype keeps its German messages. It is removed at the end of M1.
 
 ## M1 Core
 
-Done: 1.1 to 1.10. The project owner agreed on 2026-12-25 to start them before M0 is
+Done: 1.1 to 1.10 and 1.21, which the project owner asked for before 1.11. The project owner agreed on 2026-12-25 to start them before M0 is
 finished. The results of 0.4 decide only whether tools are unpacked for every space.
 Until then decision 2 applies; a change affects one function in `space.ts`.
 
@@ -42,6 +42,7 @@ Until then decision 2 applies; a change affects one function in `space.ts`.
 | 1.17 | Module source: path | Relative, absolute and share; wrong version stops; source stays unchanged | 1.7 |
 | 1.18 | Module sources: NuGet v2, v3 and folder with packages | One module of each kind loads in 5.1 and 7; no fallback to the Gallery | 1.7 |
 | 1.19 | Login for repositories | Token is stored and sent only for its address; nothing in log, lock file or space | 1.10, 1.18 |
+| 1.21 | Profiles with parallel spaces; view for profiles, projects and templates | Two profiles run side by side with different versions of a module; templates never overwrite | 1.10 |
 | 1.20 | Remove `prototype/`, add `examples/powershell-module` | Only the new code remains | 1.11 to 1.19 |
 
 ## M2 Tools
@@ -49,7 +50,7 @@ Until then decision 2 applies; a change affects one function in `space.ts`.
 | ID | Package | Done when | After |
 | --- | --- | --- | --- |
 | 2.1 | Checksums for Python and Git | Source of the checksum is decided and in the plan | 1.4 |
-| 2.2 | `clean` with Git checks and lock | All refusal cases are tested | 1.3 |
+| 2.2 | `clean` with Git checks and lock, also with several profiles (P23) | All refusal cases are tested | 1.3 |
 | 2.3 | `setup` | Output, errors and cancel work | 1.9 |
 | 2.4 | Tasks in a pseudoterminal | Host variables are not visible; colors and cancel work | 1.10 |
 | 2.5 | Node | `examples/node-app` passes | 2.2, 2.3 |

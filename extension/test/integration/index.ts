@@ -1,8 +1,11 @@
 import assert from "node:assert/strict";
+import { existsSync } from "node:fs";
 import * as fs from "node:fs/promises";
 import * as path from "node:path";
 import * as vscode from "vscode";
 import type { Api } from "../../src/vscode/extension.ts";
+import { listProjects } from "../../src/core/profiles.ts";
+import type { Browser, Entry } from "../../src/vscode/browser.ts";
 import type { Project } from "../../src/vscode/projects.ts";
 
 async function until<T>(what: string, check: () => T | undefined | false, ms = 20_000): Promise<T> {
@@ -50,11 +53,18 @@ export async function run(): Promise<void> {
   await vscode.commands.executeCommand("winspace.showLog");
   step("log opens");
 
-  const [project] = (extension.exports as Api).projects.all;
-  assert.ok(project);
-  const { session } = project;
+  const { projects, browser } = extension.exports as Api;
+  const project = await until("project is found", () => projects.all[0]);
+  const session = project.session();
   await until("the first start ends", () => ["ready", "failed"].includes(session.state.kind), 180_000);
-  if (process.platform === "win32") await spaces(project, uri, step);
+  const root = vscode.workspace.getConfiguration("winspace").get<string>("root") ?? "";
+  await until("project is remembered", () => existsSync(path.join(root, "projects.json")));
+  assert.deepEqual((await listProjects(root)).map((p) => p.name), ["integration"]);
+  step("project is in the list of known projects");
+  if (process.platform === "win32") {
+    await spaces(project, uri, step);
+    await profiles(project, browser, step);
+  }
   else {
     // Without Windows PowerShell there is no space, but a clear message
     const { state } = session;
@@ -65,11 +75,13 @@ export async function run(): Promise<void> {
   console.log("ALL OK");
 }
 
+let answers = 0;
+
 /** Runs a line in a new terminal of the space and returns what it wrote to the file $out. */
-async function inTerminal(project: Project, choice: string, line: (out: string) => string): Promise<string> {
-  const prepared = project.session.prepared;
+async function inTerminal(project: Project, choice: string, line: (out: string) => string, profile = ""): Promise<string> {
+  const { prepared } = project.session(profile);
   assert.ok(prepared);
-  const out = path.join(prepared.space.paths.temp, `${choice}.txt`);
+  const out = path.join(prepared.space.paths.temp, `answer-${++answers}.txt`);
   project.openTerminal(prepared, choice);
   const terminal = vscode.window.terminals.at(-1);
   assert.ok(terminal);
@@ -83,7 +95,7 @@ async function inTerminal(project: Project, choice: string, line: (out: string) 
 }
 
 async function spaces(project: Project, uri: vscode.Uri, step: (text: string) => void): Promise<void> {
-  const { session } = project;
+  const session = project.session();
   const { state } = session;
   assert.ok(state.kind === "ready", state.kind === "failed" ? state.error.message : state.kind);
   const is = (kind: string) => assert.equal(session.state.kind, kind);
@@ -148,4 +160,58 @@ async function spaces(project: Project, uri: vscode.Uri, step: (text: string) =>
   assert.ok(await project.use());
   await inTerminal(project, "5.1", (out) => `[IO.File]::WriteAllText('${out}', 'END')`);
   step("starts again on request");
+}
+
+const text = (value: unknown) => (typeof value === "string" ? value : "?");
+
+async function entries(browser: Browser, parent?: Entry): Promise<[Entry, vscode.TreeItem][]> {
+  const list = (await browser.profiles.getChildren(parent)) ?? [];
+  return Promise.all(list.map(async (e): Promise<[Entry, vscode.TreeItem]> => [e, await browser.profiles.getTreeItem(e)]));
+}
+
+async function profiles(project: Project, browser: Browser, step: (text: string) => void): Promise<void> {
+  const base = project.session("").prepared?.space;
+  assert.ok(base);
+  const file = project.file("old").fsPath;
+  await fs.writeFile(file, "version: 1\ntools:\n  powershell: [\"5.1\"]\npowershell:\n  dependencies:\n    Pester: \"4.10.1\"\n");
+  await until("profile is found", () => project.profiles.includes("old"));
+
+  const editor = await vscode.window.showTextDocument(await vscode.workspace.openTextDocument(file));
+  await editor.edit((e) => e.insert(new vscode.Position(1, 0), "name: x\n"));
+  await until("problem in the profile", () => vscode.languages.getDiagnostics(editor.document.uri).some((d) => d.source === "WinSpace" && d.message.includes("\"name\"")));
+  await vscode.commands.executeCommand("undo");
+  step("profile is found and checked while typing");
+
+  await project.switchTo("old");
+  const old = project.session("old").prepared?.space;
+  assert.ok(old);
+  assert.equal(project.active, "old");
+  assert.notEqual(old.id, base.id);
+  assert.equal(base.disposed, false);
+  const pester = (out: string) => `[IO.File]::WriteAllText('${out}', "$((Get-Module -ListAvailable Pester).Version -join ',')|$(prompt)|END")`;
+  const [mine, prompt] = (await inTerminal(project, "5.1", pester, "old")).split("|");
+  assert.equal(mine, "4.10.1");
+  assert.match(prompt ?? "", /^\[Space old PS 5\.1\] /);
+  assert.equal((await inTerminal(project, "5.1", pester)).split("|")[0], "5.7.1");
+  step("two profiles run side by side with different versions of a module");
+
+  const list = await entries(browser);
+  assert.deepEqual(list.map(([, i]) => `${text(i.label)}: ${text(i.description)}`), ["default: ready", "old: active · ready"]);
+  const inside = (await entries(browser, list[1]?.[0])).map(([, i]) => `${text(i.label)}: ${text(i.description)}`);
+  assert.deepEqual(inside, ["PowerShell 5.1: ", "Pester: 4.10.1 · instead of 5.7.1", "A: variable", "PowerShell 7.6.11: not in this profile"]);
+  step("the view shows profiles and their differences");
+
+  const open = vscode.window.terminals.length;
+  await project.switchTo("");
+  assert.equal(vscode.window.terminals.length, open, "switching back must not open another terminal");
+  await vscode.commands.executeCommand("winspace.stop", list[1]?.[0]);
+  assert.equal(project.session("old").state.kind, "none");
+  assert.equal(project.session("").state.kind, "ready");
+  await assert.rejects(fs.access(old.paths.root), "the space of the profile still exists");
+  await fs.access(base.paths.root);
+  step("one profile ends, the other keeps running");
+
+  assert.match(await fs.readFile(path.join(project.folder.uri.fsPath, "winspace.old.lock"), "utf8"), /4\.10\.1/);
+  assert.doesNotMatch(await fs.readFile(path.join(project.folder.uri.fsPath, "winspace.lock"), "utf8"), /4\.10\.1/);
+  step("each profile has its lock file");
 }

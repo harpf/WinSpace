@@ -34,10 +34,11 @@ export class Terminals implements vscode.Disposable {
   }
 
   options(prepared: Prepared, choice: ShellChoice): vscode.TerminalOptions {
-    const { space, config } = prepared;
+    const { space, config, profile } = prepared;
+    const label = profile === "" ? "" : `${profile} `;
     const shell = prepared.shells.find((s) => s.version === choice);
     return {
-      name: `Space ${shell ? `PS ${choice}` : "cmd"}`,
+      name: `Space ${label}${shell ? `PS ${choice}` : "cmd"}`,
       cwd: space.project,
       strictEnv: true, // nothing from the computer is added
       isTransient: true, // a space does not survive the window either
@@ -45,16 +46,16 @@ export class Terminals implements vscode.Disposable {
       ...(shell ? this.#powerShell(prepared, shell) : {
         shellPath: path.join(space.env.SystemRoot ?? "C:\\Windows", "System32", "cmd.exe"),
         shellArgs: ["/d"],
-        env: { ...space.env, PROMPT: `[Space ${config.name}] $P$G` },
+        env: { ...space.env, PROMPT: `[Space ${label}${config.name}] $P$G` },
       }),
     };
   }
 
-  #powerShell({ space, config }: Prepared, shell: Shell): vscode.TerminalOptions {
+  #powerShell({ space, config, profile }: Prepared, shell: Shell): vscode.TerminalOptions {
     const module = config.powershell.module;
     return {
       shellPath: shell.file,
-      shellArgs: enterSpaceArguments(space, shell, this.#scripts, { interactive: true, ...(module !== undefined && { module: path.join(space.project, module) }) }),
+      shellArgs: enterSpaceArguments(space, shell, this.#scripts, { interactive: true, label: profile, ...(module !== undefined && { module: path.join(space.project, module) }) }),
       env: { ...space.env },
     };
   }
@@ -82,6 +83,13 @@ export class Terminals implements vscode.Disposable {
       entry.pid = pid;
       space.track(pid);
     });
+  }
+
+  /** Shows the newest terminal of the space, if there is one. */
+  focus(space: Space): boolean {
+    const terminal = [...this.#open].filter(([, e]) => e.space === space).at(-1)?.[0];
+    terminal?.show();
+    return terminal !== undefined;
   }
 
   /** Closes all terminals of a space. Returns what was open, so that it can be opened again. */

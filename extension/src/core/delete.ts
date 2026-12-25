@@ -15,7 +15,7 @@ const SPACE_NAME = /^\d+-[0-9a-f]{8}$/;
 const TRASH_NAME = /^\d+-[0-9a-f]{8}(\.\d+)?$/;
 /** A finished archive, or an unfinished download with the process ID of its owner. */
 const ARCHIVE_NAME = /^([0-9a-f]{64}\.zip|\d+-[0-9a-f]{8}\.part)$/;
-const LOCK_DRAFT = /^winspace\.lock\.[0-9a-f]{8}\.tmp$/;
+const DRAFT = /^(winspace(\.[A-Za-z0-9_-]+)?\.lock|projects\.json)\.[0-9a-f]{8}\.tmp$/;
 
 export function isSpaceName(name: string): boolean {
   return SPACE_NAME.test(name);
@@ -137,10 +137,10 @@ export function isRunning(pid: number): boolean {
   }
 }
 
-/** Deletes the temporary file that is written before it replaces winspace.lock. */
-export async function deleteLockDraft(project: string, name: string): Promise<void> {
-  if (!LOCK_DRAFT.test(name)) throw new WinSpaceError("DELETE_REFUSED", `"${name}" is not a draft of the lock file.`);
-  await removeTree(path.join(project, name));
+/** Deletes the temporary file that is written before it replaces a lock file or the list of projects. */
+export async function deleteDraft(folder: string, name: string): Promise<void> {
+  if (!DRAFT.test(name)) throw new WinSpaceError("DELETE_REFUSED", `"${name}" is not a draft of WinSpace.`);
+  await removeTree(path.join(folder, name));
 }
 
 /** "spaces", "trash" and "archives" must be real folders: a link would lead the deletion elsewhere. */
