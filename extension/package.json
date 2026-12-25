@@ -1,0 +1,44 @@
+{
+  "name": "winspace",
+  "displayName": "WinSpace",
+  "description": "Fresh, disposable development environments for Windows, defined in YAML. No WSL, no Docker, no admin rights.",
+  "version": "0.2.0",
+  "publisher": "harpf",
+  "license": "MIT",
+  "repository": { "type": "git", "url": "https://github.com/harpf/WinSpace.git", "directory": "extension" },
+  "type": "module",
+  "engines": { "vscode": "^1.90.0" },
+  "categories": ["Testing", "Other"],
+  "extensionKind": ["workspace"],
+  "main": "./dist/extension.cjs",
+  "activationEvents": ["workspaceContains:winspace.yaml"],
+  "capabilities": {
+    "untrustedWorkspaces": { "supported": false, "description": "WinSpace runs commands from the project." },
+    "virtualWorkspaces": { "supported": false, "description": "WinSpace needs a project folder on disk." }
+  },
+  "contributes": {
+    "commands": [{ "command": "winspace.showLog", "title": "Show Log", "category": "WinSpace" }],
+    "yamlValidation": [{ "fileMatch": "winspace.yaml", "url": "./dist/winspace.schema.json" }]
+  },
+  "scripts": {
+    "check": "tsc",
+    "lint": "eslint . --max-warnings 0",
+    "test": "node --test \"test/unit/**/*.test.ts\"",
+    "build": "node build.mjs",
+    "test:integration": "node build.mjs --tests && node test/integration/launch.mjs",
+    "vscode:prepublish": "node build.mjs --production",
+    "package": "vsce package --no-dependencies --out winspace.vsix"
+  },
+  "devDependencies": {
+    "@types/node": "^20.0.0",
+    "@types/vscode": "1.90.0",
+    "@vscode/test-electron": "4.0.0",
+    "@vscode/vsce": "4.1.1",
+    "ajv": "8.18.0",
+    "esbuild": "0.28.2",
+    "eslint": "10.16.0",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.77.0",
+    "yaml": "2.9.0"
+  }
+}

@@ -6,16 +6,21 @@ project creates a fresh space from it.
 
 ## Status
 
-No product code yet. `prototype/` holds the PS Space prototype (JavaScript, German
-messages) as a temporary proof; do not develop it further. A second prototype,
-`modenv` (Go CLI), exists outside of the repository as a reference only.
+`extension/` holds the new extension. It checks `winspace.yaml` and shows errors in the
+editor; it does not create spaces yet. `prototype/` holds the old PS Space prototype
+(JavaScript, German messages) as a reference; do not develop it further.
 
-Current milestone: M0. 0.1 to 0.3 are done, 0.4 is a manual test by the project
-owner, see `docs/m0-manual-test.md`. Work on packages one at a time and in order.
+Done: 0.1 to 0.3, 1.1 to 1.3. Open: 0.4, a manual test by the project owner, see
+`docs/m0-manual-test.md`. Review 0.5 comes before 1.4. Work on packages one at a time
+and in order.
 
-- Test on Windows: push to a branch `m0/**`; the workflow `M0 prototype` runs on
-  both servers.
-- Test locally on Windows: `node prototype/test/smoke.js`
+Commands, in `extension/`:
+
+- `npm ci --ignore-scripts`, `npm run check`, `npm run lint`, `npm test`
+- `npm run test:integration` starts a real VS Code
+- `npm run package` builds the VSIX
+
+The workflow `CI` runs all of them on both Windows servers.
 
 ## Requirements
 
@@ -59,10 +64,12 @@ changed decisions there. In short:
 - `extension/` VS Code extension
 - `schema/` JSON schema for `winspace.yaml`
 - `examples/` sample projects, also used by the tests
-- `docs/` technical plan and user documentation
+- `docs/` technical plan and user documentation, overview in `docs/README.md`
 
 ## Working rules
 
+- `docs/configuration.md` describes every setting. Change it together with the schema
+  and mark what is only planned.
 - Code, comments, commit messages and documentation are in English.
 - Work on a branch; do not commit to `main` directly.
 - Pin exact versions and verify checksums of everything WinSpace downloads.

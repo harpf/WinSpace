@@ -1,0 +1,47 @@
+name: CI
+on:
+  push:
+    branches: [main, "m1/**"]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+defaults:
+  run:
+    working-directory: extension
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, windows-2025, ubuntu-24.04]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: extension/package-lock.json
+      - run: npm ci --ignore-scripts
+      - run: npm run check
+      - run: npm run lint
+      - run: npm test
+      - name: Integration test, current VS Code
+        if: runner.os == 'Windows'
+        run: npm run test:integration
+      - name: Integration test, oldest supported VS Code
+        if: runner.os == 'Windows'
+        run: npm run test:integration
+        env:
+          VSCODE_VERSION: 1.90.0
+      - name: Package
+        if: matrix.os == 'windows-2025'
+        run: npm run package
+      - uses: actions/upload-artifact@v7
+        if: matrix.os == 'windows-2025'
+        with:
+          name: winspace-vsix
+          path: extension/winspace.vsix
+          if-no-files-found: error

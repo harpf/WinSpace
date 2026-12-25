@@ -17,12 +17,16 @@ The prototype keeps its German messages. It is removed at the end of M1.
 
 ## M1 Core
 
+Done: 1.1, 1.2, 1.3. The project owner agreed on 2026-12-25 to start these three
+before M0 is finished, because the results of 0.4 do not affect them. From 1.4 on,
+the review 0.5 comes first.
+
 | ID | Package | Done when | After |
 | --- | --- | --- | --- |
-| 1.1 | Project skeleton: TypeScript, bundling, lint, tests, CI | An empty extension is built and tested on Windows | 0.5 |
+| 1.1 | Project skeleton: TypeScript, bundling, lint, tests, CI | An empty extension is built and tested on Windows | |
 | 1.2 | Schema and Config | All fields are checked; errors point to the line | 1.1 |
 | 1.3 | Safe deletion | All rules from section 11 have tests, including junctions | 1.1 |
-| 1.4 | Store and Lock | Changed, broken and missing downloads are handled | 1.1 |
+| 1.4 | Store and Lock | Changed, broken and missing downloads are handled | 0.5, 1.1 |
 | 1.5 | Space and environment | Nothing from the host is visible; leftovers are removed | 1.3 |
 | 1.6 | Runner | Cancel ends the whole process tree | 1.5 |
 | 1.7 | PowerShell tool module and module loading | 5.1 and 7 load the sample module with dependencies | 1.4, 1.6 |
@@ -85,6 +89,6 @@ Windows Sandbox for test runs, optional. Described in section 17 of the
 
 - Tests cover the change and pass on Windows Server 2022 and 2025.
 - Both PowerShell versions were tested if scripts were changed.
-- Plan, schema and documentation match the code.
+- Plan, schema, `docs/configuration.md` and other documentation match the code.
 - New problems and solved ones are recorded in `docs/problems.md`.
 - No new runtime dependency without a reason.

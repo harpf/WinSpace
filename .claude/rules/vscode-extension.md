@@ -5,8 +5,14 @@ paths:
 
 # VS Code extension
 
-- Keep space logic in modules that do not import `vscode`, so it can be tested
-  without an editor.
+- Only `src/vscode/` may import `vscode`. Everything in `src/core/` is tested without
+  an editor.
+- Delete files only through `src/core/delete.ts`.
+- `schema/winspace.schema.json` is the source for checks and completion. Rules it cannot
+  express are in `checkRules` in `src/core/config.ts`. Change plan, schema and tests
+  together.
+- Node runs the TypeScript files directly in tests: no enums, namespaces or parameter
+  properties, and imports end in `.ts`.
 - Create terminals with `strictEnv: true` and pass only allow-listed variables
   from the host.
 - Keep `untrustedWorkspaces.supported` set to `false`.
