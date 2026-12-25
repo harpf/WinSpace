@@ -67,8 +67,8 @@ tasks:
 
 ## Planned platforms
 
-Windows 11 and Windows Server 2022 and 2025, x64. On servers, connect with VS Code
-Remote-SSH from a client, because VS Code itself is not supported on Windows Server.
+Windows 11 and Windows Server 2022 and 2025, x64. On servers, work directly
+on the machine or connect through VS Code Remote-SSH or Remote Tunnels.
 
 ## Not a security sandbox
 

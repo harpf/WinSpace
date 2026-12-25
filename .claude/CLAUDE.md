@@ -21,7 +21,8 @@ commands as soon as code lands.
 
 - Native Windows only. Never depend on WSL, Linux, Docker or admin rights.
 - Platforms: Windows 11 and Windows Server 2022 and 2025, x64. On servers the
-  extension must also work through Remote-SSH.
+  extension must work directly, through Remote-SSH and through Remote Tunnels,
+  including browser clients.
 - A space always starts empty. Nothing from an earlier session or from the
   user's profile may reach it: no module caches, no `PSModulePath` entries, no
   leftover packages, no `TEMP` files.

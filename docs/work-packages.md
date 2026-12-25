@@ -10,8 +10,8 @@ package is about one pull request. "After" names packages that must be done firs
 | 0.1 | Import the PS Space prototype unchanged into `prototype/` | Files are in the repository, marked as temporary | |
 | 0.2 | Workflow with the prototype's smoke test on `windows-2022` and `windows-2025`; PowerShell 7.6.11 instead of 7.5.4 | 5.1 and 7 pass twice in a row on both with the real PowerShell Gallery | 0.1 |
 | 0.3 | Measure the start time per step, with and without archives on disk | Numbers are in `docs/measurements.md` | 0.2 |
-| 0.4 | Manual test in VS Code on Windows 11 and through Remote-SSH on Windows Server | Terminal, renew, tests, close and a lost connection are checked in 5.1 and 7 | 0.2 |
-| 0.5 | Review | Decisions 2, 7b and 12 are confirmed or changed | 0.3, 0.4 |
+| 0.4 | Manual test in VS Code on Windows 11 and on Windows Server: directly, Remote-SSH, Remote Tunnels | Terminal, renew, tests, close and a lost connection are checked in 5.1 and 7 | 0.2 |
+| 0.5 | Review | Decisions 2 and 12 are confirmed or changed | 0.3, 0.4 |
 
 The prototype keeps its German messages. It is removed at the end of M1.
 
@@ -31,7 +31,7 @@ The prototype keeps its German messages. It is removed at the end of M1.
 | 1.10 | VS Code: commands, status bar, terminals, trust | Integration test passes | 1.9 |
 | 1.11 | VS Code: Test Explorer for Pester | Results match the prototype | 1.10 |
 | 1.12 | Generator for PowerShell projects | An empty folder becomes a working module project | 1.10 |
-| 1.13 | Remote-SSH: session end, reconnect, leftovers | Checked on Server 2022 and 2025 | 1.10 |
+| 1.13 | Remote-SSH and Remote Tunnels, also from a browser: session end, reconnect, leftovers; examine Server Core | Checked on Server 2022 and 2025, result for Server Core is in the plan | 1.10 |
 | 1.14 | Remove `prototype/`, add `examples/powershell-module` | Only the new code remains | 1.11, 1.12, 1.13 |
 
 ## M2 Tools
@@ -65,7 +65,7 @@ The prototype keeps its German messages. It is removed at the end of M1.
 | --- | --- | --- | --- |
 | 4.1 | User documentation and troubleshooting by error code | Every code from section 12 is covered | M3 |
 | 4.2 | German messages | All texts are translated | M3 |
-| 4.3 | Test on a fresh Windows 11, on Server 2022 and 2025, and in a restricted company setup | Checklist is complete | M3 |
+| 4.3 | Test on a fresh Windows 11, on Server 2022 and 2025 in all three ways, and in a restricted company setup | Checklist is complete | M3 |
 | 4.4 | Notice file, changelog, icon, Marketplace account | Requirements of the Marketplace are met | M3 |
 | 4.5 | Release workflow | A tag creates a release with VSIX and checksum | 4.4 |
 | 4.6 | Version 1.0 | VSIX is published on GitHub and in the Marketplace | 4.1 to 4.5 |
