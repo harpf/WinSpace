@@ -29,6 +29,8 @@ jobs:
             echo "::error title=Smoke test ${{ matrix.os }}::$(tail -n 40 smoke.log | sed 's/\x1b\[[0-9;]*m//g; s/%/%25/g' | tr -d '\r' | sed ':a;N;$!ba;s/\n/%0A/g')"
             exit 1
           }
+      - name: Module v1 on the computer, v2 in the space
+        run: node prototype/test/conflict.js ${{ matrix.os }}
       - name: Measure start times
         if: always()
         run: node prototype/test/measure.js ${{ matrix.os }}

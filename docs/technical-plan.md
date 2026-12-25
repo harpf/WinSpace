@@ -1,7 +1,6 @@
 # Technical plan
 
-Status: complete. All decisions except 13a were accepted by the project owner on
-2026-12-25.
+Status: complete. All decisions were accepted by the project owner on 2026-12-25.
 Changes to a decision are recorded in this file. Work packages: [work-packages.md](work-packages.md).
 Introduction with diagrams: [how-a-space-works.md](how-a-space-works.md).
 
@@ -78,7 +77,7 @@ outside the scope.
 | 11 | Accepted | One extension without telemetry. | No user data has to be handled. |
 | 12 | Accepted | Start time targets, measured in M0: test space 5 s, session with PowerShell 7 15 s, archives already on disk. | Decides whether the fallback for decision 2 is needed. |
 | 13 | Accepted | `powershell.systemModules` is either `all` or a list. With a list, only modules named in `winspace.yaml` are available. | Requested by the project owner. |
-| 13a | Proposed | With a list, dependencies of modules must be named too. If one is missing, the start stops and offers to add it. | Otherwise modules would be available that nobody listed. |
+| 13a | Accepted | With a list, dependencies of modules must be named too. If one is missing, the start stops and offers to add it. | Otherwise modules would be available that nobody listed. |
 
 ## 3. Architecture
 
@@ -503,6 +502,8 @@ Cases that must always be covered:
 - A second run finds nothing from the first: files, modules, variables, caches.
 - Host variables and user modules are not visible. Decoy modules in the user profile
   and under `C:\Program Files` prove this.
+- A module is installed on the computer as v1 and configured as v2: the space finds
+  and loads only v2, and the computer keeps v1.
 - With a list, no other system module can be called or imported, in 5.1 and 7.
 - Deletion never leaves the allowed folders: links, `..`, tracked files.
 - Changed download, broken archive, no network, cancel in every step.
