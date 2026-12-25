@@ -25,6 +25,7 @@ and what was decided. Read it before working on the affected part.
 | [P06](#p06-shares-through-ssh-or-a-tunnel) | Shares through SSH or a tunnel | open | expected | 1.13, 1.17 |
 | [P07](#p07-debugger-in-a-space) | Debugger in a space | open | expected | 3.1 |
 | [P08](#p08-no-published-checksum-for-some-downloads) | No published checksum for some downloads | open | expected | 1.18, 2.1 |
+| [P20](#p20-programs-that-detach-themselves-survive) | Programs that detach themselves survive | open | expected | 1.9 |
 | [P09](#p09-registry-programdata-and-gac-are-shared) | Registry, `ProgramData` and GAC are shared | accepted | expected | |
 | [P10](#p10-getfolderpath-returns-real-user-folders) | `GetFolderPath` returns real user folders | accepted | expected | |
 | [P11](#p11-other-extensions-run-outside-the-space) | Other extensions run outside the space | accepted | expected | 3.4 |
@@ -101,6 +102,18 @@ M1 must include the same solution.
   chosen yet.
 - **Next step:** decide in 1.18 and 2.1. Until then the first download defines the
   checksum in the lock file.
+
+### P20 Programs that detach themselves survive
+
+- **Effect:** a program started in a space can keep running after the space has ended,
+  and its files stay in use.
+- **Cause:** WinSpace ends a process and its children with `taskkill /T`. Windows finds
+  children only while their parent still runs. If the parent has already ended, the
+  connection is lost.
+- **What happens then:** the space moves to `trash` or stays, and the next start removes
+  it after the program has ended.
+- **Next step:** check in 1.9 how often this happens. A Windows job object would solve it,
+  but needs native code.
 
 ## Accepted limitations
 

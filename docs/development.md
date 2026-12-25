@@ -22,6 +22,9 @@
 | `store.ts` | Loads archives, checks them and keeps them on disk |
 | `unpack.ts` | Unpacks ZIP files and refuses dangerous names |
 | `lock.ts` | Reads and writes `winspace.lock` |
+| `space.ts` | Creates and ends spaces, removes leftovers |
+| `environment.ts` | Builds the variables of a space |
+| `processes.ts` | Runs programs in a space and ends them with their children |
 | `errors.ts` | Errors with stable codes |
 
 ## Commands

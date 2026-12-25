@@ -133,7 +133,7 @@ export async function deleteLockDraft(project: string, name: string): Promise<vo
 }
 
 /** "spaces", "trash" and "archives" must be real folders: a link would lead the deletion elsewhere. */
-async function realSubfolder(root: string, name: "spaces" | "trash" | "archives"): Promise<string> {
+export async function realSubfolder(root: string, name: "spaces" | "trash" | "archives"): Promise<string> {
   const folder = path.join(await fs.realpath(root), name);
   const kind = await kindOf(folder);
   if (kind === "link" || kind === "file") throw new WinSpaceError("DELETE_REFUSED", `"${folder}" is a ${kind}, not a folder. Nothing was deleted.`);
