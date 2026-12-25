@@ -6,6 +6,11 @@ param([Parameter(Mandatory)][string] $Request)
     param($Request)
     $ErrorActionPreference = 'Stop'
     $ProgressPreference = 'SilentlyContinue'
+    if ($PSVersionTable.PSVersion.Major -eq 5) {
+        # Muss vor dem ersten Befehl stehen: Bei leerem Cache durchsucht 5.1 sonst alle Windows-Module (ueber 10 Sekunden).
+        $core = [IO.Path]::Combine($PSHOME, 'Modules')
+        Import-Module "$core\Microsoft.PowerShell.Management\Microsoft.PowerShell.Management.psd1", "$core\Microsoft.PowerShell.Utility\Microsoft.PowerShell.Utility.psd1" -Global
+    }
     $req = [IO.File]::ReadAllText($Request) | ConvertFrom-Json
     $modules = Join-Path $req.space 'Modules'
 
