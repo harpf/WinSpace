@@ -245,7 +245,7 @@ the next Windows release brings PowerShell 7 as the upgrade for 5.1; versions up
 
 ### P24 Test runs miss the time target slightly
 
-- **Effect:** a run takes about 5.5 to 6.5 s per version instead of 5 s (decision 12), see
+- **Effect:** a run takes about 4.5 to 6.5 s per version instead of 5 s (decision 12), see
   [measurements](measurements.md).
 - **Cause:** not examined in detail. For 7, unpacking takes 1 to 2 s; loading packages takes
   0.4 to 0.7 s. The rest is the start of PowerShell, reading the manifest and Pester.

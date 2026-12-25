@@ -79,14 +79,14 @@ on Server 2025, 3.7 and 10.2 s on Server 2022. The target is 15 s.
 ## Test run in VS Code
 
 Measured in package 1.11 by the integration test: one file with four tests, a small module
-and Pester 5.7.1, in 5.1 and then in 7. Four runs per server, from the click to the result.
+and Pester 6.3.0, in 5.1 and then in 7. Eight runs per server, from the click to the result.
 
 | | Server 2022 | Server 2025 |
 | --- | --- | --- |
-| Both versions together | 10.9 to 13.0 s | 11.1 to 12.4 s |
+| Both versions together | 9.0 to 13.1 s | 10.1 to 12.7 s |
 
-That is about 5.5 to 6.5 s per version, slightly more than the target of 5 s. The first run of
-5.1 on a machine takes longer: 17.6 and 24.7 s in the test with real sources (P03).
+That is about 4.5 to 6.5 s per version; the target is 5 s. The first run of
+5.1 on a machine takes longer: 15.6 and 19.7 s in the test with real sources (P03).
 
 ## Findings
 
