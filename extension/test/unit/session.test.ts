@@ -22,7 +22,7 @@ const spaces = () => fs.readdir(path.join(root, "spaces")).catch(() => []);
 const session = (prepare: Prepare) => new Session(prepare, (s) => states.push(s.kind));
 /** As a function, because assert.equal would narrow the type for all later lines. */
 const is = (s: Session, kind: string) => assert.equal(s.state.kind, kind);
-const real: Prepare = async ({ signal }): Promise<Prepared> => ({ config: config(), shells: [], space: await createSpace(root, { kind: "session", project: tmp, tools: [], env: {}, signal }) });
+const real: Prepare = async ({ signal }): Promise<Prepared> => ({ profile: "", config: config(), shells: [], space: await createSpace(root, { kind: "session", project: tmp, tools: [], env: {}, signal }) });
 function signal(): { done: Promise<void>; resolve: () => void } {
   let resolve = () => {};
   const done = new Promise<void>((r) => (resolve = r));
@@ -134,8 +134,8 @@ describe("Session", () => {
 });
 
 describe("prepareSpace", () => {
-  const prepare = (signal = new AbortController().signal, log: string[] = []) =>
-    prepareSpace({ project: tmp, root, scripts: "", http: new HttpClient(), log: (t) => log.push(t) }, { signal, onStep: () => undefined });
+  const prepare = (signal = new AbortController().signal, log: string[] = [], profile = "") =>
+    prepareSpace({ project: tmp, profile, root, scripts: "", http: new HttpClient(), log: (t) => log.push(t) }, { signal, onStep: () => undefined });
   const write = (text: string) => fs.writeFile(path.join(tmp, "winspace.yaml"), text);
 
   it("creates a space from winspace.yaml and does not log values", async () => {
@@ -145,6 +145,16 @@ describe("prepareSpace", () => {
     assert.equal(space.env.TOKEN, "top-secret");
     assert.doesNotMatch(log.join("\n"), /top-secret/);
     await space.dispose();
+  });
+
+  it("uses the differences of a profile", async () => {
+    await write(`${yaml}env:\n  A: base\n  B: base\n`);
+    await fs.writeFile(path.join(tmp, "winspace.test.yaml"), "version: 1\nenv:\n  A: profile\n");
+    const { space, profile } = await prepare(undefined, [], "test");
+    assert.deepEqual([profile, space.env.A, space.env.B], ["test", "profile", "base"]);
+    await space.dispose();
+    await fs.writeFile(path.join(tmp, "winspace.test.yaml"), "version: 1\nnope: 1\n");
+    await assert.rejects(prepare(undefined, [], "test"), code("CONFIG_INVALID", /^winspace\.test\.yaml, line 2/));
   });
 
   it("explains missing and wrong files", async () => {

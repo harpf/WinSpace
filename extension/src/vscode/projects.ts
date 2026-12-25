@@ -1,10 +1,10 @@
-import * as fs from "node:fs";
 import * as path from "node:path";
 import * as vscode from "vscode";
-import { CONFIG_FILE, parseConfig } from "../core/config.ts";
+import type { ConfigResult } from "../core/config.ts";
 import { WinSpaceError } from "../core/errors.ts";
 import type { HttpClient } from "../core/http.ts";
 import { prepareSpace, type Prepared } from "../core/prepare.ts";
+import { BASE, listProfiles, loadConfig, profileFile, profileOf, rememberProject } from "../core/profiles.ts";
 import type { ScriptFolder } from "../core/powershell.ts";
 import { CancelledError, Session, type SessionState } from "../core/session.ts";
 import type { ShellChoice, Terminals } from "./terminals.ts";
@@ -15,44 +15,108 @@ export interface ProjectContext {
   http: HttpClient;
   log: vscode.LogOutputChannel;
   terminals: Terminals;
+  /** Remembers the profile of each project for the next start. */
+  memory: vscode.Memento;
 }
 
-/** One folder of the window that contains a winspace.yaml. */
+/** Name of a profile for users. */
+export const profileLabel = (profile: string) => (profile === BASE ? "default" : profile);
+
+/** One folder of the window that contains a winspace.yaml. Every profile has its own space. */
 export class Project {
   readonly folder: vscode.WorkspaceFolder;
-  readonly session: Session;
+  profiles: string[] = [];
   readonly #context: ProjectContext;
+  readonly #onChange: () => void;
+  readonly #sessions = new Map<string, Session>();
+  #active: string;
 
   constructor(folder: vscode.WorkspaceFolder, context: ProjectContext, onChange: () => void) {
     this.folder = folder;
     this.#context = context;
-    const { log } = context;
-    const say = (text: string) => log.info(`[${folder.name}] ${text}`);
-    this.session = new Session(
-      (control) => prepareSpace({ project: folder.uri.fsPath, root: context.root, scripts: context.scripts, http: context.http, log: say }, control),
-      (state) => {
-        if (state.kind === "ready") say(`Space ${this.session.prepared?.space.id ?? ""} is ready`);
-        onChange();
-      },
-    );
+    this.#onChange = onChange;
+    this.#active = context.memory.get<string>(this.#key) ?? BASE;
+  }
+
+  get #key(): string {
+    return `profile:${this.folder.uri.toString()}`;
+  }
+
+  /** Commands without a further choice mean this profile. */
+  get active(): string {
+    return this.profiles.includes(this.#active) ? this.#active : BASE;
+  }
+
+  async setActive(profile: string): Promise<void> {
+    this.#active = profile;
+    this.#onChange();
+    await this.#context.memory.update(this.#key, profile);
+  }
+
+  session(profile = this.active): Session {
+    let session = this.#sessions.get(profile);
+    if (!session) {
+      const { root, scripts, http, log } = this.#context;
+      const say = (text: string) => log.info(`[${this.#name(profile)}] ${text}`);
+      const created: Session = (session = new Session(
+        (control) => prepareSpace({ project: this.folder.uri.fsPath, profile, root, scripts, http, log: say }, control),
+        (state) => {
+          if (state.kind === "ready") say(`Space ${created.prepared?.space.id ?? ""} is ready`);
+          this.#onChange();
+        },
+      ));
+      this.#sessions.set(profile, session);
+    }
+    return session;
+  }
+
+  #name(profile: string): string {
+    return profile === BASE ? this.folder.name : `${this.folder.name}, ${profile}`;
+  }
+
+  /** Reads which profiles exist. Spaces of deleted profiles end. */
+  async refresh(): Promise<void> {
+    this.profiles = await listProfiles(this.folder.uri.fsPath);
+    await Promise.all([...this.#sessions.keys()].filter((p) => !this.profiles.includes(p)).map(async (profile) => {
+      await this.stop(profile);
+      this.#sessions.delete(profile);
+    }));
+  }
+
+  config(profile: string): Promise<ConfigResult> {
+    return loadConfig(this.folder.uri.fsPath, profile);
   }
 
   /** Starts the space if necessary. Errors are shown here; undefined means there is no space. */
-  async use(): Promise<Prepared | undefined> {
-    return this.#guard(() => this.session.start());
+  async use(profile = this.active): Promise<Prepared | undefined> {
+    return this.#guard(profile, () => this.session(profile).start());
   }
 
-  async renew(): Promise<void> {
-    const old = this.session.prepared?.space;
+  /** Makes a profile the active one and brings its terminal to the front. Other spaces keep running. */
+  async switchTo(profile: string): Promise<void> {
+    await this.setActive(profile);
+    const prepared = await this.use(profile);
+    if (!prepared || this.active !== profile || this.#context.terminals.focus(prepared.space)) return;
+    this.openTerminal(prepared, this.#context.terminals.choices(prepared)[0] ?? "cmd");
+  }
+
+  async renew(profile = this.active): Promise<void> {
+    const session = this.session(profile);
+    const old = session.prepared?.space;
     const open = old ? this.#context.terminals.close(old) : [];
-    const prepared = await this.#guard(() => this.session.renew());
+    const prepared = await this.#guard(profile, () => session.renew());
     if (prepared) for (const choice of open) this.openTerminal(prepared, choice);
   }
 
-  async stop(): Promise<void> {
-    const space = this.session.prepared?.space;
+  async stop(profile = this.active): Promise<void> {
+    const session = this.#sessions.get(profile);
+    const space = session?.prepared?.space;
     if (space) this.#context.terminals.close(space);
-    await this.session.stop();
+    await session?.stop();
+  }
+
+  async stopAll(): Promise<void> {
+    await Promise.all([...this.#sessions.keys()].map((p) => this.stop(p)));
   }
 
   openTerminal(prepared: Prepared, choice: ShellChoice): void {
@@ -61,52 +125,64 @@ export class Project {
     terminals.show(prepared, terminals.choices(prepared).includes(choice) ? choice : terminals.choices(prepared)[0] ?? "cmd");
   }
 
-  configSaved(text: string): void {
-    this.session.configChanged(parseConfig(text).config);
+  /** A change of winspace.yaml can affect all profiles. */
+  async configSaved(): Promise<void> {
+    await Promise.all([...this.#sessions].map(async ([profile, session]) => {
+      const result = await this.config(profile).catch(() => undefined);
+      session.configChanged(result?.config);
+    }));
+    this.#onChange();
   }
 
-  async #guard(action: () => Promise<Prepared>): Promise<Prepared | undefined> {
+  async #guard(profile: string, action: () => Promise<Prepared>): Promise<Prepared | undefined> {
     try {
       return await action();
     } catch (e) {
       if (e instanceof CancelledError) return undefined;
       const { log } = this.#context;
       const text = e instanceof Error ? e.message : String(e);
-      log.error(`[${this.folder.name}] ${e instanceof WinSpaceError ? `${e.code}: ` : ""}${text}`);
+      log.error(`[${this.#name(profile)}] ${e instanceof WinSpaceError ? `${e.code}: ` : ""}${text}`);
       if (!(e instanceof WinSpaceError)) log.error(e instanceof Error ? (e.stack ?? "") : "");
-      const file = e instanceof WinSpaceError && (e.code === "CONFIG_INVALID" || e.code === "NOT_SUPPORTED") ? "Open winspace.yaml" : undefined;
+      const file = e instanceof WinSpaceError && (e.code === "CONFIG_INVALID" || e.code === "NOT_SUPPORTED") ? `Open ${profileFile(profile)}` : undefined;
       // Not awaited: the caller must not wait until the message is closed
       void vscode.window.showErrorMessage(`WinSpace: ${text}`, ...(file ? [file] : ["Try Again"]), "Show Log").then((answer) => {
         if (answer === "Show Log") log.show();
-        else if (answer === "Try Again") void this.renew();
-        else if (answer) void vscode.window.showTextDocument(vscode.Uri.joinPath(this.folder.uri, CONFIG_FILE));
+        else if (answer === "Try Again") void this.renew(profile);
+        else if (answer) void vscode.window.showTextDocument(this.file(profile));
       });
       return undefined;
     }
   }
+
+  file(profile: string): vscode.Uri {
+    return vscode.Uri.joinPath(this.folder.uri, profileFile(profile));
+  }
 }
 
-/** Follows folders and winspace.yaml files of the window. */
+/** Follows folders, winspace.yaml files and profiles of the window. */
 export class Projects implements vscode.Disposable {
   readonly #context: ProjectContext;
   readonly #onChange: () => void;
   readonly #projects = new Map<string, Project>();
   readonly #disposables: vscode.Disposable[] = [];
+  #refreshing: Promise<void> = Promise.resolve();
 
   constructor(context: ProjectContext, onChange: () => void) {
     this.#context = context;
     this.#onChange = onChange;
-    const watcher = vscode.workspace.createFileSystemWatcher(`**/${CONFIG_FILE}`);
-    const isRoot = (uri: vscode.Uri) => vscode.workspace.workspaceFolders?.some((f) => path.dirname(uri.fsPath) === f.uri.fsPath) ?? false;
+    const watcher = vscode.workspace.createFileSystemWatcher("**/winspace*.yaml");
+    const counts = (uri: vscode.Uri) => profileOf(path.basename(uri.fsPath)) !== undefined
+      && (vscode.workspace.workspaceFolders?.some((f) => path.dirname(uri.fsPath) === f.uri.fsPath) ?? false);
+    const refresh = (uri: vscode.Uri) => void (counts(uri) && this.refresh());
     this.#disposables.push(
       watcher,
-      watcher.onDidCreate((uri) => void (isRoot(uri) && this.refresh())),
-      watcher.onDidDelete((uri) => void (isRoot(uri) && this.refresh())),
+      watcher.onDidCreate(refresh),
+      watcher.onDidDelete(refresh),
       watcher.onDidChange((uri) => {
-        const project = [...this.#projects.values()].find((p) => path.dirname(uri.fsPath) === p.folder.uri.fsPath);
-        void vscode.workspace.fs.readFile(uri).then((data) => project?.configSaved(Buffer.from(data).toString("utf8")), () => undefined);
+        if (!counts(uri)) return;
+        void this.all.find((p) => path.dirname(uri.fsPath) === p.folder.uri.fsPath)?.configSaved();
       }),
-      vscode.workspace.onDidChangeWorkspaceFolders(() => this.refresh()),
+      vscode.workspace.onDidChangeWorkspaceFolders(() => void this.refresh()),
     );
   }
 
@@ -115,34 +191,45 @@ export class Projects implements vscode.Disposable {
   }
 
   /** Compares with the folders of the window; starts new projects and ends removed ones. */
-  refresh(): void {
-    const folders = (vscode.workspace.workspaceFolders ?? []).filter((f) => f.uri.scheme === "file" && fs.existsSync(path.join(f.uri.fsPath, CONFIG_FILE)));
-    const keys = new Set(folders.map((f) => f.uri.toString()));
-    for (const [key, project] of this.#projects) {
-      if (keys.has(key)) continue;
-      this.#projects.delete(key);
-      void project.stop();
+  refresh(): Promise<void> {
+    // One after the other, so that a folder never gets two projects
+    return (this.#refreshing = this.#refreshing.then(() => this.#refresh()).catch((e: unknown) => this.#context.log.error(String(e))));
+  }
+
+  async #refresh(): Promise<void> {
+    const found = new Map<string, vscode.WorkspaceFolder>();
+    for (const folder of vscode.workspace.workspaceFolders ?? []) {
+      if (folder.uri.scheme === "file" && (await listProfiles(folder.uri.fsPath)).length > 0) found.set(folder.uri.toString(), folder);
     }
-    for (const folder of folders) {
-      if (this.#projects.has(folder.uri.toString())) continue;
-      const project = new Project(folder, this.#context, this.#onChange);
-      this.#projects.set(folder.uri.toString(), project);
-      void this.#autostart(project);
+    for (const [key, project] of this.#projects) {
+      if (found.has(key)) continue;
+      this.#projects.delete(key);
+      void project.stopAll();
+    }
+    for (const [key, folder] of found) {
+      const known = this.#projects.get(key);
+      const project = known ?? new Project(folder, this.#context, this.#onChange);
+      await project.refresh();
+      if (known) continue;
+      this.#projects.set(key, project);
+      void this.#opened(project);
     }
     this.#onChange();
   }
 
-  async #autostart(project: Project): Promise<void> {
-    const text = await fs.promises.readFile(path.join(project.folder.uri.fsPath, CONFIG_FILE), "utf8").catch(() => "");
+  async #opened(project: Project): Promise<void> {
     // A file with errors is marked in the editor; a message at every start would only disturb
-    if (parseConfig(text).config?.autostart) await project.use();
+    const { config } = await project.config(project.active).catch(() => ({ config: undefined }));
+    const { folder } = project;
+    await rememberProject(this.#context.root, { path: folder.uri.fsPath, name: config?.name ?? folder.name }).then(this.#onChange, (e: unknown) => this.#context.log.warn(String(e)));
+    if (config?.autostart) await project.use();
   }
 
   /** The project of the active editor, the only one, or a choice. */
   async pick(): Promise<Project | undefined> {
     const all = this.all;
     if (all.length < 2) {
-      if (all.length === 0) void vscode.window.showInformationMessage(`WinSpace: no folder of this window contains a ${CONFIG_FILE}.`);
+      if (all.length === 0) void vscode.window.showInformationMessage("WinSpace: no folder of this window contains a winspace.yaml.");
       return all[0];
     }
     const uri = vscode.window.activeTextEditor?.document.uri;
@@ -153,7 +240,7 @@ export class Projects implements vscode.Disposable {
   }
 
   async stopAll(): Promise<void> {
-    await Promise.all(this.all.map((p) => p.stop()));
+    await Promise.all(this.all.map((p) => p.stopAll()));
   }
 
   dispose(): void {
@@ -166,7 +253,7 @@ export function describeState(state: SessionState): { icon: string; text: string
     case "none": return { icon: "circle-outline", text: "no space" };
     case "creating": return { icon: "sync~spin", text: state.step };
     case "ready": return { icon: "package", text: "ready" };
-    case "outdated": return { icon: "warning", text: `${CONFIG_FILE} has changed, renew the space` };
+    case "outdated": return { icon: "warning", text: "configuration has changed, renew the space" };
     case "disposing": return { icon: "sync~spin", text: "ending the space" };
     case "failed": return { icon: "error", text: state.error.message };
   }

@@ -1,17 +1,17 @@
-import * as fs from "node:fs/promises";
-import * as path from "node:path";
-import { CONFIG_FILE, parseConfig, type Config } from "./config.ts";
+import type { Config } from "./config.ts";
 import { WinSpaceError } from "./errors.ts";
 import type { HttpClient } from "./http.ts";
-import { loadLocked, readLock, writeLock, type Lock } from "./lock.ts";
+import { loadLocked, lockFile, readLock, writeLock, type Lock } from "./lock.ts";
 import { installModules } from "./modules.ts";
 import { powerShellSetup, resolvePowerShell, shellsOf, type ScriptFolder, type Shell } from "./powershell.ts";
-import { errorCode } from "./removeTree.ts";
+import { loadConfig, profileFile } from "./profiles.ts";
 import { createSpace, type Space, type ToolSetup } from "./space.ts";
 import { Store } from "./store.ts";
 
 export interface PrepareInput {
   project: string;
+  /** BASE for winspace.yaml alone. */
+  profile: string;
   /** Folder for spaces and archives. */
   root: string;
   scripts: ScriptFolder;
@@ -20,24 +20,18 @@ export interface PrepareInput {
 }
 
 export interface Prepared {
+  profile: string;
   config: Config;
   space: Space;
   shells: Shell[];
 }
 
-export async function readConfig(project: string): Promise<Config> {
-  let text: string;
-  try {
-    text = await fs.readFile(path.join(project, CONFIG_FILE), "utf8");
-  } catch (e) {
-    if (errorCode(e) === "ENOENT") throw new WinSpaceError("CONFIG_INVALID", `${CONFIG_FILE} does not exist in ${project}.`, { cause: e });
-    throw e;
-  }
-  const { config, problems } = parseConfig(text);
+export async function readConfig(project: string, profile: string): Promise<Config> {
+  const { config, problems } = await loadConfig(project, profile);
   if (config) return config;
   const [first] = problems;
   const more = problems.length > 1 ? ` (and ${problems.length - 1} more)` : "";
-  throw new WinSpaceError("CONFIG_INVALID", `${CONFIG_FILE}, line ${(first?.start.line ?? 0) + 1}: ${first?.message ?? "not valid"}${more}`);
+  throw new WinSpaceError("CONFIG_INVALID", `${profileFile(profile)}, line ${(first?.start.line ?? 0) + 1}: ${first?.message ?? "not valid"}${more}`);
 }
 
 /** Settings that are valid, but that this version cannot carry out. Ignoring them would mislead. */
@@ -54,7 +48,7 @@ export function unsupported(config: Config): string[] {
 }
 
 /** Carries out all steps from winspace.yaml to a usable space. Nothing stays behind after an error. */
-export async function prepareSpace({ project, root, scripts, http, log }: PrepareInput, { signal, onStep }: { signal: AbortSignal; onStep: (step: string) => void }): Promise<Prepared> {
+export async function prepareSpace({ project, profile, root, scripts, http, log }: PrepareInput, { signal, onStep }: { signal: AbortSignal; onStep: (step: string) => void }): Promise<Prepared> {
   const step = async <T>(name: string, action: () => Promise<T>): Promise<T> => {
     signal.throwIfAborted();
     onStep(name);
@@ -63,10 +57,10 @@ export async function prepareSpace({ project, root, scripts, http, log }: Prepar
     log(`${name}: ${((performance.now() - start) / 1000).toFixed(1)} s`);
     return result;
   };
-  const config = await readConfig(project);
+  const config = await readConfig(project, profile);
   const missing = unsupported(config);
-  if (missing.length > 0) throw new WinSpaceError("NOT_SUPPORTED", `This version of WinSpace does not support: ${missing.join(", ")}. Remove it from ${CONFIG_FILE} for now.`);
-  const lock = await readLock(project);
+  if (missing.length > 0) throw new WinSpaceError("NOT_SUPPORTED", `This version of WinSpace does not support: ${missing.join(", ")}. Remove it from ${profileFile(profile)} for now.`);
+  const lock = await readLock(project, profile);
 
   const store = new Store(root, http);
   const next: Lock = { tools: {}, powershellModules: {} };
@@ -84,8 +78,8 @@ export async function prepareSpace({ project, root, scripts, http, log }: Prepar
       next.powershellModules = await step("Loading PowerShell modules", () => installModules({ space, config, shells, scripts, http, lock, signal, log }));
     }
     signal.throwIfAborted();
-    if ((Object.keys(next.tools).length > 0 || Object.keys(next.powershellModules).length > 0) && (await writeLock(project, next))) log("winspace.lock was updated");
-    return { config, space, shells };
+    if ((Object.keys(next.tools).length > 0 || Object.keys(next.powershellModules).length > 0) && (await writeLock(project, next, profile))) log(`${lockFile(profile)} was updated`);
+    return { profile, config, space, shells };
   } catch (e) {
     await space.dispose();
     throw e;

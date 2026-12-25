@@ -76,14 +76,14 @@ function scriptArguments(scripts: ScriptFolder, script: string, args: Record<str
 }
 
 /** Arguments for a PowerShell that works in the space. "module" is loaded at the start. */
-export function enterSpaceArguments(space: Space, shell: Shell, scripts: ScriptFolder, options: { module?: string; interactive: boolean }): string[] {
+export function enterSpaceArguments(space: Space, shell: Shell, scripts: ScriptFolder, options: { module?: string; interactive: boolean; label?: string }): string[] {
   return [
     "-NoLogo", "-NoProfile", options.interactive ? "-NoExit" : "-NonInteractive",
     ...scriptArguments(scripts, "Enter-Space.ps1", {
       Modules: space.paths.modules,
       SystemModules: shell.systemModules.join(path.delimiter),
       Module: options.module,
-      Label: options.interactive ? shell.version : undefined,
+      Label: options.interactive ? `${options.label ? `${options.label} ` : ""}PS ${shell.version}` : undefined,
     }),
   ];
 }

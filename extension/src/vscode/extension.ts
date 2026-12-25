@@ -1,11 +1,15 @@
+import * as fs from "node:fs/promises";
 import { homedir } from "node:os";
 import * as path from "node:path";
 import * as vscode from "vscode";
 import { deleteAllArchives } from "../core/delete.ts";
+import { WinSpaceError } from "../core/errors.ts";
 import { HttpClient } from "../core/http.ts";
+import { BASE, createFile, forgetProject, isProfileName, listTemplates, newProfileText, profileFile, saveTemplate, templateFolder, useTemplate } from "../core/profiles.ts";
 import { cleanLeftovers } from "../core/space.ts";
+import { Browser, type Entry } from "./browser.ts";
 import { registerDiagnostics } from "./diagnostics.ts";
-import { describeState, Projects } from "./projects.ts";
+import { describeState, profileLabel, Projects, type Project } from "./projects.ts";
 import { Terminals } from "./terminals.ts";
 
 let projects: Projects | undefined;
@@ -13,6 +17,7 @@ let projects: Projects | undefined;
 /** For the integration test. */
 export interface Api {
   projects: Projects;
+  browser: Browser;
 }
 
 export function activate(context: vscode.ExtensionContext): Api {
@@ -24,37 +29,112 @@ export function activate(context: vscode.ExtensionContext): Api {
   const status = vscode.window.createStatusBarItem("winspace.status", vscode.StatusBarAlignment.Left);
   status.name = "WinSpace";
   status.command = "winspace.menu";
-  const terminals = new Terminals(path.join(context.extensionPath, "scripts"));
-  const current = (projects = new Projects({
-    root, terminals, log,
-    scripts: path.join(context.extensionPath, "scripts"),
+  const scripts = path.join(context.extensionPath, "scripts");
+  const terminals = new Terminals(scripts);
+  const browser: Browser = new Browser(root, () => current);
+  const current: Projects = (projects = new Projects({
+    root, terminals, log, scripts, memory: context.workspaceState,
     http: new HttpClient({ allowHttpFor: settings.get<string[]>("allowHttpFor") ?? [] }),
   }, () => {
     void vscode.commands.executeCommand("setContext", "winspace.active", current.all.length > 0);
     showStatus(status, current);
+    browser.refresh();
   }));
 
-  const openTerminal = async () => {
+  /** The clicked entry of the view, otherwise the active profile. */
+  const target = async (entry?: Entry): Promise<{ project: Project; profile: string } | undefined> => {
+    if (entry && (entry.kind === "profile" || entry.kind === "detail")) return entry;
     const project = await current.pick();
-    const prepared = await project?.use();
-    if (!project || !prepared) return;
-    const choice = await vscode.window.showQuickPick(terminals.choices(prepared).map((c) => ({ label: c === "cmd" ? "cmd" : `PowerShell ${c}`, c })), { placeHolder: "Which shell?" });
-    // The space may have been renewed while the list was open
-    const latest = project.session.prepared;
-    if (choice && latest) project.openTerminal(latest, choice.c);
+    return project && { project, profile: project.active };
   };
-  const commands: Record<string, () => unknown> = {
+  const askName = async (prompt: string, value = "") => vscode.window.showInputBox({
+    prompt, value, validateInput: (v) => (isProfileName(v) ? undefined : "Up to 40 letters, digits, _ and -, starting with a letter or digit"),
+  });
+  const pickTemplate = async (entry?: Entry): Promise<string | undefined> => {
+    if (entry?.kind === "template") return entry.template;
+    const all = await listTemplates(root);
+    if (all.length === 0) void vscode.window.showInformationMessage("WinSpace: there are no templates yet. \"Save as Template\" creates one from a profile.");
+    return all.length === 0 ? undefined : vscode.window.showQuickPick(all, { placeHolder: "Which template?" });
+  };
+  const show = async (file: string) => void (await vscode.window.showTextDocument(vscode.Uri.file(file)));
+
+  const commands: Record<string, (entry?: Entry) => unknown> = {
     showLog: () => log.show(),
-    start: async () => (await current.pick())?.use(),
-    renew: async () => (await current.pick())?.renew(),
-    stop: async () => (await current.pick())?.stop(),
-    terminal: openTerminal,
+    start: async (entry) => {
+      const t = await target(entry);
+      await t?.project.use(t.profile);
+    },
+    renew: async (entry) => {
+      const t = await target(entry);
+      await t?.project.renew(t.profile);
+    },
+    stop: async (entry) => {
+      const t = await target(entry);
+      await t?.project.stop(t.profile);
+    },
+    terminal: async (entry) => {
+      const t = await target(entry);
+      const prepared = await t?.project.use(t.profile);
+      if (!t || !prepared) return;
+      const choice = await vscode.window.showQuickPick(terminals.choices(prepared).map((c) => ({ label: c === "cmd" ? "cmd" : `PowerShell ${c}`, c })), { placeHolder: "Which shell?" });
+      // The space may have been renewed while the list was open
+      const latest = t.project.session(t.profile).prepared;
+      if (choice && latest) t.project.openTerminal(latest, choice.c);
+    },
+    switchProfile: async (entry) => {
+      if (entry?.kind === "profile") return entry.project.switchTo(entry.profile);
+      const project = await current.pick();
+      if (!project) return;
+      const picked = await vscode.window.showQuickPick(project.profiles.map((profile) => {
+        const { icon, text } = describeState(project.session(profile).state);
+        return { label: `$(${icon}) ${profileLabel(profile)}`, description: `${text}${profile === project.active ? " · active" : ""}`, profile };
+      }), { placeHolder: "Switch to which profile? Other spaces keep running." });
+      if (picked) await project.switchTo(picked.profile);
+    },
+    createProfile: async () => {
+      const project = await current.pick();
+      const name = project && (await askName("Name of the new profile, for example ps5"));
+      if (name) await show(await createFile(project.folder.uri.fsPath, profileFile(name), newProfileText));
+    },
+    saveAsTemplate: async (entry) => {
+      const t = await target(entry);
+      const name = t && (await askName("Name of the template on this computer", t.profile));
+      if (!name) return;
+      await saveTemplate(root, name, await fs.readFile(t.project.file(t.profile).fsPath, "utf8"));
+      browser.refresh();
+    },
+    editTemplate: async (entry) => {
+      const template = await pickTemplate(entry);
+      if (template) await show(path.join(templateFolder(root), `${template}.yaml`));
+    },
+    useTemplate: async (entry) => {
+      const template = await pickTemplate(entry);
+      if (!template) return;
+      const folders = vscode.workspace.workspaceFolders ?? [];
+      const folder = folders.length > 1 ? await vscode.window.showWorkspaceFolderPick() : folders[0];
+      if (!folder) return void (folders.length === 0 && vscode.window.showInformationMessage("WinSpace: open a folder first."));
+      const exists = current.all.some((p) => p.folder.uri.toString() === folder.uri.toString());
+      const profile = exists ? await askName("Name of the profile in this project", template) : BASE;
+      if (profile !== undefined) await show(await useTemplate(root, template, folder.uri.fsPath, profile));
+    },
+    openTemplates: async () => {
+      await fs.mkdir(templateFolder(root), { recursive: true });
+      await vscode.commands.executeCommand("revealFileInOS", vscode.Uri.file(templateFolder(root)));
+    },
+    openProject: (entry) => openFolder(entry, false),
+    openProjectInNewWindow: (entry) => openFolder(entry, true),
+    forgetProject: async (entry) => {
+      if (entry?.kind !== "known") return;
+      await forgetProject(root, entry.known.path);
+      browser.refresh();
+    },
     deleteArchives: async () => {
       const { deleted, left } = await deleteAllArchives(root);
       void vscode.window.showInformationMessage(`WinSpace: ${deleted} archives deleted${left > 0 ? `, ${left} are in use` : ""}. They are loaded again when needed.`);
     },
     menu: async () => {
       const picked = await vscode.window.showQuickPick([
+        { label: "$(arrow-swap) Switch Profile", command: "switchProfile" },
         { label: "$(terminal) Open Terminal", command: "terminal" },
         { label: "$(refresh) Renew Space", description: "Replaces it with an empty one", command: "renew" },
         { label: "$(stop-circle) End Space", command: "stop" },
@@ -64,8 +144,16 @@ export function activate(context: vscode.ExtensionContext): Api {
     },
   };
   context.subscriptions.push(
-    log, status, terminals, current, registerDiagnostics(),
-    ...Object.entries(commands).map(([name, action]) => vscode.commands.registerCommand(`winspace.${name}`, action)),
+    log, status, terminals, current, browser, registerDiagnostics(),
+    ...Object.entries(commands).map(([name, action]) => vscode.commands.registerCommand(`winspace.${name}`, async (entry?: Entry) => {
+      try {
+        await action(entry);
+      } catch (e) {
+        if (!(e instanceof WinSpaceError)) throw e;
+        log.error(`${e.code}: ${e.message}`);
+        void vscode.window.showErrorMessage(`WinSpace: ${e.message}`);
+      }
+    })),
     vscode.window.registerTerminalProfileProvider("winspace.terminal", {
       provideTerminalProfile: async () => {
         const prepared = await (await current.pick())?.use();
@@ -79,8 +167,8 @@ export function activate(context: vscode.ExtensionContext): Api {
     },
     (e: unknown) => log.warn(`Leftovers could not be removed: ${String(e)}`),
   );
-  current.refresh();
-  return { projects: current };
+  void current.refresh();
+  return { projects: current, browser };
 }
 
 /** VS Code waits only a few seconds. What is not finished then is removed at the next start. */
@@ -88,14 +176,29 @@ export async function deactivate(): Promise<void> {
   await projects?.stopAll();
 }
 
+async function openFolder(entry: Entry | undefined, forceNewWindow: boolean): Promise<void> {
+  if (entry?.kind !== "known") return;
+  const { path: folder } = entry.known;
+  if (!(await fs.stat(folder).then((s) => s.isDirectory(), () => false))) {
+    void vscode.window.showWarningMessage(`WinSpace: ${folder} does not exist any more. You can remove it from the list.`);
+    return;
+  }
+  await vscode.commands.executeCommand("vscode.openFolder", vscode.Uri.file(folder), { forceNewWindow });
+}
+
 function showStatus(item: vscode.StatusBarItem, { all }: Projects): void {
   if (all.length === 0) return item.hide();
-  const states = all.map((p) => ({ name: p.folder.name, kind: p.session.state.kind, ...describeState(p.session.state) }));
+  // The active profiles; spaces of other profiles only appear in the tooltip
+  const states = all.flatMap((p) => p.profiles.map((profile) => {
+    const { state } = p.session(profile);
+    return { name: `${p.folder.name}, ${profileLabel(profile)}`, profile, active: profile === p.active, kind: state.kind, ...describeState(state) };
+  }));
   // With several projects the most urgent state decides about the icon
   const urgent = ["failed", "creating", "disposing", "outdated", "ready", "none"];
-  const [first] = [...states].sort((a, b) => urgent.indexOf(a.kind) - urgent.indexOf(b.kind));
-  item.text = `$(${first?.icon ?? "package"}) WinSpace${first?.kind === "creating" ? `: ${first.text}` : ""}`;
-  item.tooltip = states.map((s) => `${s.name}: ${s.text}`).join("\n");
+  const [first] = states.filter((s) => s.active).sort((a, b) => urgent.indexOf(a.kind) - urgent.indexOf(b.kind));
+  const profile = all.length === 1 && first && first.profile !== BASE ? ` ${first.profile}` : "";
+  item.text = `$(${first?.icon ?? "package"}) WinSpace${profile}${first?.kind === "creating" ? `: ${first.text}` : ""}`;
+  item.tooltip = states.filter((s) => s.active || s.kind !== "none").map((s) => `${s.name}: ${s.text}`).join("\n");
   item.backgroundColor = first?.kind === "failed" ? new vscode.ThemeColor("statusBarItem.errorBackground") : first?.kind === "outdated" ? new vscode.ThemeColor("statusBarItem.warningBackground") : undefined;
   item.show();
 }

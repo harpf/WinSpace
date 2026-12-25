@@ -4,7 +4,7 @@ import * as fs from "node:fs/promises";
 import { tmpdir } from "node:os";
 import * as path from "node:path";
 import { afterEach, beforeEach, describe, it } from "node:test";
-import { cleanFolders, deleteArchive, deleteLockDraft, deleteSpace, deleteUnfinishedDownloads, emptyTrash } from "../../src/core/delete.ts";
+import { cleanFolders, deleteArchive, deleteDraft, deleteSpace, deleteUnfinishedDownloads, emptyTrash } from "../../src/core/delete.ts";
 import { findGit, gitInfo, type GitInfo } from "../../src/core/git.ts";
 import { kindOf } from "../../src/core/removeTree.ts";
 import { code } from "./expect.ts";
@@ -116,7 +116,7 @@ describe("archives and drafts", () => {
   it("deletes only files with the expected names", async () => {
     await fs.mkdir(path.join(root, "archives"));
     for (const bad of ["x.zip", "..", "../spaces", "", `${"a".repeat(64)}.zip/..`]) await assert.rejects(deleteArchive(root, bad), code("DELETE_REFUSED"), bad);
-    for (const bad of ["winspace.lock", "winspace.yaml", "../winspace.lock.00000000.tmp"]) await assert.rejects(deleteLockDraft(project, bad), code("DELETE_REFUSED"), bad);
+    for (const bad of ["winspace.lock", "winspace.yaml", "../winspace.lock.00000000.tmp"]) await assert.rejects(deleteDraft(project, bad), code("DELETE_REFUSED"), bad);
   });
   it("removes downloads of ended processes only", async () => {
     const folder = path.join(root, "archives");

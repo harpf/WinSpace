@@ -10,6 +10,7 @@ export type ErrorCode =
   | "MODULE_CONFLICT"
   | "MODULE_INVALID"
   | "NOT_SUPPORTED"
+  | "FILE_EXISTS"
   | "SPACE_BUSY"
   | "TOOL_NOT_AVAILABLE"
   | "VERSION_NOT_FOUND";

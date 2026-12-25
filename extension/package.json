@@ -2,7 +2,7 @@
   "name": "winspace",
   "displayName": "WinSpace",
   "description": "Fresh, disposable development environments for Windows, defined in YAML. No WSL, no Docker, no admin rights.",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "publisher": "harpf",
   "license": "MIT",
   "repository": {
@@ -40,22 +40,26 @@
       {
         "command": "winspace.start",
         "title": "Start Space",
-        "category": "WinSpace"
+        "category": "WinSpace",
+        "icon": "$(play)"
       },
       {
         "command": "winspace.renew",
         "title": "Renew Space",
-        "category": "WinSpace"
+        "category": "WinSpace",
+        "icon": "$(refresh)"
       },
       {
         "command": "winspace.stop",
         "title": "End Space",
-        "category": "WinSpace"
+        "category": "WinSpace",
+        "icon": "$(stop-circle)"
       },
       {
         "command": "winspace.terminal",
         "title": "Open Terminal",
-        "category": "WinSpace"
+        "category": "WinSpace",
+        "icon": "$(terminal)"
       },
       {
         "command": "winspace.showLog",
@@ -66,18 +70,81 @@
         "command": "winspace.deleteArchives",
         "title": "Delete Downloaded Archives",
         "category": "WinSpace"
+      },
+      {
+        "command": "winspace.switchProfile",
+        "title": "Switch Profile",
+        "category": "WinSpace",
+        "icon": "$(arrow-swap)"
+      },
+      {
+        "command": "winspace.createProfile",
+        "title": "Create Profile",
+        "category": "WinSpace",
+        "icon": "$(add)"
+      },
+      {
+        "command": "winspace.saveAsTemplate",
+        "title": "Save as Template",
+        "category": "WinSpace",
+        "icon": "$(save-as)"
+      },
+      {
+        "command": "winspace.useTemplate",
+        "title": "Use Template in This Project",
+        "category": "WinSpace",
+        "icon": "$(insert)"
+      },
+      {
+        "command": "winspace.editTemplate",
+        "title": "Edit Template",
+        "category": "WinSpace",
+        "icon": "$(edit)"
+      },
+      {
+        "command": "winspace.openTemplates",
+        "title": "Open Folder with Templates",
+        "category": "WinSpace",
+        "icon": "$(folder-opened)"
+      },
+      {
+        "command": "winspace.openProject",
+        "title": "Open Project",
+        "category": "WinSpace",
+        "icon": "$(folder-opened)"
+      },
+      {
+        "command": "winspace.openProjectInNewWindow",
+        "title": "Open Project in New Window",
+        "category": "WinSpace",
+        "icon": "$(empty-window)"
+      },
+      {
+        "command": "winspace.forgetProject",
+        "title": "Remove from List",
+        "category": "WinSpace",
+        "icon": "$(close)"
       }
     ],
     "yamlValidation": [
       {
         "fileMatch": "winspace.yaml",
         "url": "./dist/winspace.schema.json"
+      },
+      {
+        "fileMatch": "winspace.*.yaml",
+        "url": "./dist/winspace-profile.schema.json"
       }
     ],
     "keybindings": [
       {
         "command": "winspace.renew",
         "key": "ctrl+alt+r",
+        "when": "winspace.active"
+      },
+      {
+        "command": "winspace.switchProfile",
+        "key": "ctrl+alt+w",
         "when": "winspace.active"
       }
     ],
@@ -109,6 +176,168 @@
           "description": "Host names that may be reached without HTTPS."
         }
       }
+    },
+    "viewsContainers": {
+      "activitybar": [
+        {
+          "id": "winspace",
+          "title": "WinSpace",
+          "icon": "$(package)"
+        }
+      ]
+    },
+    "views": {
+      "winspace": [
+        {
+          "id": "winspace.profiles",
+          "name": "Profiles in This Window",
+          "icon": "$(package)"
+        },
+        {
+          "id": "winspace.projects",
+          "name": "Projects on This Computer",
+          "icon": "$(repo)"
+        },
+        {
+          "id": "winspace.templates",
+          "name": "Templates on This Computer",
+          "icon": "$(file)"
+        }
+      ]
+    },
+    "viewsWelcome": [
+      {
+        "view": "winspace.profiles",
+        "contents": "No folder of this window contains a winspace.yaml.\n[Use Template](command:winspace.useTemplate)"
+      },
+      {
+        "view": "winspace.projects",
+        "contents": "Projects appear here after you have opened them once with WinSpace."
+      },
+      {
+        "view": "winspace.templates",
+        "contents": "Save a profile as template to use it in other projects."
+      }
+    ],
+    "menus": {
+      "view/title": [
+        {
+          "command": "winspace.createProfile",
+          "when": "view == winspace.profiles && winspace.active",
+          "group": "navigation@1"
+        },
+        {
+          "command": "winspace.openTemplates",
+          "when": "view == winspace.templates",
+          "group": "navigation@1"
+        }
+      ],
+      "view/item/context": [
+        {
+          "command": "winspace.switchProfile",
+          "when": "view == winspace.profiles && viewItem =~ /^profile/",
+          "group": "inline@1"
+        },
+        {
+          "command": "winspace.terminal",
+          "when": "view == winspace.profiles && viewItem =~ /^profile/",
+          "group": "inline@2"
+        },
+        {
+          "command": "winspace.renew",
+          "when": "view == winspace.profiles && viewItem == profile-running",
+          "group": "inline@3"
+        },
+        {
+          "command": "winspace.stop",
+          "when": "view == winspace.profiles && viewItem == profile-running",
+          "group": "inline@4"
+        },
+        {
+          "command": "winspace.switchProfile",
+          "when": "view == winspace.profiles && viewItem =~ /^profile/",
+          "group": "1_use@1"
+        },
+        {
+          "command": "winspace.terminal",
+          "when": "view == winspace.profiles && viewItem =~ /^profile/",
+          "group": "1_use@2"
+        },
+        {
+          "command": "winspace.start",
+          "when": "view == winspace.profiles && viewItem == profile-stopped",
+          "group": "2_space@1"
+        },
+        {
+          "command": "winspace.renew",
+          "when": "view == winspace.profiles && viewItem == profile-running",
+          "group": "2_space@2"
+        },
+        {
+          "command": "winspace.stop",
+          "when": "view == winspace.profiles && viewItem == profile-running",
+          "group": "2_space@3"
+        },
+        {
+          "command": "winspace.saveAsTemplate",
+          "when": "view == winspace.profiles && viewItem =~ /^profile/",
+          "group": "3_file@1"
+        },
+        {
+          "command": "winspace.openProjectInNewWindow",
+          "when": "view == winspace.projects && viewItem == known",
+          "group": "inline@1"
+        },
+        {
+          "command": "winspace.openProject",
+          "when": "view == winspace.projects && viewItem == known",
+          "group": "1_open@1"
+        },
+        {
+          "command": "winspace.openProjectInNewWindow",
+          "when": "view == winspace.projects && viewItem == known",
+          "group": "1_open@2"
+        },
+        {
+          "command": "winspace.forgetProject",
+          "when": "view == winspace.projects && viewItem == known",
+          "group": "2_list@1"
+        },
+        {
+          "command": "winspace.useTemplate",
+          "when": "view == winspace.templates && viewItem == template",
+          "group": "inline@1"
+        },
+        {
+          "command": "winspace.editTemplate",
+          "when": "view == winspace.templates && viewItem == template",
+          "group": "inline@2"
+        },
+        {
+          "command": "winspace.useTemplate",
+          "when": "view == winspace.templates && viewItem == template",
+          "group": "1_use@1"
+        },
+        {
+          "command": "winspace.editTemplate",
+          "when": "view == winspace.templates && viewItem == template",
+          "group": "1_use@2"
+        }
+      ],
+      "commandPalette": [
+        {
+          "command": "winspace.openProject",
+          "when": "false"
+        },
+        {
+          "command": "winspace.openProjectInNewWindow",
+          "when": "false"
+        },
+        {
+          "command": "winspace.forgetProject",
+          "when": "false"
+        }
+      ]
     }
   },
   "scripts": {
