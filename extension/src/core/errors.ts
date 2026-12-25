@@ -7,7 +7,11 @@ export type ErrorCode =
   | "DELETE_REFUSED"
   | "DOWNLOAD_FAILED"
   | "LOCK_INVALID"
-  | "SPACE_BUSY";
+  | "MODULE_CONFLICT"
+  | "MODULE_INVALID"
+  | "SPACE_BUSY"
+  | "TOOL_NOT_AVAILABLE"
+  | "VERSION_NOT_FOUND";
 
 export class WinSpaceError extends Error {
   readonly code: ErrorCode;
