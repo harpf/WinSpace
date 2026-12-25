@@ -76,6 +76,11 @@ The prototype keeps its German messages. It is removed at the end of M1.
 | 4.5 | Release workflow | A tag creates a release with VSIX and checksum | 4.4 |
 | 4.6 | Version 1.0 | VSIX is published on GitHub and in the Marketplace | 4.1 to 4.5 |
 
+## After version 1
+
+Windows Sandbox for test runs, optional. Described in section 17 of the
+[technical plan](technical-plan.md); divided into packages after the release of 1.0.
+
 ## Definition of done
 
 - Tests cover the change and pass on Windows Server 2022 and 2025.
