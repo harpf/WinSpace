@@ -17,7 +17,7 @@ and what was decided. Read it before working on the affected part.
 
 | No. | Problem | Status | Sure | Package |
 | --- | --- | --- | --- | --- |
-| [P01](#p01-new-powershell-processes-see-modules-of-the-computer) | New PowerShell processes see modules of the computer | open | expected | 1.8 |
+| [P01](#p01-new-powershell-processes-see-modules-of-the-computer) | New PowerShell processes see modules of the computer | accepted | confirmed | 1.8 |
 | [P02](#p02-install-module-in-tests-writes-to-the-user-profile) | `Install-Module` in tests writes to the user profile | open | expected | 1.15 |
 | [P03](#p03-first-unknown-command-is-slow) | First unknown command is slow | open | confirmed | 1.14 |
 | [P04](#p04-start-time-with-active-defender-is-unknown) | Start time with active Defender is unknown | open | confirmed | 0.4 |
@@ -26,8 +26,9 @@ and what was decided. Read it before working on the affected part.
 | [P07](#p07-debugger-in-a-space) | Debugger in a space | open | expected | 3.1 |
 | [P08](#p08-no-published-checksum-for-some-downloads) | No published checksum for some downloads | open | expected | 1.18, 2.1 |
 | [P20](#p20-programs-that-detach-themselves-survive) | Programs that detach themselves survive | open | expected | 1.9 |
+| [P21](#p21-umlauts-from-powershell-arrive-damaged) | Umlauts from PowerShell arrive damaged | solved | confirmed | 1.7 |
 | [P09](#p09-registry-programdata-and-gac-are-shared) | Registry, `ProgramData` and GAC are shared | accepted | expected | |
-| [P10](#p10-getfolderpath-returns-real-user-folders) | `GetFolderPath` returns real user folders | accepted | expected | |
+| [P10](#p10-some-user-folders-stay-real) | Some user folders stay real | accepted | confirmed | |
 | [P11](#p11-other-extensions-run-outside-the-space) | Other extensions run outside the space | accepted | expected | 3.4 |
 | [P12](#p12-vs-code-is-not-supported-on-windows-server) | VS Code is not supported on Windows Server | accepted | confirmed | |
 | [P13](#p13-future-windows-versions-replace-powershell-51) | Future Windows versions replace PowerShell 5.1 | accepted | confirmed | |
@@ -45,26 +46,37 @@ M1 must include the same solution.
 
 ### P01 New PowerShell processes see modules of the computer
 
-- **Effect:** `powershell`, `pwsh` or `Start-Job`, started from a space, can find
-  modules installed on the computer, for example an older version.
-- **Cause:** PowerShell adds the user and system module folders at every start. The
-  script that removes them runs only in the first process.
-- **Next step:** for 7, examine `powershell.config.json` in the unpacked copy. For
-  5.1 no solution is known.
+Solved in M1 except for one folder.
+
+- **5.1, solved:** every 5.1 that is started from a space, also through `cmd` or another
+  program, sees only the space and the modules of Windows. Windows PowerShell adds the
+  folders of the computer only if it finds its own folder in `PSModulePath`. WinSpace
+  writes this folder as `...\v1.0\.\Modules`, which 5.1 does not recognize.
+- **7, one folder remains:** a second PowerShell 7 or `Start-Job` also sees
+  `C:\Program Files\PowerShell\Modules`, and searches it before the space. User modules
+  are not visible. `powershell.config.json` in the unpacked copy did not change this.
+- **Effect:** only modules that somebody installed for all users of PowerShell 7 can
+  cause a conflict, and only in such child processes.
+- **PowerShell 7 starts another program, and that one starts 5.1:** 5.1 can then miss
+  its own commands. This is a known behaviour of Windows, also without WinSpace.
 
 ### P02 `Install-Module` in tests writes to the user profile
 
-- **Effect:** with PowerShell 7 a test could change the computer.
+- **Effect:** a test could install a module outside of the space's module folder.
 - **Cause:** the prototype blocks the command only in terminals.
+- **New in M1:** the documents folder of a space is inside the space, see P10. The module
+  would therefore normally land there and disappear with the space. With `-Scope AllUsers`
+  or a redirected documents folder it would still change the computer.
 - **Next step:** block it in tests too.
 
 ### P03 First unknown command is slow
 
-- **Effect:** with all system modules available, the first command that does not
-  exist took up to 10 s in 5.1 on Server 2025 and 3.6 s on Server 2022. With
-  PowerShell 7 or a module list it took less than 1 s.
+- **Effect:** with all system modules available, the first command that does not exist
+  took 4 to 16 s in 5.1. Loading PowerShellGet and Pester in a new space once took 27 s. With PowerShell 7 or a module list it took less than 1 s. Some
+  modules look for optional commands while they load, so `Import-Module` can be affected.
 - **Cause:** PowerShell searches all modules, because the cache is empty.
-- **Next step:** measure again in 1.14. Recommend a list if the time matters.
+- **Next step:** important for 1.10, because a 5.1 terminal would open too slowly.
+  Find out which commands start the search, then compare a module list with other ways.
 
 ### P04 Start time with active Defender is unknown
 
@@ -124,10 +136,15 @@ settings in the registry or registers DLLs in the Global Assembly Cache, version
 in a space can be affected. Use a virtual machine if this matters.
 Optional test runs in Windows Sandbox are planned after version 1.
 
-### P10 `GetFolderPath` returns real user folders
+### P10 Some user folders stay real
 
-`[Environment]::GetFolderPath()` asks Windows and ignores the redirected variables.
-Code in a space should use `$env:APPDATA`, `$env:LOCALAPPDATA` or `$HOME`.
+`[Environment]::GetFolderPath()` returns folders inside the space for documents,
+`AppData` and desktop, in 5.1 and 7 on Windows Server 2022 and 2025. Two exceptions:
+
+- `UserProfile` returns the real profile folder. `$HOME`, `$env:USERPROFILE` and
+  `os.homedir()` in Node are redirected.
+- If OneDrive or a group policy has moved a folder such as documents, Windows returns that
+  place. *Expected, not tested.*
 
 ### P11 Other extensions run outside the space
 
@@ -193,3 +210,9 @@ the next Windows release brings PowerShell 7 as the upgrade for 5.1; versions up
 - **Cause:** `git ls-files` compares paths exactly, also on Windows.
 - **Solution:** ask with `:(icase,literal)`. A test on Windows covers it. The option
   `GIT_LITERAL_PATHSPECS` is not possible, because `git check-ignore` rejects it.
+
+### P21 Umlauts from PowerShell arrive damaged
+
+- **Effect:** paths with umlauts were wrong in the output that WinSpace reads.
+- **Cause:** without a visible console, PowerShell writes in the old encoding of Windows.
+- **Solution:** the start script switches to UTF-8 if the output is read by a program.

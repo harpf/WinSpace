@@ -20,7 +20,8 @@ describe("environment of a space", () => {
     assert.equal(env.ComSpec, "C:\\Windows\\cmd.exe");
     assert.equal(env.https_proxy, "http://proxy:1");
     assert.equal(env["ProgramFiles(x86)"], "C:\\Program Files (x86)");
-    assert.deepEqual(Object.keys(env).filter((k) => /^(psmodulepath|node_options|pythonpath|my_token|vscode_pid|git_dir|=c:)$/i.test(k)), []);
+    assert.equal(env.PSModulePath, `${S}\\modules;C:\\Windows\\System32\\WindowsPowerShell\\v1.0\\.\\Modules`);
+    assert.deepEqual(Object.keys(env).filter((k) => /^(node_options|pythonpath|my_token|vscode_pid|git_dir|=c:)$/i.test(k)), []);
     const outside = Object.entries(env).filter(([, v]) => v.includes("C:\\Users\\me") && !v.includes(S));
     assert.deepEqual(outside, []);
   });

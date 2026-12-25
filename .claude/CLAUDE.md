@@ -7,11 +7,11 @@ project creates a fresh space from it.
 ## Status
 
 `extension/` holds the new extension. It checks `winspace.yaml` and shows errors in the
-editor. Downloads, lock file, spaces and running processes exist in `src/core/` with
-tests, but the extension does not use them yet. `prototype/` holds the old PS Space prototype
+editor. Downloads, lock file, spaces, processes and PowerShell modules exist in
+`src/core/` with tests, but the extension does not use them yet. `prototype/` holds the old PS Space prototype
 (JavaScript, German messages) as a reference; do not develop it further.
 
-Done: 0.1 to 0.3, 1.1 to 1.6. Open: 0.4, a manual test by the project owner, see
+Done: 0.1 to 0.3, 1.1 to 1.8. Open: 0.4, a manual test by the project owner, see
 `docs/m0-manual-test.md`. Its result can change decision 2, so tools are
 unpacked only in `placeTools` in `space.ts`. Work on packages one at a time and in order.
 

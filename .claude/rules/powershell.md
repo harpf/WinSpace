@@ -11,8 +11,9 @@ paths:
   syntax: `??`, `?.`, ternary, `&&`, `||`, `ForEach-Object -Parallel`.
 - Save scripts with non-ASCII characters as UTF-8 with BOM. 5.1 reads UTF-8
   without BOM as ANSI.
-- Set `PSModulePath` inside the started process. PowerShell adds user and system
-  folders at startup, so setting it beforehand is not enough.
+- Set `PSModulePath` inside the started process too. PowerShell 7 adds folders at startup.
+  For 5.1 use `windowsModules()`, never the normal spelling of its folder, see P01.
+- Scripts in `extension/scripts/` contain ASCII only.
 - Never pass the host's `PSModulePath` to a process. 5.1 fails with the one of 7.
 - In 5.1 load `Microsoft.PowerShell.Management` and `Microsoft.PowerShell.Utility`
   by path before the first command. Otherwise an empty cache costs 13 s or more.

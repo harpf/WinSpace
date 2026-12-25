@@ -18,6 +18,9 @@ export interface HttpResponse {
 /** Failure that may be gone at the next attempt, for example a lost connection. */
 export class TemporaryError extends WinSpaceError {}
 
+/** The server knows nothing under this address. */
+export class NotFoundError extends WinSpaceError {}
+
 const MAX_REDIRECTS = 10;
 
 /**
@@ -48,7 +51,7 @@ export class HttpClient {
         url = this.#check(new URL(body.headers.location, url).href, address);
         continue;
       }
-      const Type = status === 408 || status === 429 || status >= 500 ? TemporaryError : WinSpaceError;
+      const Type = status === 408 || status === 429 || status >= 500 ? TemporaryError : status === 404 ? NotFoundError : WinSpaceError;
       throw new Type("DOWNLOAD_FAILED", `${address} answered with HTTP ${status}${body.statusMessage ? ` ${body.statusMessage}` : ""}.`);
     }
     throw new WinSpaceError("DOWNLOAD_FAILED", `${address} redirects too often.`);
@@ -62,10 +65,7 @@ export class HttpClient {
     } catch (e) {
       throw failure(address, e, signal);
     }
-    const data = Buffer.concat(chunks);
-    // Checksum files of PowerShell releases also occur in UTF-16, see P17 in docs/problems.md
-    if (data[0] === 0xff && data[1] === 0xfe) return data.subarray(2).toString("utf16le");
-    return data.toString("utf8").replace(/^\uFEFF/, "");
+    return decodeText(Buffer.concat(chunks));
   }
 
   #check(address: string, origin: string): URL {
@@ -92,4 +92,13 @@ export function failure(address: string, cause: unknown, signal?: AbortSignal): 
   if (cause instanceof WinSpaceError) return cause;
   const reason = cause instanceof Error ? cause.message || (cause as NodeJS.ErrnoException).code : String(cause);
   return new TemporaryError("DOWNLOAD_FAILED", `${address} could not be loaded: ${reason}. Check the network and the proxy settings of VS Code.`, { cause });
+}
+
+/**
+ * Reads UTF-8 and UTF-16. Checksum files of PowerShell releases occur in both, see P17 in
+ * docs/problems.md.
+ */
+export function decodeText(data: Buffer): string {
+  if (data[0] === 0xff && data[1] === 0xfe) return data.subarray(2).toString("utf16le");
+  return data.toString("utf8").replace(/^\uFEFF/, "");
 }

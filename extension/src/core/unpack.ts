@@ -1,9 +1,11 @@
 import { createWriteStream } from "node:fs";
 import * as fs from "node:fs/promises";
 import * as path from "node:path";
+import type { Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import yauzl, { type Entry, type ZipFile } from "yauzl";
 import { WinSpaceError } from "./errors.ts";
+import { decodeText } from "./http.ts";
 import { parseProjectPath } from "./projectPath.ts";
 
 export interface UnpackOptions {
@@ -26,13 +28,8 @@ const WORKERS = 8;
  */
 export async function unpack(archive: string, target: string, options: UnpackOptions = {}): Promise<{ files: number }> {
   const { signal, maxBytes = 8 * 2 ** 30 } = options;
-  const invalid = (reason: string, cause?: unknown) => new WinSpaceError("ARCHIVE_INVALID", `${path.basename(archive)} cannot be used: ${reason}.`, { cause });
-  let zip: ZipFile;
-  try {
-    zip = await new Promise((resolve, reject) => yauzl.open(archive, { lazyEntries: true, autoClose: false }, (e, z) => (e ? reject(e) : resolve(z))));
-  } catch (e) {
-    throw invalid(`it is not a complete ZIP file (${(e as Error).message})`, e);
-  }
+  const invalid = invalidArchive(archive);
+  const zip = await openArchive(archive, invalid);
   try {
     const files: { entry: Entry; segments: string[] }[] = [];
     const seen = new Set<string>();
@@ -77,7 +74,7 @@ export async function unpack(archive: string, target: string, options: UnpackOpt
     const worker = async () => {
       for (const { entry, segments } of next) {
         stop.throwIfAborted();
-        const stream = await new Promise<NodeJS.ReadableStream>((resolve, reject) => zip.openReadStream(entry, (e, s) => (e ? reject(e) : resolve(s))));
+        const stream = await new Promise<Readable>((resolve, reject) => zip.openReadStream(entry, (e, s) => (e ? reject(e) : resolve(s))));
         await pipeline(stream, createWriteStream(path.join(target, ...segments), { flags: "wx" }), { signal: stop });
       }
     };
@@ -97,7 +94,38 @@ export async function unpack(archive: string, target: string, options: UnpackOpt
   }
 }
 
-function readEntries(zip: ZipFile, invalid: (reason: string, cause?: unknown) => Error): Promise<Entry[]> {
+/** Reads a small text file from an archive without unpacking it. */
+export async function readArchiveText(archive: string, matches: (name: string) => boolean, maxBytes = 2 ** 20): Promise<string | undefined> {
+  const invalid = invalidArchive(archive);
+  const zip = await openArchive(archive, invalid);
+  try {
+    const entry = (await readEntries(zip, invalid)).find((e) => matches(e.fileName));
+    if (!entry) return undefined;
+    if (entry.uncompressedSize > maxBytes) throw invalid(`"${entry.fileName}" is too large`);
+    const stream = await new Promise<Readable>((resolve, reject) => zip.openReadStream(entry, (e, s) => (e ? reject(e) : resolve(s))));
+    const chunks: Buffer[] = [];
+    for await (const chunk of stream) chunks.push(chunk as Buffer);
+    return decodeText(Buffer.concat(chunks));
+  } finally {
+    zip.close();
+  }
+}
+
+type Invalid = (reason: string, cause?: unknown) => WinSpaceError;
+
+function invalidArchive(archive: string): Invalid {
+  return (reason, cause) => new WinSpaceError("ARCHIVE_INVALID", `${path.basename(archive)} cannot be used: ${reason}.`, { cause });
+}
+
+async function openArchive(archive: string, invalid: Invalid): Promise<ZipFile> {
+  try {
+    return await new Promise((resolve, reject) => yauzl.open(archive, { lazyEntries: true, autoClose: false }, (e, z) => (e ? reject(e) : resolve(z))));
+  } catch (e) {
+    throw invalid(`it is not a complete ZIP file (${(e as Error).message})`, e);
+  }
+}
+
+function readEntries(zip: ZipFile, invalid: Invalid): Promise<Entry[]> {
   return new Promise((resolve, reject) => {
     const entries: Entry[] = [];
     zip.on("error", (e) => reject(invalid(e.message, e)));
