@@ -14,6 +14,10 @@ param(
         $core = [IO.Path]::Combine($PSHOME, 'Modules')
         Import-Module "$core\Microsoft.PowerShell.Management\Microsoft.PowerShell.Management.psd1", "$core\Microsoft.PowerShell.Utility\Microsoft.PowerShell.Utility.psd1" -Global
     }
+    if ([Console]::IsOutputRedirected) {
+        # WinSpace reads UTF-8. Without this, special characters arrive in the old encoding of Windows.
+        [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
+    }
     # PowerShell has added the module folders of the computer by now. Only this removes them.
     $env:PSModulePath = $Modules + [IO.Path]::PathSeparator + $SystemModules
     if ($Module) { Import-Module $Module -Global -Force }

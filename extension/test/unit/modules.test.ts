@@ -197,7 +197,7 @@ for (const shell of shells) {
       const { output } = await call(`& '${five}' -NoProfile -Command "${show}"`);
       assert.equal(output, `${expected.join(";")}|True`);
       let direct = "";
-      await run(space, { file: path.join(process.env.SystemRoot ?? "", "System32", "cmd.exe"), args: ["/d", "/c", "powershell", "-NoProfile", "-Command", "$env:PSModulePath"], cwd: project }, { onOutput: (t) => (direct += t) });
+      await run(space, { file: path.join(process.env.SystemRoot ?? "", "System32", "cmd.exe"), args: ["/d", "/c", "powershell", "-NoProfile", "-Command", "[Console]::OutputEncoding=[Text.Encoding]::UTF8;$env:PSModulePath"], cwd: project }, { onOutput: (t) => (direct += t) });
       assert.equal(direct.trim(), expected.join(";"));
       const seven = shells.find((s) => s.edition === "7");
       assert.ok(seven);

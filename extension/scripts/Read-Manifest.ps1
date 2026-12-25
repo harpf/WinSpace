@@ -8,6 +8,7 @@ $ErrorActionPreference = 'Stop'
 if ($PSVersionTable.PSVersion.Major -eq 5) {
     Import-Module ([IO.Path]::Combine($PSHOME, 'Modules', 'Microsoft.PowerShell.Utility', 'Microsoft.PowerShell.Utility.psd1'))
 }
+[Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
 try {
     $data = Import-PowerShellDataFile -LiteralPath $Manifest
     $required = @(foreach ($r in $data.RequiredModules) {
