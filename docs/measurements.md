@@ -40,19 +40,21 @@ not unpack PowerShell 7 for every space yet.
 ## New extension, whole way
 
 Measured in packages 1.7 and 1.8 with a module that needs PowerShellGet and
-PackageManagement, plus Pester. Two to three runs per server.
+PackageManagement, plus Pester. Three runs per server.
 
 | Step | Server 2022 | Server 2025 |
 | --- | --- | --- |
-| Create a space with PowerShell 7 | 5.9 to 6.1 s | 4.1 to 6.0 s |
-| Read the manifest, load four packages | 5.7 to 5.8 s | 5.7 to 6.1 s |
-| First command in 5.1, including these modules | 7.6 to 8.6 s | 6.5 to 11.3 s |
-| First command in 7, including these modules | 2.0 s | 1.6 to 2.5 s |
+| Create a space with PowerShell 7 | 2.4 to 6.1 s | 2.4 to 6.0 s |
+| Read the manifest, load four packages | 5.1 to 5.8 s | 5.7 to 6.7 s |
+| First command in 5.1, including these modules | **7.6 to 16.0 s** | **6.5 to 26.6 s** |
+| First command in 7, including these modules | 1.6 to 2.0 s | 1.6 to 2.5 s |
 | Delete the space | 0.1 to 0.2 s | 0.2 to 0.3 s |
 
-Creating and loading together take 10 to 12 s and stay below the target of 15 s for a
-session. The first start of 5.1 is slow because it searches all modules once (P03) and
-its files are not yet in memory. An empty start of 5.1 in a space takes 0.1 s.
+Creating and loading together take 7 to 12 s and stay below the target of 15 s for a
+session. The first start of 5.1 with such modules does not: it varied between 6.5 and
+27 s. Loading only the space's settings takes 0.1 s, so the time is lost while the
+modules load. The probable cause is the search through all Windows modules (P03). This
+must be solved before 5.1 terminals are usable.
 
 ## Findings
 

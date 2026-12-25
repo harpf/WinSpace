@@ -72,10 +72,11 @@ Solved in M1 except for one folder.
 ### P03 First unknown command is slow
 
 - **Effect:** with all system modules available, the first command that does not exist
-  took 4 to 16 s in 5.1. With PowerShell 7 or a module list it took less than 1 s. Some
+  took 4 to 16 s in 5.1. Loading PowerShellGet and Pester in a new space once took 27 s. With PowerShell 7 or a module list it took less than 1 s. Some
   modules look for optional commands while they load, so `Import-Module` can be affected.
 - **Cause:** PowerShell searches all modules, because the cache is empty.
-- **Next step:** measure again in 1.14. Recommend a list if the time matters.
+- **Next step:** important for 1.10, because a 5.1 terminal would open too slowly.
+  Find out which commands start the search, then compare a module list with other ways.
 
 ### P04 Start time with active Defender is unknown
 
