@@ -7,20 +7,22 @@ project creates a fresh space from it.
 ## Status
 
 `extension/` holds the new extension. It checks `winspace.yaml` and shows errors in the
-editor; it does not create spaces yet. `prototype/` holds the old PS Space prototype
+editor; downloads, unpacking and the lock file exist, but nothing uses them yet and it
+does not create spaces. `prototype/` holds the old PS Space prototype
 (JavaScript, German messages) as a reference; do not develop it further.
 
-Done: 0.1 to 0.3, 1.1 to 1.3. Open: 0.4, a manual test by the project owner, see
-`docs/m0-manual-test.md`. Review 0.5 comes before 1.4. Work on packages one at a time
-and in order.
+Done: 0.1 to 0.3, 1.1 to 1.4. Open: 0.4, a manual test by the project owner, see
+`docs/m0-manual-test.md`. Its result can change decision 2, so keep the place where
+tools are unpacked easy to change. Work on packages one at a time and in order.
 
 Commands, in `extension/`:
 
 - `npm ci --ignore-scripts`, `npm run check`, `npm run lint`, `npm test`
+- `npm run test:tools` downloads real tools
 - `npm run test:integration` starts a real VS Code
 - `npm run package` builds the VSIX
 
-The workflow `CI` runs all of them on both Windows servers.
+The workflow `CI` runs them on both Windows servers, `Real sources` runs `test:tools`.
 
 ## Requirements
 

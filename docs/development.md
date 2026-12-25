@@ -18,6 +18,10 @@
 | `delete.ts` | The only place that decides what may be deleted |
 | `removeTree.ts` | Deletes a folder without following links |
 | `git.ts` | Asks Git whether a folder is ignored or tracked |
+| `http.ts` | Downloads over HTTPS with redirects and time limit |
+| `store.ts` | Loads archives, checks them and keeps them on disk |
+| `unpack.ts` | Unpacks ZIP files and refuses dangerous names |
+| `lock.ts` | Reads and writes `winspace.lock` |
 | `errors.ts` | Errors with stable codes |
 
 ## Commands
@@ -31,6 +35,7 @@ Needs Node 24.5 or later (22.18 or later also works, except for the integration 
 | `npm run check` | Check types |
 | `npm run lint` | Check style and rules |
 | `npm test` | Unit tests |
+| `npm run test:tools` | Tests with real downloads; behind a proxy set `NODE_USE_ENV_PROXY=1` |
 | `npm run test:integration` | Build and test in a downloaded VS Code; `VSCODE_VERSION` selects another version |
 | `npm run package` | Build `winspace.vsix` |
 
@@ -42,6 +47,7 @@ To try the package: Extensions, `...`, "Install from VSIX". Every run of the wor
 | Workflow | When | What |
 | --- | --- | --- |
 | `CI` | pull requests, `main`, branches `m1/**` | Types, lint and unit tests on Windows Server 2022, 2025 and Linux; on Windows also VS Code in the current version and 1.90 |
+| `Real sources` | every night, pull requests that change `src/core/` | Real downloads on both servers |
 | `M0 prototype` | changes to the prototype, branches `m0/**` | Prototype with real PowerShell 5.1 and 7 |
 
 Windows 11 and remote connections are not tested automatically.
