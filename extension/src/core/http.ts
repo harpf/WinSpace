@@ -87,8 +87,8 @@ export class HttpClient {
 }
 
 /** Turns an error of the connection into one for the user. A cancel stays a cancel. */
-export function failure(address: string, cause: unknown, signal?: AbortSignal): unknown {
-  if (signal?.aborted) return signal.reason;
+export function failure(address: string, cause: unknown, signal?: AbortSignal): Error {
+  if (signal?.aborted) return signal.reason as Error;
   if (cause instanceof WinSpaceError) return cause;
   const reason = cause instanceof Error ? cause.message || (cause as NodeJS.ErrnoException).code : String(cause);
   return new TemporaryError("DOWNLOAD_FAILED", `${address} could not be loaded: ${reason}. Check the network and the proxy settings of VS Code.`, { cause });
