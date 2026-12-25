@@ -1,11 +1,12 @@
 // Starts VS Code with the extension. VSCODE_VERSION: "stable" or a version, VSCODE_PATH: own copy.
-import { cp, mkdir, mkdtemp, readdir, rm, writeFile } from "node:fs/promises";
+import { cp, mkdir, mkdtemp, readdir, realpath, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import * as path from "node:path";
 import { runTests } from "@vscode/test-electron";
 
 const root = path.resolve(import.meta.dirname, "../..");
-const tmp = await mkdtemp(path.join(tmpdir(), "ws-"));
+// realpath: the runners have a short name such as RUNNER~1 in TEMP
+const tmp = await realpath(await mkdtemp(path.join(tmpdir(), "ws-")));
 const [profile, project, spaces] = [path.join(tmp, "profile"), path.join(tmp, "my project"), path.join(tmp, "root")];
 try {
   // A copy, because the extension writes winspace.lock
