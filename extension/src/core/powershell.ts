@@ -79,7 +79,12 @@ function scriptArguments(scripts: ScriptFolder, script: string, args: Record<str
 export function enterSpaceArguments(space: Space, shell: Shell, scripts: ScriptFolder, options: { module?: string; interactive: boolean }): string[] {
   return [
     "-NoLogo", "-NoProfile", options.interactive ? "-NoExit" : "-NonInteractive",
-    ...scriptArguments(scripts, "Enter-Space.ps1", { Modules: space.paths.modules, SystemModules: shell.systemModules.join(path.delimiter), Module: options.module }),
+    ...scriptArguments(scripts, "Enter-Space.ps1", {
+      Modules: space.paths.modules,
+      SystemModules: shell.systemModules.join(path.delimiter),
+      Module: options.module,
+      Label: options.interactive ? shell.version : undefined,
+    }),
   ];
 }
 

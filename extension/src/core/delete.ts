@@ -116,6 +116,17 @@ export async function deleteUnfinishedDownloads(root: string, options: RetryOpti
   }
 }
 
+/** Deletes all finished archives. Those that another window reads right now stay. */
+export async function deleteAllArchives(root: string): Promise<{ deleted: number; left: number }> {
+  let [deleted, left] = [0, 0];
+  if ((await kindOf(path.join(root, "archives"))) === "missing") return { deleted, left };
+  for (const name of await fs.readdir(await realSubfolder(root, "archives"))) {
+    if (!name.endsWith(".zip") || !ARCHIVE_NAME.test(name)) continue;
+    await deleteArchive(root, name, { retries: 0 }).then(() => deleted++, () => left++);
+  }
+  return { deleted, left };
+}
+
 export function isRunning(pid: number): boolean {
   try {
     process.kill(pid, 0);
