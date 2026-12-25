@@ -17,7 +17,8 @@ The prototype keeps its German messages. It is removed at the end of M1.
 
 ## M1 Core
 
-Done: 1.1 to 1.12 and 1.21, which the project owner asked for before 1.11. The project owner agreed on 2026-12-25 to start them before M0 is
+Done: 1.1 to 1.12 and 1.21 to 1.23. The project owner asked for profiles (1.21) before 1.11
+and for 1.22 to 1.29 before 1.13. The project owner agreed on 2026-12-25 to start them before M0 is
 finished. The results of 0.4 decide only whether tools are unpacked for every space.
 Until then decision 2 applies; a change affects one function in `space.ts`.
 
@@ -43,6 +44,14 @@ Until then decision 2 applies; a change affects one function in `space.ts`.
 | 1.18 | Module sources: NuGet v2, v3 and folder with packages | One module of each kind loads in 5.1 and 7; no fallback to the Gallery | 1.7 |
 | 1.19 | Login for repositories | Token is stored and sent only for its address; nothing in log, lock file or space | 1.10, 1.18 |
 | 1.21 | Profiles with parallel spaces; view for profiles, projects and templates | Two profiles run side by side with different versions of a module; templates never overwrite | 1.10 |
+| 1.22 | View of spaces and storage | Spaces of all windows are listed; another window ends its space on request; downloads can be deleted one by one | 1.21 |
+| 1.23 | Manage modules and look for newer versions | Adding, changing and removing leaves the rest of the file unchanged | 1.22 |
+| 1.24 | Manage profiles and templates: duplicate, rename, delete | Lock files follow; deletion goes to the recycle bin | 1.21 |
+| 1.25 | System check | Names each problem with its solution; changes nothing itself | 1.22 |
+| 1.26 | Help while writing `winspace.yaml`: completion, descriptions, versions | Works without other extensions | 1.23 |
+| 1.27 | Form for `winspace.yaml` | Form and text show the same; comments stay | 1.23, 1.26 |
+| 1.28 | Rules for companies: concept | Place, format and effect of the rules are decided with the project owner | 1.25 |
+| 1.29 | Rules for companies: implementation | As decided in 1.28 | 1.28 |
 | 1.20 | Remove `prototype/`, add `examples/powershell-module` | Only the new code remains | 1.11 to 1.19 |
 
 ## M2 Tools

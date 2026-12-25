@@ -50,7 +50,7 @@ async function readSpace(root: string, id: string): Promise<SpaceInfo> {
   const folder = path.join(root, "spaces", id);
   const pid = Number(id.split("-")[0]);
   // The file is missing for a moment while a space is being created
-  const raw = await fs.readFile(path.join(folder, "space.json"), "utf8").then((t) => JSON.parse(t) as Record<string, unknown>).catch(() => ({}) as Record<string, unknown>);
+  const raw = await fs.readFile(path.join(folder, "space.json"), "utf8").then((t) => JSON.parse(t) as Record<string, unknown>).catch((): Record<string, unknown> => ({}));
   const text = (name: string) => (typeof raw[name] === "string" ? raw[name] : "");
   const created = new Date(text("created"));
   return {
