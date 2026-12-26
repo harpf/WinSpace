@@ -57,7 +57,8 @@ describe("only listed system modules", { skip }, () => {
   const missing = "Get-Disk Get-NetIPAddress Get-CimInstance Get-WinEvent Start-ThreadJob Install-Module Install-PSResource Get-ScheduledTask Get-WinSpaceDecoy";
   for (const version of ["5.1", "7.6.11"]) {
     it(`PowerShell ${version} finds and imports nothing else`, async () => {
-      assert.equal(await call(version, found(`${there} ${missing}`)), there);
+      // Pester 6 warns in 7 when CimCmdlets is not listed, see P29
+      assert.equal((await call(version, found(`${there} ${missing}`))).split(/\r?\n/).at(-1), there);
       const imports = `foreach ($m in 'Storage', 'CimCmdlets', 'PackageManagement', '${DECOY}') { try { Import-Module $m -ErrorAction Stop; "loaded $m" } catch { } }; 'end'`;
       assert.equal(await call(version, imports), "end");
       const listed = (await call(version, "(Get-Module -ListAvailable).Name | Sort-Object -Unique")).split(/\r?\n/);
@@ -77,28 +78,33 @@ describe("only listed system modules", { skip }, () => {
     });
   }
 
-  it("shows what child processes and modules only for 5.1 do", async () => {
-    const note = (title: string, text: string) => console.log(`::notice title=${process.env.ImageOS ?? ""} ${title}::${text.replace(/\r?\n/g, " | ").slice(0, 600)}`);
+  it("child processes see no installed modules, except the one folder of P01", async () => {
     const inner = found(`${there} ${missing}`).replace(/\$/g, "`$");
     const five = path.join(process.env.SystemRoot ?? "", "System32", "WindowsPowerShell", "v1.0", "powershell.exe");
     const seven = prepared.shells.find((s) => s.edition === "7")?.file ?? "";
-    note("5.1 from 5.1", await call("5.1", `& '${five}' -NoProfile -Command "${inner}"`));
-    note("5.1 from 7", await call("7.6.11", `& '${five}' -NoProfile -Command "${inner}"`));
-    note("7 from 7", await call("7.6.11", `& '${seven}' -NoProfile -Command "${inner}"`));
-    const bits = "try { Import-Module BitsTransfer -ErrorAction Stop; (Get-Command Get-BitsTransfer).CommandType; (Get-BitsTransfer | Measure-Object).Count } catch { $_.Exception.Message }";
+    // 5.1 still finds every module of Windows there, see P28
+    for (const version of ["5.1", "7.6.11"]) {
+      const names = await call(version, `& '${five}' -NoProfile -Command "${inner}"`);
+      assert.match(names, /Get-WindowsImage/);
+      assert.doesNotMatch(names, /Get-WinSpaceDecoy/);
+    }
+    const names = await call("7.6.11", `& '${seven}' -NoProfile -Command "${inner}"`);
+    assert.match(names, /Get-WindowsImage/);
+    assert.doesNotMatch(names, /Get-Disk|Get-CimInstance|Start-ThreadJob|Install-Module|Install-PSResource/);
+  });
+
+  it("a listed module made for 5.1 works in 7 too", async () => {
     const yaml = path.join(input.project, "winspace.yaml");
     const text = await fs.readFile(yaml, "utf8");
-    for (const list of ["all", "[BitsTransfer]"]) {
-      await fs.writeFile(yaml, text.replace(/systemModules: .*/, `systemModules: ${list}`));
-      const mine = prepared;
-      prepared = await prepareSpace(input, { signal, onStep: () => undefined });
-      try {
-        note(`BitsTransfer in 7, ${list}`, await call("7.6.11", bits));
-      } finally {
-        await prepared.space.dispose();
-        prepared = mine;
-      }
+    const mine = prepared;
+    await fs.writeFile(yaml, text.replace(/systemModules: .*/, "systemModules: [BitsTransfer]"));
+    prepared = await prepareSpace(input, { signal, onStep: () => undefined });
+    try {
+      assert.match(await call("7.6.11", "Import-Module BitsTransfer; (Get-Command Get-BitsTransfer).Name"), /^Get-BitsTransfer$/m);
+    } finally {
+      await prepared.space.dispose();
+      prepared = mine;
+      await fs.writeFile(yaml, text);
     }
-    await fs.writeFile(yaml, text);
   });
 });

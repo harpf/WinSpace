@@ -20,6 +20,7 @@ button:hover { background: var(--vscode-button-secondaryHoverBackground); }
 .check { display: flex; align-items: center; gap: 8px; }
 .pair { display: grid; grid-template-columns: minmax(100px, 200px) minmax(0, 1fr) auto; gap: 4px 8px; align-items: center; margin-bottom: 8px; }
 .pair > label { overflow-wrap: anywhere; }
+.pair > button { justify-self: start; }
 .pair > p { grid-column: 2 / -1; margin-top: 0; }
 table { width: 100%; border-collapse: collapse; margin: 4px 0 12px; }
 th { text-align: left; color: var(--vscode-descriptionForeground); font-weight: normal; }
