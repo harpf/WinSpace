@@ -20,6 +20,8 @@ export interface ToolSetup {
 export interface SpaceOptions {
   kind: "session" | "test";
   project: string;
+  /** Shown in the list of spaces. */
+  profile?: string;
   tools: ToolSetup[];
   /** "env" from winspace.yaml. */
   env: Record<string, string>;
@@ -103,7 +105,7 @@ export async function createSpace(root: string, options: SpaceOptions): Promise<
     for (const p of [paths.tools, paths.modules, paths.temp, paths.cache, path.join(paths.home, "AppData", "Roaming"), path.join(paths.home, "AppData", "Local")]) {
       await fs.mkdir(p, { recursive: true });
     }
-    const info = { version: 1, owner: process.pid, project: options.project, kind: options.kind, created: new Date().toISOString() };
+    const info = { version: 1, owner: process.pid, project: options.project, profile: options.profile ?? "", kind: options.kind, created: new Date().toISOString() };
     await fs.writeFile(path.join(folder, "space.json"), `${JSON.stringify(info, null, 2)}\n`);
 
     const tools = await placeTools(options.tools, paths, signal);

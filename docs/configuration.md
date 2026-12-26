@@ -15,7 +15,7 @@ to your repository, together with `winspace.lock`. [Profiles](#profiles) add var
 - Entries: [version](#version) · [name](#name) · [space](#space) · [tools](#tools) ·
   [powershell](#powershell) · [clean](#clean) · [env](#env) · [setup](#setup) ·
   [tasks](#tasks)
-- [Tests with Pester](#tests-with-pester) · [Profiles](#profiles) · [View in the side bar](#view-in-the-side-bar) · [Templates](#templates)
+- [Tests with Pester](#tests-with-pester) · [Profiles](#profiles) · [View in the side bar](#view-in-the-side-bar) · [Managing modules](#managing-modules) · [Spaces and storage](#spaces-and-storage) · [Templates](#templates)
 - [Examples for typical projects](#examples-for-typical-projects)
 - [Settings in VS Code](#settings-in-vs-code)
 - [Error messages](#error-messages)
@@ -316,16 +316,45 @@ powershell:
 
 ### View in the side bar
 
-The WinSpace icon in the activity bar opens three lists:
+The WinSpace icon in the activity bar opens these lists:
 
 | List | Content |
 | --- | --- |
 | Profiles in This Window | All profiles with their state, tools, modules and differences to `winspace.yaml` |
 | Projects on This Computer | Projects that were opened with WinSpace; a click opens the folder |
 | Templates on This Computer | Your own configurations for other projects |
+| Spaces and Storage | All spaces of this computer and downloaded tools with their size, see [storage](#spaces-and-storage) |
 
 The list of projects is a file on your computer, `projects.json` in the folder of
 `winspace.root`. "Remove from List" does not touch the project.
+
+### Managing modules
+
+You can edit the file by hand or use the view. Both lead to the same `winspace.yaml`;
+comments and the order of the file stay.
+
+| Action | Where | Effect |
+| --- | --- | --- |
+| Add PowerShell Module | context menu of a profile | Searches the PowerShell Gallery, asks for the version, adds it |
+| Change Version | module | Lists all finished versions, newest first |
+| Remove Module | module | Removes it. In a profile, a module from `winspace.yaml` is only marked as removed. |
+| Check for Newer Versions | context menu of a profile | Shows newer modules and the newest LTS version of PowerShell 7; you choose which ones to raise |
+
+- New main versions, for example from 1.x to 2.x, are shown but not preselected.
+- Checked are the versions in the file of this profile. Modules from a path or another
+  repository are not looked up.
+- If the file has unsaved changes, the new entry is added but not saved.
+- An existing space keeps its state until you renew it.
+
+### Spaces and storage
+
+- **Spaces** from all windows of your user are listed with project, profile and size. "End This
+  Space" also works for another window: WinSpace asks that window, which then closes its
+  terminals and deletes the space. If it does not react, nothing is deleted.
+- **Clean Up Spaces of Closed Windows** deletes what remained after a crash. This also happens
+  at every start.
+- **Downloads** can be deleted one by one or all together. They are loaded again when needed.
+- The list is not updated by itself when something changes in another window; use "Refresh".
 
 ### Templates
 
@@ -402,6 +431,8 @@ They belong to a computer, not to a project, so a project cannot change them.
 | WinSpace: Create Profile | Creates `winspace.<name>.yaml` | available |
 | WinSpace: Save as Template, Use Template in This Project, Edit Template, Open Folder with Templates | See [templates](#templates) | available |
 | WinSpace: Run Tests in Fresh Spaces | All Pester tests in all versions, see [tests](#tests-with-pester) | available |
+| WinSpace: Add PowerShell Module, Check for Newer Versions | See [managing modules](#managing-modules) | available |
+| WinSpace: Clean Up Spaces of Closed Windows | See [storage](#spaces-and-storage) | available |
 | WinSpace: Delete Downloaded Archives | Frees disk space | available |
 
 The extension [YAML](https://marketplace.visualstudio.com/items?itemName=redhat.vscode-yaml)

@@ -32,7 +32,7 @@ export function parseNuspec(xml: string): PackageInfo | undefined {
   return { id, version, dependencies };
 }
 
-function decode(text: string): string {
+export function decode(text: string): string {
   const names: Record<string, string> = { lt: "<", gt: ">", quot: "\"", apos: "'", amp: "&" };
   return text.replace(/&(#x[0-9a-f]+|#\d+|\w+);/gi, (all, key: string) => {
     if (!key.startsWith("#")) return names[key] ?? all;

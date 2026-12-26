@@ -90,6 +90,9 @@ outside the scope.
 | 16a | Accepted | Each profile has its own lock file. It starts with the entries of `winspace.lock`. | Profiles use different versions at the same time and must not remove each other's entries. |
 | 16b | Accepted | Personal templates and the list of known projects are on the computer. Templates are copied into a project, not linked. | A project must stay complete without the computer of one person. |
 | 17 | Accepted | Only the newest generation of Pester is supported, at the moment 6.x. Others are an error in `winspace.yaml`. A new version of WinSpace replaces the generation when a newer one appears. | Requested by the project owner. The exact version stays pinned (decision 9); the generator fills in the newest one. |
+| 18 | Accepted | Administration and more functions in VS Code come before the remote package 1.13. | Requested by the project owner. |
+| 18a | Accepted | Views, forms and dialogs only edit `winspace.yaml` and profiles. They store no settings of their own. | The files stay the only source and can be shared. |
+| 18b | Accepted | A window never ends processes or deletes spaces of another running window. It asks it through a file in the space. | Only the owner knows what is running. |
 
 ## 3. Architecture
 
@@ -164,7 +167,8 @@ An outdated space keeps working; WinSpace only offers to renew it.
 %LOCALAPPDATA%\winspace\
   archives\<sha256>.zip        verified downloads, shared by all projects
   spaces\<pid>-<id>\           one folder per space
-    space.json                 owner process, project, kind, creation time
+    space.json                 owner process, project, profile, kind, creation time
+    end-request                exists if another window asks to end the space
     tools\<tool>\              unpacked for this space
     modules\                   PowerShell modules
     home\                      USERPROFILE, APPDATA, LOCALAPPDATA
@@ -565,6 +569,7 @@ file is written. A redirect must not lead from HTTPS to HTTP.
 
 - A space is deleted only below `spaces` or `trash`, and only if its name has the
   expected form.
+- A space whose owner still runs is only deleted by that owner.
 - A `clean` entry is deleted only if it is a relative path inside the project,
   Git ignores it, and it contains no tracked files. Otherwise the start stops.
   The same applies if the project is not a Git repository or Git is not found.
