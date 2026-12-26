@@ -6,6 +6,7 @@ import { copyModule } from "./moduleCopy.ts";
 import { installModules } from "./modules.ts";
 import { powerShellSetup, resolvePowerShell, shellsOf, type ScriptFolder, type Shell } from "./powershell.ts";
 import { loadConfig, profileFile } from "./profiles.ts";
+import { checkRules, type Rules } from "./rules.ts";
 import { createSpace, type Space, type ToolSetup } from "./space.ts";
 import { Store } from "./store.ts";
 
@@ -17,6 +18,8 @@ export interface PrepareInput {
   root: string;
   scripts: ScriptFolder;
   http: HttpClient;
+  /** Reads the rules of the company. They are asked for at every start. */
+  readRules: () => Promise<Rules>;
   log: (text: string) => void;
   /** Version of PowerShell for a test run. Without it, the space is for a session. */
   test?: string;
@@ -51,7 +54,7 @@ export function unsupported(config: Config): string[] {
 }
 
 /** Carries out all steps from winspace.yaml to a usable space. Nothing stays behind after an error. */
-export async function prepareSpace({ project, profile, root, scripts, http, log, test }: PrepareInput, { signal, onStep }: { signal: AbortSignal; onStep: (step: string) => void }): Promise<Prepared> {
+export async function prepareSpace({ project, profile, root, scripts, http, readRules, log, test }: PrepareInput, { signal, onStep }: { signal: AbortSignal; onStep: (step: string) => void }): Promise<Prepared> {
   const step = async <T>(name: string, action: () => Promise<T>): Promise<T> => {
     signal.throwIfAborted();
     onStep(name);
@@ -60,7 +63,8 @@ export async function prepareSpace({ project, profile, root, scripts, http, log,
     log(`${name}: ${((performance.now() - start) / 1000).toFixed(1)} s`);
     return result;
   };
-  const config = await readConfig(project, profile);
+  const [config, rules] = await Promise.all([readConfig(project, profile), readRules()]);
+  checkRules(config, rules);
   const missing = unsupported(config);
   if (missing.length > 0) throw new WinSpaceError("NOT_SUPPORTED", `This version of WinSpace does not support: ${missing.join(", ")}. Remove it from ${profileFile(profile)} for now.`);
   if (test !== undefined && !config.tools.powershell.includes(test)) throw new WinSpaceError("CONFIG_INVALID", `PowerShell ${test} is not listed in ${profileFile(profile)}.`);
@@ -82,7 +86,7 @@ export async function prepareSpace({ project, profile, root, scripts, http, log,
   try {
     const shells = await shellsOf(space, versions);
     if (config.powershell.module !== undefined || config.powershell.dependencies.length > 0) {
-      next.powershellModules = await step("Loading PowerShell modules", () => installModules({ space, config, shells, scripts, http, lock, signal, log }));
+      next.powershellModules = await step("Loading PowerShell modules", () => installModules({ space, config, shells, scripts, http, rules, lock, signal, log }));
     }
     const { module } = config.powershell;
     if (test !== undefined && module !== undefined) await step("Copying the module", () => copyModule(space, module, { signal, log }));

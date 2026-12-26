@@ -13,6 +13,7 @@ import { emptyLock, type Lock } from "../../src/core/lock.ts";
 import { installModules } from "../../src/core/modules.ts";
 import { enterSpaceArguments, readManifest, resolvePowerShell, type Shell } from "../../src/core/powershell.ts";
 import { run } from "../../src/core/processes.ts";
+import type { Rules } from "../../src/core/rules.ts";
 import { createSpace, type Space } from "../../src/core/space.ts";
 import { code } from "./expect.ts";
 import { makeZip } from "./zip.ts";
@@ -85,12 +86,12 @@ afterEach(async () => {
 });
 
 const fakeShell: Shell = { edition: "7", version: "7.6.11", file: "", systemModules: [] };
-async function install(dependencies: Record<string, string>, { lock = emptyLock(), use = [fakeShell], module }: { lock?: Lock; use?: Shell[]; module?: string } = {}) {
+async function install(dependencies: Record<string, string>, { lock = emptyLock(), use = [fakeShell], module, rules = {} }: { lock?: Lock; use?: Shell[]; module?: string; rules?: Rules } = {}) {
   const list = Object.entries(dependencies).map(([n, v]) => `    ${n}: "${v}"\n`).join("");
   const { config, problems } = parseConfig(`version: 1\nname: x\ntools:\n  powershell: ["7.6.11"]\npowershell:\n${module ? `  module: ${module}\n` : ""}  dependencies:${list ? `\n${list}` : " {}\n"}`);
   assert.deepEqual(problems, []);
   assert.ok(config);
-  const entries = await installModules({ space, config, shells: use, scripts, http: new HttpClient({ allowHttpFor: ["127.0.0.1"] }), lock, galleryAddress });
+  const entries = await installModules({ space, config, shells: use, scripts, http: new HttpClient({ allowHttpFor: ["127.0.0.1"] }), rules, lock, galleryAddress });
   return { entries, versions: Object.fromEntries(Object.entries(entries).map(([n, e]) => [n, e.version])) };
 }
 const folders = async () => (await fs.readdir(space.paths.modules)).sort();
@@ -124,6 +125,17 @@ describe("installModules", () => {
     gallery = { A: { "1.0": [["C", "1.0"]] }, B: { "1.0": [["C", "1.2"]] }, C: { "1.0": [["Old", ""]], "1.2": [] }, Old: { "1.0": [] } };
     assert.deepEqual((await install({ A: "1.0", B: "1.0" })).versions, { A: "1.0", B: "1.0", C: "1.2" });
     assert.deepEqual(await folders(), ["A", "B", "C"]);
+  });
+
+  it("stops before it loads a module that the company blocks, also behind others and in the lock file", async () => {
+    gallery = { A: { "1.0": [["B", "1.0"]] }, B: { "1.0": [] } };
+    const lock = { tools: {}, powershellModules: { B: { version: "1.0", repository: galleryAddress, url: `${galleryAddress}/package/B/1.0`, sha256: "0".repeat(64) } } };
+    for (const rules of [{ blockedModules: ["b"] }, { allowedModules: ["A"] }]) {
+      requests = [];
+      await assert.rejects(install({ A: "1.0" }, { lock, rules }), code("BLOCKED_BY_COMPANY", /B, which A 1\.0 needs, is blocked/));
+      assert.deepEqual(requests, ["A 1.0"]);
+      assert.deepEqual(await folders(), []);
+    }
   });
 
   it("copes with modules that need each other", async () => {

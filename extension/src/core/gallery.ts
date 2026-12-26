@@ -1,7 +1,7 @@
 import { PESTER_MAJOR } from "./config.ts";
 import { WinSpaceError } from "./errors.ts";
 import type { HttpClient } from "./http.ts";
-import { GALLERY_ADDRESS } from "./modules.ts";
+import { GALLERY_ADDRESS } from "./sources.ts";
 import { decode } from "./nuspec.ts";
 import { compareVersions } from "./versions.ts";
 
@@ -39,7 +39,7 @@ export async function moduleVersions(http: HttpClient, name: string, signal?: Ab
     }
     const next = /<link\s[^>]*rel="next"[^>]*>/.exec(xml)?.[0];
     const href = next === undefined ? undefined : /href="([^"]*)"/.exec(next)?.[1];
-    address = href === undefined ? undefined : samePlace(decode(href));
+    address = href === undefined ? undefined : samePlace(http.publicAddress(decode(href)));
   }
   return [...versions].sort(compareVersions).reverse();
 }

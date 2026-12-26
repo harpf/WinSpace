@@ -4,6 +4,7 @@ import { explain, suggest, type AssistInput, type Sources, type Suggestion } fro
 import { moduleVersions, searchModules } from "../core/gallery.ts";
 import { findModules, newestVersions } from "../core/generator.ts";
 import type { HttpClient } from "../core/http.ts";
+import { isModuleAllowed, isPowerShellAllowed, type CompanyRules } from "../core/rules.ts";
 import { BASE } from "../core/profiles.ts";
 import { baseText, profileOfFile } from "./diagnostics.ts";
 
@@ -15,7 +16,7 @@ const REMEMBER_MS = 10 * 60 * 1000;
 const othersHelp = () => vscode.extensions.getExtension("redhat.vscode-yaml") !== undefined;
 
 /** Answers of the network, each asked for only once in a while. Without an answer there are no suggestions. */
-function createSources(http: HttpClient, log: (text: string) => void, project: string, answers: Map<string, { at: number; value: Promise<unknown> }>): Sources {
+function createSources(http: HttpClient, rules: CompanyRules, log: (text: string) => void, project: string, answers: Map<string, { at: number; value: Promise<unknown> }>): Sources {
   const ask = async <T>(key: string, fallback: T, question: () => Promise<T>): Promise<T> => {
     let answer = answers.get(key) as { at: number; value: Promise<T> } | undefined;
     if (!answer || Date.now() - answer.at > REMEMBER_MS) {
@@ -31,9 +32,9 @@ function createSources(http: HttpClient, log: (text: string) => void, project: s
     }
   };
   return {
-    powershellVersions: () => ask("PowerShell", [], async () => [(await newestVersions(http, log)).powershell]),
+    powershellVersions: () => ask("PowerShell", [], async () => [(await newestVersions(http, log)).powershell]).then((all) => all.filter((v) => isPowerShellAllowed(v, rules.current))),
     moduleVersions: (name) => ask(`versions of ${name.toLowerCase()}`, [], () => moduleVersions(http, name)),
-    searchModules: (text) => ask(`modules like ${text.toLowerCase()}`, [], () => searchModules(http, text)),
+    searchModules: (text) => ask(`modules like ${text.toLowerCase()}`, [], () => searchModules(http, text)).then((all) => all.filter((m) => isModuleAllowed(m.name, rules.current))),
     manifests: async () => (await findModules(project)).map((m) => m.manifest),
   };
 }
@@ -56,13 +57,13 @@ function toItem(s: Suggestion, index: number, range: vscode.Range, document: vsc
 }
 
 /** Suggestions and explanations in winspace.yaml and profiles, also without other extensions. */
-export function registerAssist(http: HttpClient, log: (text: string) => void): vscode.Disposable {
+export function registerAssist(http: HttpClient, rules: CompanyRules, log: (text: string) => void): vscode.Disposable {
   const answers = new Map<string, { at: number; value: Promise<unknown> }>();
   const inputOf = async (document: vscode.TextDocument, position: vscode.Position): Promise<{ input: AssistInput; sources: Sources } | undefined> => {
     const profile = profileOfFile(document.uri);
     if (profile === undefined) return undefined;
     const input = { text: document.getText(), line: position.line, column: position.character, ...(profile !== BASE && { base: await baseText(document.uri) }) };
-    return { input, sources: createSources(http, log, path.dirname(document.uri.fsPath), answers) };
+    return { input, sources: createSources(http, rules, log, path.dirname(document.uri.fsPath), answers) };
   };
   return vscode.Disposable.from(
     vscode.languages.registerCompletionItemProvider(FILES, {

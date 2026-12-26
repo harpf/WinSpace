@@ -7,6 +7,7 @@ import type { HttpClient } from "./http.ts";
 import { formatSize } from "./inventory.ts";
 import { resolvePowerShell, shellsOf } from "./powershell.ts";
 import { run } from "./processes.ts";
+import { describeRules, type Rules } from "./rules.ts";
 import { createSpace } from "./space.ts";
 
 export interface CheckResult {
@@ -66,7 +67,7 @@ export function checkPowerShell(output: string): CheckResult[] {
 }
 
 /** Looks for reasons why spaces may not work here. Its only traces are the folder of WinSpace and a space that is deleted again. */
-export async function checkSystem({ root, http, signal }: { root: string; http: HttpClient; signal?: AbortSignal }): Promise<CheckResult[]> {
+export async function checkSystem({ root, http, readRules, signal }: { root: string; http: HttpClient; readRules: () => Promise<Rules>; signal?: AbortSignal }): Promise<CheckResult[]> {
   const reason = (e: unknown) => (e instanceof Error ? e.message : String(e));
   const reach = async (name: string, ask: () => Promise<unknown>, solution: string): Promise<CheckResult> => {
     const start = performance.now();
@@ -102,12 +103,17 @@ export async function checkSystem({ root, http, signal }: { root: string; http: 
     return results;
   };
   const proxy = "Check the network and the proxy of VS Code (setting http.proxy). Without this address, no new space can be filled.";
+  // First, because mirrors change where the network is checked
+  const rules = await readRules().then(
+    (r): CheckResult => ({ name: "Rules of the company", status: "ok", text: describeRules(r) }),
+    (e: unknown): CheckResult => ({ name: "Rules of the company", status: "error", text: reason(e), solution: "Ask the administrator who sets the group policies of WinSpace. Until then, no space can start." }),
+  );
   const [inside, ...network] = await Promise.all([
     local(),
     reach("PowerShell Gallery", () => moduleVersions(http, "Pester", signal), proxy),
     reach("GitHub", () => resolvePowerShell(KNOWN_VERSIONS.powershell, http, signal), "Check the network and the proxy of VS Code (setting http.proxy). PowerShell 7 comes from GitHub; versions that are already downloaded work without it."),
   ]);
-  return [checkWindows(process.platform, process.arch, release()), checkFolder(root), ...inside, ...network];
+  return [checkWindows(process.platform, process.arch, release()), checkFolder(root), rules, ...inside, ...network];
 }
 
 export function describeChecks(results: CheckResult[], version: string): string {

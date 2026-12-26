@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="utf-8"?>
+<policyDefinitionResources xmlns="http://schemas.microsoft.com/GroupPolicy/2006/07/PolicyDefinitions" revision="1.0" schemaVersion="1.0">
+  <displayName>WinSpace</displayName>
+  <description>Rules for WinSpace, a VS Code extension for disposable development environments</description>
+  <resources>
+    <stringTable>
+      <string id="WinSpace">WinSpace</string>
+      <string id="GalleryMirror">Load modules from an internal address</string>
+      <string id="GalleryMirror_Help">WinSpace loads PowerShell modules from this address instead of https://www.powershellgallery.com/api/v2. It must begin with https:// and offer the same interface (NuGet version 2).</string>
+      <string id="PowerShellMirror">Load PowerShell 7 from an internal address</string>
+      <string id="PowerShellMirror_Help">WinSpace loads PowerShell 7 from this address instead of https://github.com/PowerShell/PowerShell/releases/download. It must begin with https:// and contain the same folders and files, for example v7.6.11/PowerShell-7.6.11-win-x64.zip and v7.6.11/hashes.sha256.</string>
+      <string id="AllowedModules">Allowed PowerShell modules</string>
+      <string id="AllowedModules_Help">One name per line, * stands for any characters, for example Company.*. Only these modules may be loaded, also as a dependency of others. Remember Pester if tests are used.</string>
+      <string id="BlockedModules">Blocked PowerShell modules</string>
+      <string id="BlockedModules_Help">One name per line, * stands for any characters. These modules may not be loaded, even if they are in the list of allowed modules.</string>
+      <string id="MinimumPowerShell">Oldest allowed version of PowerShell 7</string>
+      <string id="MinimumPowerShell_Help">A complete version such as 7.6.0. Windows PowerShell 5.1 is not affected.</string>
+      <string id="ContactText">Text below messages about rules</string>
+      <string id="ContactText_Help">For example: Questions: it@example.com</string>
+    </stringTable>
+    <presentationTable>
+      <presentation id="GalleryMirror"><textBox refId="GalleryMirror"><label>Address:</label></textBox></presentation>
+      <presentation id="PowerShellMirror"><textBox refId="PowerShellMirror"><label>Address:</label></textBox></presentation>
+      <presentation id="AllowedModules"><multiTextBox refId="AllowedModules">Modules:</multiTextBox></presentation>
+      <presentation id="BlockedModules"><multiTextBox refId="BlockedModules">Modules:</multiTextBox></presentation>
+      <presentation id="MinimumPowerShell"><textBox refId="MinimumPowerShell"><label>Version:</label></textBox></presentation>
+      <presentation id="ContactText"><textBox refId="ContactText"><label>Text:</label></textBox></presentation>
+    </presentationTable>
+  </resources>
+</policyDefinitionResources>

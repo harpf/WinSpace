@@ -4,6 +4,7 @@ import type { ConfigResult } from "../core/config.ts";
 import { WinSpaceError } from "../core/errors.ts";
 import { onEndRequest } from "../core/inventory.ts";
 import type { HttpClient } from "../core/http.ts";
+import type { CompanyRules } from "../core/rules.ts";
 import { prepareSpace, type Prepared } from "../core/prepare.ts";
 import { BASE, listProfiles, loadConfig, profileFile, profileOf, rememberProject } from "../core/profiles.ts";
 import type { ScriptFolder } from "../core/powershell.ts";
@@ -14,6 +15,7 @@ export interface ProjectContext {
   root: string;
   scripts: ScriptFolder;
   http: HttpClient;
+  rules: CompanyRules;
   log: vscode.LogOutputChannel;
   terminals: Terminals;
   /** Remembers the profile of each project for the next start. */
@@ -57,11 +59,11 @@ export class Project {
   session(profile = this.active): Session {
     let session = this.#sessions.get(profile);
     if (!session) {
-      const { root, scripts, http, log } = this.#context;
+      const { root, scripts, http, rules, log } = this.#context;
       const say = (text: string) => log.info(`[${this.#name(profile)}] ${text}`);
       let stopWaiting = () => {};
       const created: Session = (session = new Session(
-        (control) => prepareSpace({ project: this.folder.uri.fsPath, profile, root, scripts, http, log: say }, control),
+        (control) => prepareSpace({ project: this.folder.uri.fsPath, profile, root, scripts, http, readRules: () => rules.read(), log: say }, control),
         (state) => {
           const space = created.prepared?.space;
           if (state.kind === "ready" || state.kind === "outdated") {
@@ -153,7 +155,7 @@ export class Project {
       const text = e instanceof Error ? e.message : String(e);
       log.error(`[${this.#name(profile)}] ${e instanceof WinSpaceError ? `${e.code}: ` : ""}${text}`);
       if (!(e instanceof WinSpaceError)) log.error(e instanceof Error ? (e.stack ?? "") : "");
-      const file = e instanceof WinSpaceError && (e.code === "CONFIG_INVALID" || e.code === "NOT_SUPPORTED") ? `Open ${profileFile(profile)}` : undefined;
+      const file = e instanceof WinSpaceError && (["CONFIG_INVALID", "NOT_SUPPORTED", "BLOCKED_BY_COMPANY"].includes(e.code)) ? `Open ${profileFile(profile)}` : undefined;
       // Not awaited: the caller must not wait until the message is closed
       void vscode.window.showErrorMessage(`WinSpace: ${text}`, ...(file ? [file] : ["Try Again"]), "Show Log").then((answer) => {
         if (answer === "Show Log") log.show();

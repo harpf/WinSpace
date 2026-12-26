@@ -66,7 +66,7 @@ describe("report of Pester", () => {
 
 it("tests without Pester in winspace.yaml are refused with a hint", async () => {
   await fs.writeFile(path.join(project, "winspace.yaml"), "version: 1\nname: x\ntools:\n  powershell: [\"5.1\"]\n");
-  const run = runPester({ project, profile: "", root, scripts: "", http: new HttpClient(), log: () => undefined, version: "5.1", files: [] },
+  const run = runPester({ project, profile: "", root, scripts: "", http: new HttpClient(), readRules: () => Promise.resolve({}), log: () => undefined, version: "5.1", files: [] },
     { signal: new AbortController().signal, onOutput: () => undefined, onStep: () => undefined });
   await assert.rejects(run, code("MODULE_NOT_LISTED", /Pester: "6\.3\.0"/));
 });

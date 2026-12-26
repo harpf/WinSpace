@@ -40,7 +40,7 @@ for (const version of ["5.1", "7.6.11"]) {
         await write("C.Tests.ps1", "Describe 'broken' {\n"),
       ];
       let output = "";
-      const report = await runPester({ project, profile: "", root: path.join(tmp, "root"), scripts, http: new HttpClient(), log: console.log, version, files },
+      const report = await runPester({ project, profile: "", root: path.join(tmp, "root"), scripts, http: new HttpClient(), readRules: () => Promise.resolve({}), log: console.log, version, files },
         { signal: new AbortController().signal, onOutput: (t) => (output += t), onStep: () => undefined });
       const seen = JSON.stringify(report, null, 1) + output;
       const of = (file: number) => report.tests.filter((t) => t.file.toLowerCase() === files[file]?.toLowerCase());

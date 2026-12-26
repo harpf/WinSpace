@@ -13,6 +13,7 @@ import { deleteProfile, duplicateProfile, renameProfile } from "../../src/vscode
 import type { ModuleManager } from "../../src/vscode/modules.ts";
 import type { Project } from "../../src/vscode/projects.ts";
 import type { TestExplorer } from "../../src/vscode/tests.ts";
+import { canSetRules, withRules } from "../registry.ts";
 import { runEmpty } from "./empty.ts";
 import { until } from "./until.ts";
 
@@ -74,6 +75,7 @@ export async function run(): Promise<void> {
     await pesterOfProfile(project, tests, step);
     await administration(project, browser, modules, step);
     await manage(project, browser, step);
+    if (canSetRules) await companyRules(project, uri, step);
   }
   else {
     // Without Windows PowerShell there is no space, but a clear message
@@ -381,7 +383,7 @@ async function manage(project: Project, browser: Browser, step: (text: string) =
   const results = await vscode.commands.executeCommand<CheckResult[]>("winspace.checkSystem");
   console.log(`::notice title=${process.env.ImageOS ?? ""} system check::${results.map((r) => `${r.status} ${r.name}: ${r.text}`).join("; ")}`);
   assert.deepEqual(results.filter((r) => r.status === "error"), []);
-  assert.deepEqual(results.map((r) => r.name), ["Windows", "Folder for spaces", "Creating a space", "Free disk space", "Windows PowerShell 5.1", "Language mode", "Execution policy", "PowerShell Gallery", "GitHub"]);
+  assert.deepEqual(results.map((r) => r.name), ["Windows", "Folder for spaces", "Rules of the company", "Creating a space", "Free disk space", "Windows PowerShell 5.1", "Language mode", "Execution policy", "PowerShell Gallery", "GitHub"]);
   await until("the result is shown", () => vscode.window.tabGroups.all.some((g) => g.tabs.some((t) => t.label.includes("system check"))));
   step("the system check finds no problem here");
 }
@@ -419,4 +421,24 @@ async function formAndText(document: vscode.TextDocument, form: FormEditor, step
   await until("the text is back", () => input() instanceof vscode.TabInputText);
   await document.save();
   step("form and text change the same file");
+}
+
+async function companyRules(project: Project, uri: vscode.Uri, step: (text: string) => void): Promise<void> {
+  const session = project.session("");
+  const old = session.prepared?.space;
+  assert.ok(old);
+  const problems = () => vscode.languages.getDiagnostics(uri).filter((d) => d.source === "WinSpace").map((d) => d.message);
+  await vscode.window.showTextDocument(uri);
+  await withRules({ BlockedModules: ["Pester"], ContactText: "Questions: it@example.com" }, async () => {
+    await project.renew("");
+    const { state } = session;
+    assert.ok(state.kind === "failed", state.kind);
+    assert.equal(state.error.message, "Pester is blocked by a rule of your company. Questions: it@example.com");
+    await assert.rejects(fs.access(old.paths.root), "the old space must be gone");
+    await until("the editor marks the module", () => problems().some((m) => m.includes("blocked by a rule")));
+  });
+  await project.renew("");
+  assert.equal(session.state.kind, "ready");
+  await until("the mark is gone", () => problems().length === 0);
+  step("rules of a company stop a start and are marked in the editor");
 }

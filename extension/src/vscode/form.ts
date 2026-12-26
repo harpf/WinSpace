@@ -6,6 +6,7 @@ import { applyForm, readForm } from "../core/form.ts";
 import type { FormChange, FormPath, ToExtension, ToForm } from "../core/formTypes.ts";
 import { findModules, newestVersions } from "../core/generator.ts";
 import type { HttpClient } from "../core/http.ts";
+import type { CompanyRules } from "../core/rules.ts";
 import { BASE, profileOf } from "../core/profiles.ts";
 import { baseText, profileOfFile } from "./diagnostics.ts";
 import type { ModuleManager } from "./modules.ts";
@@ -20,16 +21,18 @@ export class FormEditor implements vscode.CustomTextEditorProvider {
   readonly #media: vscode.Uri;
   readonly #http: HttpClient;
   readonly #modules: ModuleManager;
+  readonly #rules: CompanyRules;
   readonly #log: (text: string) => void;
   /** Forms whose page has started, for the integration test. */
   started = 0;
   /** Changes one after the other, each on the text that the one before has left. */
   #queue: Promise<unknown> = Promise.resolve();
 
-  constructor(extension: vscode.Uri, http: HttpClient, modules: ModuleManager, log: (text: string) => void) {
+  constructor(extension: vscode.Uri, http: HttpClient, modules: ModuleManager, rules: CompanyRules, log: (text: string) => void) {
     this.#media = vscode.Uri.joinPath(extension, "dist");
     this.#http = http;
     this.#modules = modules;
+    this.#rules = rules;
     this.#log = log;
   }
 
@@ -40,7 +43,7 @@ export class FormEditor implements vscode.CustomTextEditorProvider {
     const folder = path.dirname(document.uri.fsPath);
     let choices: { sevens?: string[]; manifests?: string[] } = {};
     const post = (message: ToForm) => void webview.postMessage(message);
-    const show = async () => post({ type: "state", state: readForm(document.getText(), { file: path.basename(document.uri.fsPath), ...choices, ...(await this.#base(document)) }) });
+    const show = async () => post({ type: "state", state: readForm(document.getText(), { file: path.basename(document.uri.fsPath), ...choices, rules: this.#rules.current, ...(await this.#base(document)) }) });
     const listeners = [
       vscode.workspace.onDidChangeTextDocument((e) => {
         // A profile also shows values of winspace.yaml
@@ -82,7 +85,7 @@ export class FormEditor implements vscode.CustomTextEditorProvider {
   apply(document: vscode.TextDocument, change: FormChange): Promise<void> {
     const next = this.#queue.then(async () => {
       const before = document.getText();
-      const after = applyForm(before, change, (await this.#base(document)).base);
+      const after = applyForm(before, change, (await this.#base(document)).base, this.#rules.current);
       if (after === before) return;
       const edit = new vscode.WorkspaceEdit();
       edit.replace(document.uri, new vscode.Range(document.positionAt(0), document.positionAt(before.length)), after);

@@ -1,7 +1,8 @@
 import * as fs from "node:fs/promises";
 import * as path from "node:path";
 import * as vscode from "vscode";
-import { CONFIG_FILE, parseConfig, parseProfile } from "../core/config.ts";
+import { CONFIG_FILE } from "../core/config.ts";
+import { problemsOf, type CompanyRules } from "../core/rules.ts";
 import { BASE, profileOf } from "../core/profiles.ts";
 
 /** Only files in the project folder count, not those in a subfolder. */
@@ -20,11 +21,11 @@ export async function baseText(profile: vscode.Uri): Promise<string> {
 }
 
 /** Shows the problems of winspace.yaml and of profiles in the editor while they are open. */
-export function registerDiagnostics(): vscode.Disposable {
+export function registerDiagnostics(rules: CompanyRules): vscode.Disposable {
   const collection = vscode.languages.createDiagnosticCollection("winspace");
   const check = async (document: vscode.TextDocument, profile: string) => {
     const version = document.version;
-    const { problems } = profile === BASE ? parseConfig(document.getText()) : parseProfile(document.getText(), await baseText(document.uri));
+    const problems = problemsOf(document.getText(), profile === BASE ? undefined : await baseText(document.uri), rules.current);
     // Something newer was typed, or the file was closed in the meantime
     if (document.version !== version || document.isClosed) return;
     collection.set(document.uri, problems.map((p) => {
@@ -47,6 +48,7 @@ export function registerDiagnostics(): vscode.Disposable {
     }
   };
   vscode.workspace.textDocuments.forEach(update);
+  rules.onChange(() => vscode.workspace.textDocuments.forEach(update));
   return vscode.Disposable.from(
     collection,
     vscode.workspace.onDidOpenTextDocument(update),

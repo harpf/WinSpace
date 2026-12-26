@@ -6,12 +6,12 @@ import { NotFoundError, type HttpClient } from "./http.ts";
 import { loadLocked, type Lock, type LockedDownload } from "./lock.ts";
 import { parseNuspec, type PackageInfo } from "./nuspec.ts";
 import { readManifest, type ScriptFolder, type Shell } from "./powershell.ts";
+import { blockedModule, isModuleAllowed, type Rules } from "./rules.ts";
+import { GALLERY_ADDRESS } from "./sources.ts";
 import type { Space } from "./space.ts";
 import { Store } from "./store.ts";
 import { readArchiveText, unpack } from "./unpack.ts";
 import { compareVersions, describeRange, satisfies, type VersionRange } from "./versions.ts";
-
-export const GALLERY_ADDRESS = "https://www.powershellgallery.com/api/v2";
 
 export interface ModuleOptions {
   space: Space;
@@ -19,6 +19,7 @@ export interface ModuleOptions {
   shells: Shell[];
   scripts: ScriptFolder;
   http: HttpClient;
+  rules: Rules;
   /** Content of winspace.lock before the start. */
   lock: Lock;
   signal?: AbortSignal;
@@ -131,6 +132,8 @@ class Resolver {
           news.push(demand);
         }
       }
+      const blocked = news.find((d) => !isModuleAllowed(d.name, this.#options.rules));
+      if (blocked) throw blockedModule(blocked.name, this.#options.rules, blocked.by);
       const loaded = await Promise.all(news.map((d) => {
         const key = d.name.toLowerCase();
         return this.#load(d, demanded.get(key) ?? [], this.#fixed.get(key)?.version ?? raised.get(key));

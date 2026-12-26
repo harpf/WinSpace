@@ -33,6 +33,8 @@
 | `edit.ts` | Changes single entries of a YAML file and keeps the rest |
 | `gallery.ts` | Searches the PowerShell Gallery |
 | `updates.ts` | Compares versions with the newest ones |
+| `rules.ts` | Reads the rules of a company and checks configurations against them |
+| `sources.ts` | Public addresses that rules can replace |
 | `systemCheck.ts` | Looks for reasons why spaces do not work on a computer |
 | `pester.ts` | Runs Pester in a test space and reads its report |
 | `moduleCopy.ts` | Copies the module of the project into a test space |

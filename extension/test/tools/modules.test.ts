@@ -36,7 +36,7 @@ it("5.1 and 7 load a module with dependencies from the PowerShell Gallery", { sk
     const archive = await new Store(path.join(tmp, "root"), http).get(await resolvePowerShell("7.6.11", http));
     const space = await time("create space", () => createSpace(path.join(tmp, "root"), { kind: "session", project, tools: [powerShellSetup(archive.file)], env: {} }));
     const shells = await shellsOf(space, config.tools.powershell);
-    const entries = await time("load modules", () => installModules({ space, config, shells, scripts, http, lock: emptyLock(), log: console.log }));
+    const entries = await time("load modules", () => installModules({ space, config, shells, scripts, http, rules: {}, lock: emptyLock(), log: console.log }));
     assert.deepEqual([entries.Pester?.version, entries.PowerShellGet?.version], ["6.3.0", "2.2.5"]);
     assert.ok(entries.PackageManagement, "dependency of a dependency is missing");
 

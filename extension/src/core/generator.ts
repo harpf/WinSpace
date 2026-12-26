@@ -5,7 +5,7 @@ import { stringify } from "yaml";
 import { CONFIG_FILE, parseConfig, PESTER_EXAMPLE, PESTER_MAJOR } from "./config.ts";
 import { WinSpaceError } from "./errors.ts";
 import type { HttpClient } from "./http.ts";
-import { GALLERY_ADDRESS } from "./modules.ts";
+import { GALLERY_ADDRESS, POWERSHELL_LTS } from "./sources.ts";
 import { createFile, projectName } from "./profiles.ts";
 import { kindOf } from "./removeTree.ts";
 import { compareVersions } from "./versions.ts";
@@ -17,8 +17,6 @@ export interface Versions {
 
 /** Used without a network, and as the lowest result. To be raised with releases of WinSpace. */
 export const KNOWN_VERSIONS: Versions = { powershell: "7.6.11", pester: PESTER_EXAMPLE };
-/** The address that PowerShell itself asks for update notifications. */
-const POWERSHELL_LTS = "https://aka.ms/pwsh-buildinfo-lts";
 
 /** Asks for the newest LTS version of PowerShell 7 and the newest supported Pester. */
 export async function newestVersions(http: HttpClient, log: (text: string) => void, signal?: AbortSignal): Promise<Versions> {
