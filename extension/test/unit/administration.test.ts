@@ -13,7 +13,7 @@ import { findUpdates } from "../../src/core/updates.ts";
 import { code } from "./expect.ts";
 
 const entry = (id: string, version: string, more = "") => `<entry><title type="text">${id}</title><m:properties><d:Version>${version}</d:Version><d:Published m:type="Edm.DateTime">2026-01-01T00:00:00</d:Published><d:Tags>PSModule x</d:Tags>${more}</m:properties></entry>`;
-const server = (answer: (url: string) => string | Error) => ({ getText: (url: string) => {
+const server = (answer: (url: string) => string | Error) => ({ publicAddress: (a: string) => a, getText: (url: string) => {
   const a = answer(url);
   return a instanceof Error ? Promise.reject(a) : Promise.resolve(a);
 } }) as unknown as HttpClient;

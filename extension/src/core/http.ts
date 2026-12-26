@@ -30,6 +30,8 @@ const MAX_REDIRECTS = 10;
 export class HttpClient {
   readonly #allowHttp: Set<string>;
   readonly #idleTimeoutMs: number;
+  /** Addresses that a company replaces. There is no way back to the original one. */
+  mirrors: { from: string; to: string }[] = [];
 
   constructor({ allowHttpFor = [], idleTimeoutMs = 60_000 }: HttpOptions = {}) {
     this.#allowHttp = new Set(allowHttpFor.map((h) => h.toLowerCase()));
@@ -37,7 +39,8 @@ export class HttpClient {
   }
 
   /** Follows redirects. Resolves when the content starts; the caller reads "body". */
-  async get(address: string, signal?: AbortSignal): Promise<HttpResponse> {
+  async get(original: string, signal?: AbortSignal): Promise<HttpResponse> {
+    const address = this.#replace(original, "from", "to");
     let url = this.#check(address, address);
     for (let i = 0; i <= MAX_REDIRECTS; i++) {
       const body = await this.#request(url, signal);
@@ -66,6 +69,16 @@ export class HttpClient {
       throw failure(address, e, signal);
     }
     return decodeText(Buffer.concat(chunks));
+  }
+
+  /** Public address of something that a mirror has named, for example the next page of a list. */
+  publicAddress(address: string): string {
+    return this.#replace(address, "to", "from");
+  }
+
+  #replace(address: string, from: "from" | "to", to: "from" | "to"): string {
+    const mirror = this.mirrors.find((m) => address === m[from] || (address.startsWith(m[from]) && /^[/?]/.test(address.slice(m[from].length))));
+    return mirror ? mirror[to] + address.slice(mirror[from].length) : address;
   }
 
   #check(address: string, origin: string): URL {

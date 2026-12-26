@@ -4,6 +4,7 @@ import { windowsModules } from "./environment.ts";
 import { WinSpaceError } from "./errors.ts";
 import { NotFoundError, type HttpClient } from "./http.ts";
 import { run, type ProcessIO } from "./processes.ts";
+import { POWERSHELL_ADDRESS } from "./sources.ts";
 import { isSha256, type Artifact } from "./store.ts";
 import type { Space, ToolSetup } from "./space.ts";
 import type { VersionRange } from "./versions.ts";
@@ -23,7 +24,7 @@ export interface Shell {
 
 /** Finds PowerShell 7 and its published checksum on GitHub. */
 export async function resolvePowerShell(version: string, http: HttpClient, signal?: AbortSignal): Promise<Artifact> {
-  const base = `https://github.com/PowerShell/PowerShell/releases/download/v${version}`;
+  const base = `${POWERSHELL_ADDRESS}/v${version}`;
   const name = `PowerShell-${version}-win-x64.zip`;
   let sums: string;
   try {

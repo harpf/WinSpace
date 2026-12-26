@@ -64,6 +64,18 @@ interface RawConfig {
   tasks?: Record<string, string>;
 }
 
+/** A problem at an entry. If a profile does not contain the entry, it comes from winspace.yaml. */
+export function problemAt(text: string, path: (string | number)[], message: string): ConfigProblem {
+  const lines = new LineCounter();
+  const doc = parseDocument(text, { lineCounter: lines, prettyErrors: false, version: "1.2" });
+  const at = (offset: number) => {
+    const p = lines.linePos(Math.min(offset, text.length));
+    return { line: Math.max(0, p.line - 1), column: Math.max(0, p.col - 1) };
+  };
+  const [from, to] = locate(doc, path, typeof path.at(-1) === "number" ? "value" : "key");
+  return { message: doc.hasIn(path) ? message : `In ${CONFIG_FILE}: ${message}`, start: at(from), end: at(Math.max(to, from)) };
+}
+
 type Path = (string | number)[];
 /** "key" marks the name of an entry, "value" its content. */
 type Report = (path: Path, message: string, target?: "key" | "value") => void;

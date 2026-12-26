@@ -1,21 +1,23 @@
 import * as fs from "node:fs/promises";
 import * as vscode from "vscode";
-import { parseConfig, parseProfile } from "../core/config.ts";
 import { ownVersions, removeDependency, setDependency, setPowerShell } from "../core/edit.ts";
 import { WinSpaceError } from "../core/errors.ts";
 import { moduleVersions, searchModules, type GalleryModule } from "../core/gallery.ts";
 import type { HttpClient } from "../core/http.ts";
 import { BASE, profileFile } from "../core/profiles.ts";
+import { blockedModule, isModuleAllowed, problemsOf, type CompanyRules } from "../core/rules.ts";
 import { findUpdates, type Update } from "../core/updates.ts";
 import type { Project } from "./projects.ts";
 
 /** Adds, changes and removes PowerShell modules. The result is always a change of winspace.yaml or of the profile. */
 export class ModuleManager {
   readonly #http: HttpClient;
+  readonly #rules: CompanyRules;
   readonly #log: (text: string) => void;
 
-  constructor(http: HttpClient, log: (text: string) => void) {
+  constructor(http: HttpClient, rules: CompanyRules, log: (text: string) => void) {
     this.#http = http;
+    this.#rules = rules;
     this.#log = log;
   }
 
@@ -72,8 +74,11 @@ export class ModuleManager {
     const [before, unsaved] = [document.getText(), document.isDirty];
     const after = change(before);
     if (after === before) return;
-    const { problems } = profile === BASE ? parseConfig(after) : parseProfile(after, await fs.readFile(project.file(BASE).fsPath, "utf8"));
-    if (problems[0]) throw new WinSpaceError("CONFIG_INVALID", `${profileFile(profile)} was not changed: ${problems[0].message}`);
+    const base = profile === BASE ? undefined : await fs.readFile(project.file(BASE).fsPath, "utf8");
+    // A module that is already blocked must not prevent its own removal
+    const old = new Set(problemsOf(before, base, this.#rules.current).map((p) => p.message));
+    const added = problemsOf(after, base, this.#rules.current).find((p) => !old.has(p.message));
+    if (added) throw new WinSpaceError("CONFIG_INVALID", `${profileFile(profile)} was not changed: ${added.message}`);
     const edit = new vscode.WorkspaceEdit();
     edit.replace(document.uri, new vscode.Range(document.positionAt(0), document.positionAt(before.length)), after);
     if (!(await vscode.workspace.applyEdit(edit))) throw new WinSpaceError("CONFIG_INVALID", `${profileFile(profile)} could not be changed.`);
@@ -105,8 +110,9 @@ export class ModuleManager {
       timer = setTimeout(() => {
         const mine = (control = new AbortController());
         pick.busy = true;
-        searchModules(this.#http, value.trim(), mine.signal).then((modules) => {
+        searchModules(this.#http, value.trim(), mine.signal).then((found) => {
           if (mine.signal.aborted) return;
+          const modules = found.filter((m) => isModuleAllowed(m.name, this.#rules.current));
           pick.items = modules.length > 0
             // Always shown: the Gallery finds more than the text that is visible here
             ? modules.map((module) => ({ label: module.name, description: `${module.version} · ${module.authors}`, detail: module.description.slice(0, 200), alwaysShow: true, module }))
@@ -138,6 +144,7 @@ export class ModuleManager {
   }
 
   async pickVersion(name: string, current?: string): Promise<string | undefined> {
+    if (!isModuleAllowed(name, this.#rules.current)) throw blockedModule(name, this.#rules.current);
     const versions = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: `WinSpace: asking for versions of ${name}` }, () => moduleVersions(this.#http, name));
     if (versions.length === 0) throw new WinSpaceError("VERSION_NOT_FOUND", `The PowerShell Gallery has no version of ${name} that WinSpace supports.`);
     const items = versions.map((label, i): vscode.QuickPickItem => ({ label, description: [i === 0 ? "newest" : "", label === current ? "current" : ""].filter(Boolean).join(" · ") }));

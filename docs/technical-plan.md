@@ -95,6 +95,7 @@ outside the scope.
 | 18b | Accepted | A window never ends processes or deletes spaces of another running window. It asks it through a file in the space. | Only the owner knows what is running. |
 | 18c | Accepted | Files of the user, that is profiles, their lock files and templates, are only deleted on request and only to the recycle bin. | A mistake can be undone. |
 | 18d | Accepted | `winspace.yaml` can be changed as text and in a form. Text opens by default. | Requested by the project owner. |
+| 18e | Accepted | An administrator can set rules in the registry, see [rules for companies](company-rules.md). Rules that cannot be read stop every start. | Requested by the project owner. |
 | 19 | Accepted | GitHub keeps the 5 newest builds, releases and runs of each kind and runs of the last 14 days. A weekly workflow deletes the rest. | Requested by the project owner, to save storage. |
 
 ## 3. Architecture
@@ -612,6 +613,8 @@ the documentation and for tests.
 | `CLEAN_REFUSED` | A deletion rule is not met | Stop, name the folder and the rule |
 | `SETUP_FAILED` | A command returned an error | Show command, exit code, output |
 | `TEST_RUN_FAILED` | Pester does not start or gives no result | Show the reason and the output |
+| `BLOCKED_BY_COMPANY` | A rule of the company forbids a module or version | Name it and the contact |
+| `RULES_INVALID` | Rules of the company cannot be read or understood | Name the rule, start no space |
 | `BLOCKED_BY_POLICY` | AppLocker, execution policy | Name the blocked file |
 | `DELETE_REFUSED` | A rule for deleting spaces is not met | Stop, delete nothing |
 | `SPACE_BUSY` | Files are still in use | Retry, then leave it in `trash` |

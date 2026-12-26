@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Copy to C:\Windows\PolicyDefinitions or to the central store, the .adml file to en-US below it. -->
+<policyDefinitions xmlns="http://schemas.microsoft.com/GroupPolicy/2006/07/PolicyDefinitions" revision="1.0" schemaVersion="1.0">
+  <policyNamespaces>
+    <target prefix="winspace" namespace="WinSpace.Policies" />
+    <using prefix="windows" namespace="Microsoft.Policies.Windows" />
+  </policyNamespaces>
+  <resources minRequiredRevision="1.0" />
+  <categories>
+    <category name="WinSpace" displayName="$(string.WinSpace)" />
+  </categories>
+  <policies>
+    <policy name="GalleryMirror" class="Machine" displayName="$(string.GalleryMirror)" explainText="$(string.GalleryMirror_Help)" key="SOFTWARE\Policies\WinSpace" presentation="$(presentation.GalleryMirror)">
+      <parentCategory ref="WinSpace" />
+      <supportedOn ref="windows:SUPPORTED_Windows_10_0" />
+      <elements><text id="GalleryMirror" valueName="GalleryMirror" required="true" /></elements>
+    </policy>
+    <policy name="PowerShellMirror" class="Machine" displayName="$(string.PowerShellMirror)" explainText="$(string.PowerShellMirror_Help)" key="SOFTWARE\Policies\WinSpace" presentation="$(presentation.PowerShellMirror)">
+      <parentCategory ref="WinSpace" />
+      <supportedOn ref="windows:SUPPORTED_Windows_10_0" />
+      <elements><text id="PowerShellMirror" valueName="PowerShellMirror" required="true" /></elements>
+    </policy>
+    <policy name="AllowedModules" class="Machine" displayName="$(string.AllowedModules)" explainText="$(string.AllowedModules_Help)" key="SOFTWARE\Policies\WinSpace" presentation="$(presentation.AllowedModules)">
+      <parentCategory ref="WinSpace" />
+      <supportedOn ref="windows:SUPPORTED_Windows_10_0" />
+      <elements><multiText id="AllowedModules" valueName="AllowedModules" required="true" /></elements>
+    </policy>
+    <policy name="BlockedModules" class="Machine" displayName="$(string.BlockedModules)" explainText="$(string.BlockedModules_Help)" key="SOFTWARE\Policies\WinSpace" presentation="$(presentation.BlockedModules)">
+      <parentCategory ref="WinSpace" />
+      <supportedOn ref="windows:SUPPORTED_Windows_10_0" />
+      <elements><multiText id="BlockedModules" valueName="BlockedModules" required="true" /></elements>
+    </policy>
+    <policy name="MinimumPowerShell" class="Machine" displayName="$(string.MinimumPowerShell)" explainText="$(string.MinimumPowerShell_Help)" key="SOFTWARE\Policies\WinSpace" presentation="$(presentation.MinimumPowerShell)">
+      <parentCategory ref="WinSpace" />
+      <supportedOn ref="windows:SUPPORTED_Windows_10_0" />
+      <elements><text id="MinimumPowerShell" valueName="MinimumPowerShell" required="true" /></elements>
+    </policy>
+    <policy name="ContactText" class="Machine" displayName="$(string.ContactText)" explainText="$(string.ContactText_Help)" key="SOFTWARE\Policies\WinSpace" presentation="$(presentation.ContactText)">
+      <parentCategory ref="WinSpace" />
+      <supportedOn ref="windows:SUPPORTED_Windows_10_0" />
+      <elements><text id="ContactText" valueName="ContactText" required="true" /></elements>
+    </policy>
+  </policies>
+</policyDefinitions>

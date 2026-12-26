@@ -1,38 +1,35 @@
-# Rules for companies (proposal)
+# Rules for companies
 
-**Status: proposal for package 1.28.** Nothing of this is built. It becomes binding when the
-project owner has agreed to the [open decisions](#open-decisions).
+An administrator can define for a computer what WinSpace may load. Users do not need this page;
+without rules, WinSpace works as described in the [configuration reference](configuration.md).
 
-## Goal
+**State:** built in package 1.29 and tested on Windows Server 2022 and 2025 by writing to the
+registry. **Not tested:** the template in the group policy editor, a real domain and Intune.
 
-An administrator defines once what WinSpace may load on many computers. Developers see the
-reason when something is not allowed. Without rules, nothing changes, and WinSpace still
-needs no administrator rights.
+Contents: [Setting rules](#setting-rules) · [Rules](#rules) · [Mirrors](#mirrors) · [Effect](#effect) ·
+[Limits](#what-the-rules-cannot-do) · [Decisions](#decisions)
 
-## What the rules cannot do
+## Setting rules
 
-The rules control WinSpace, not the computer. A developer can still download a module by hand
-or start PowerShell outside a space. The rules are therefore no protection against people who
-want to get around them. That needs Windows itself, for example App Control or AppLocker, and
-the VS Code policy `AllowedExtensions`. It can allow single versions of WinSpace, so that an
-older one without these rules cannot be used. Every allowed version must be listed; a
-minimum version is not possible.
+Rules are values of the registry key `HKEY_LOCAL_MACHINE\SOFTWARE\Policies\WinSpace` (64 bit).
 
-## Where the rules are stored
+**With group policies:** copy `policies/WinSpace.admx` to `C:\Windows\PolicyDefinitions` or to the
+central store of the domain, and `policies/en-US/WinSpace.adml` to the folder `en-US` there. The
+rules then appear under Computer Configuration, Administrative Templates, WinSpace.
 
-Proposal: in the registry under `HKEY_LOCAL_MACHINE\SOFTWARE\Policies\WinSpace`. Group
-policies write there, users can normally only read there, and it works the same for direct
-use, SSH and tunnels, because WinSpace runs on the computer that has the rules. WinSpace
-provides a template (ADMX) so that the rules appear in the group policy editor.
+**To try it out,** in a PowerShell with administrator rights:
 
-| Alternative | Why not |
-| --- | --- |
-| Policies of VS Code | An extension cannot add its own; Microsoft maintains the list |
-| Settings of VS Code | Users can change them |
-| File in `C:\ProgramData` | The administrator would have to protect the folder on every computer |
-| File in the project | Everyone who works on the project can change it |
+```powershell
+$key = 'HKLM:\SOFTWARE\Policies\WinSpace'
+New-Item $key -Force
+New-ItemProperty $key -Name BlockedModules -PropertyType MultiString -Value 'Old.Module', 'Test.*'
+New-ItemProperty $key -Name ContactText -PropertyType String -Value 'Questions: it@example.com'
+Remove-Item $key   # removes all rules again
+```
 
-## Rules of the first version
+"WinSpace: Check System" shows the active rules.
+
+## Rules
 
 | Rule | Example | Effect |
 | --- | --- | --- |
@@ -43,47 +40,56 @@ provides a template (ADMX) so that the rules appear in the group policy editor.
 | `MinimumPowerShell` | `7.6.0` | Older versions of PowerShell 7 are refused. 5.1 is not affected. |
 | `ContactText` | `Questions: it@example.com` | Appears below every message about a rule |
 
+Lists are texts with several lines (`REG_MULTI_SZ`) or one text separated by commas. `*` stands
+for any characters. If tests are used, `Pester` must be among the allowed modules. The
+module of the project itself and modules that belong to Windows and PowerShell are not checked.
+
 With package 1.18 (other repositories) follow `AllowedRepositories`, a list of addresses, and
 `AllowModulesFromPath`.
 
-A mirror must offer the same files. For PowerShell 7, that includes the published list of
-checksums. The lock file keeps the original address, so that a project works inside and
-outside the company; the checksum is compared in both cases.
+## Mirrors
+
+| Rule | Replaces | Must offer |
+| --- | --- | --- |
+| `GalleryMirror` | `https://www.powershellgallery.com/api/v2` | The interface of NuGet version 2, for example `/package/Pester/6.3.0`; for the search also `/Search()` and `/FindPackagesById()` |
+| `PowerShellMirror` | `https://github.com/PowerShell/PowerShell/releases/download` | `/v7.6.11/PowerShell-7.6.11-win-x64.zip` and `/v7.6.11/hashes.sha256`. Optional: `/lts.json` with the content of `https://aka.ms/pwsh-buildinfo-lts`, for the newest version |
+
+- Only `https://`. WinSpace never falls back to the public address.
+- The lock file keeps the public address, so that a project works inside and outside the
+  company. The checksum is compared in both cases, so the mirror must offer the same files.
 
 ## Effect
 
-- **Before downloading.** All modules are checked, also those that another module needs. If one
-  is not allowed, the start stops before anything is loaded. Entries in a lock file do not
-  bypass the rules.
+- **Before downloading.** Every module is checked before it is loaded, also those that another
+  module needs. If one is not allowed, the start stops and nothing stays behind. Entries in a
+  lock file do not bypass the rules.
 - **Everywhere the same.** Terminals, test runs, all profiles, search, suggestions and the form
   follow the rules. The editor marks modules that are not allowed while typing.
 - **With a reason.** Example: `Old.Module is blocked by a rule of your company. Questions:
   it@example.com`. The error code is `BLOCKED_BY_COMPANY`.
 - **Visible.** "Check System" lists the active rules.
 - **Safe in case of mistakes.** If a rule cannot be read or understood, WinSpace does not start
-  spaces and names the rule. Ignoring it would be worse.
+  spaces and names the rule. This includes unknown names, for example a rule that only a newer
+  version of WinSpace knows. The error code is `RULES_INVALID`.
 - **When.** Rules are read at every start of a space. A running space is not ended.
 
-## Open decisions
+## What the rules cannot do
 
-| No. | Question | Proposal |
+The rules control WinSpace, not the computer. A developer can still download a module by hand
+or start PowerShell outside a space. The rules are therefore no protection against people who
+want to get around them. That needs Windows itself, for example App Control or AppLocker, and
+the VS Code policy `AllowedExtensions`. It can allow single versions of WinSpace, so that an
+older one without these rules cannot be used. Every allowed version must be listed; a
+minimum version is not possible.
+
+## Decisions
+
+Agreed with the project owner on 2026-12-26:
+
+| No. | Question | Decision |
 | --- | --- | --- |
-| A | Where are the rules stored? | Registry, for group policies |
+| A | Where are the rules stored? | Registry, for group policies. An extension cannot add policies to VS Code, settings and files of the project can be changed by users, and a folder such as `C:\ProgramData` would have to be protected on every computer. |
 | B | Which rules come first? | The six above |
 | C | What happens with an unreadable rule? | No space starts |
 | D | May a developer make an exception? | No, only the administrator changes rules |
-| E | Should a company provide shared templates from a network folder? | Yes, but as a package of its own later |
-
-## Tests
-
-The Windows servers of the CI allow writing to this part of the registry, so reading and the
-effect of the rules can be tested there, in 5.1 and 7. A real domain with group policies and
-Intune cannot be tested there and stays open until someone tries it.
-
-## Packages after agreement
-
-| No. | Package |
-| --- | --- |
-| 1.29a | Read rules, `AllowedModules`, `BlockedModules`, `MinimumPowerShell`, `ContactText`, show in "Check System" |
-| 1.29b | Mirrors for the Gallery and PowerShell 7; also replaces that part of 2.9 |
-| 1.29c | ADMX template and guide for administrators |
+| E | Shared templates from a network folder? | Yes, as package 1.30 later |

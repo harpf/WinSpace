@@ -1,8 +1,9 @@
 import { isDeepStrictEqual } from "node:util";
 import { isMap, parseDocument } from "yaml";
-import { GALLERY, parseConfig, parseProfile, type ConfigProblem } from "./config.ts";
+import { GALLERY } from "./config.ts";
 import { removeEntry, setDependency, setEntry } from "./edit.ts";
 import { WinSpaceError } from "./errors.ts";
+import { problemsOf, type Rules } from "./rules.ts";
 import type { FormChange, FormPath, FormState, Origin } from "./formTypes.ts";
 
 type Group = Record<string, unknown>;
@@ -13,8 +14,6 @@ function read(text: string): Group | undefined {
   const doc = parseDocument(text);
   return doc.errors.length > 0 || (doc.contents !== null && !isMap(doc.contents)) ? undefined : group(doc.toJS());
 }
-
-const problemsOf = (text: string, base: string | undefined): ConfigProblem[] => (base === undefined ? parseConfig(text) : parseProfile(text, base)).problems;
 
 /** Entry of a group without regard to upper and lower case. */
 function entry(from: Group, path: string[]): { found: boolean; value: unknown } {
@@ -29,7 +28,7 @@ function entry(from: Group, path: string[]): { found: boolean; value: unknown } 
 }
 
 /** Content of the form. Shows files with mistakes too, as far as they are readable. "base" is the text of winspace.yaml for a profile. */
-export function readForm(text: string, { file, base, sevens = [], manifests = [] }: { file: string; base?: string; sevens?: string[]; manifests?: string[] }): FormState {
+export function readForm(text: string, { file, base, sevens = [], manifests = [], rules = {} }: { rules?: Rules; file: string; base?: string; sevens?: string[]; manifests?: string[] }): FormState {
   const own = read(text);
   const below = base === undefined ? {} : read(base) ?? {};
   const all = own ?? {};
@@ -51,8 +50,8 @@ export function readForm(text: string, { file, base, sevens = [], manifests = []
   const version = (value: unknown) => textOf(typeof value === "object" ? group(value).version : value);
   return {
     file, isProfile: base !== undefined,
-    ...(own === undefined && { broken: problemsOf(text, base)[0]?.message ?? "The file cannot be read." }),
-    problems: problemsOf(text, base).map((p) => ({ message: p.message, line: p.start.line })),
+    ...(own === undefined && { broken: problemsOf(text, base, rules)[0]?.message ?? "The file cannot be read." }),
+    problems: problemsOf(text, base, rules).map((p) => ({ message: p.message, line: p.start.line })),
     name: textOf(all.name),
     autostart: entry(all, ["space", "autostart"]).value !== false,
     shells,
@@ -88,7 +87,7 @@ function check(change: FormChange): void {
 }
 
 /** Text after a change. A change that would cause a new mistake is refused with its message. */
-export function applyForm(text: string, change: FormChange, base?: string): string {
+export function applyForm(text: string, change: FormChange, base?: string, rules: Rules = {}): string {
   check(change);
   const { path } = change;
   const below = base === undefined ? undefined : entry(read(base) ?? {}, path);
@@ -106,8 +105,8 @@ export function applyForm(text: string, change: FormChange, base?: string): stri
     else if (value === true && !entry(read(text) ?? {}, path).found) after = text;
     else after = setEntry(text, path, value);
   }
-  const old = new Set(problemsOf(text, base).map((p) => p.message));
-  const added = problemsOf(after, base).find((p) => !old.has(p.message));
+  const old = new Set(problemsOf(text, base, rules).map((p) => p.message));
+  const added = problemsOf(after, base, rules).find((p) => !old.has(p.message));
   if (added) throw new WinSpaceError("CONFIG_INVALID", added.message);
   return after;
 }

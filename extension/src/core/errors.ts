@@ -1,6 +1,7 @@
 /** Stable codes from section 12 of the technical plan. */
 export type ErrorCode =
   | "ARCHIVE_INVALID"
+  | "BLOCKED_BY_COMPANY"
   | "CHECKSUM_MISMATCH"
   | "CLEAN_REFUSED"
   | "CONFIG_INVALID"
@@ -11,6 +12,7 @@ export type ErrorCode =
   | "MODULE_INVALID"
   | "MODULE_NOT_LISTED"
   | "NOT_SUPPORTED"
+  | "RULES_INVALID"
   | "FILE_EXISTS"
   | "SPACE_BUSY"
   | "TEST_RUN_FAILED"

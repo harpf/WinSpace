@@ -114,7 +114,7 @@ export class TestExplorer implements vscode.Disposable {
     print(`\nPowerShell ${version}${profile === BASE ? "" : `, profile ${profile}`}\n`);
     try {
       const report = await runPester({
-        ...this.#context, project: project.folder.uri.fsPath, profile, version, log: (text) => log.info(`${name} ${text}`),
+        ...this.#context, readRules: () => this.#context.rules.read(), project: project.folder.uri.fsPath, profile, version, log: (text) => log.info(`${name} ${text}`),
         files: files.flatMap((f) => (f.uri ? [f.uri.fsPath] : [])),
       }, { signal, onOutput: print, onStep: (step) => print(`${step} ...\n`) });
       for (const f of files) this.#show(testRun, f, report);

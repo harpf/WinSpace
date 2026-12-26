@@ -506,6 +506,7 @@ passes its schema on to it. The checks also work without it.
 | `WinSpace supports only Pester 6 ...` | Enter a version 6, for example `"6.3.0"`, and adapt the tests if necessary |
 | `Tests need Pester. Add it to ...` | Add `Pester: "6.3.0"` under `powershell.dependencies` |
 | `PowerShell ... ended without a result` | A test probably called `exit`; look at the output of the run |
+| `... is blocked by a rule of your company` | Remove the entry or ask the contact in the message. See [rules for companies](company-rules.md) |
 | `This version of WinSpace does not support: ...` | Remove the entry for now, see the state of development above |
 | `must be in quotes: "3.1"` | Write the version you mean in quotes, for example `"3.10.11"` |
 | `must be an exact version such as ...` | Give all parts of the version |

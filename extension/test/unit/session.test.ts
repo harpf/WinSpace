@@ -135,7 +135,7 @@ describe("Session", () => {
 
 describe("prepareSpace", () => {
   const prepare = (signal = new AbortController().signal, log: string[] = [], profile = "") =>
-    prepareSpace({ project: tmp, profile, root, scripts: "", http: new HttpClient(), log: (t) => log.push(t) }, { signal, onStep: () => undefined });
+    prepareSpace({ project: tmp, profile, root, scripts: "", http: new HttpClient(), readRules: () => Promise.resolve({}), log: (t) => log.push(t) }, { signal, onStep: () => undefined });
   const write = (text: string) => fs.writeFile(path.join(tmp, "winspace.yaml"), text);
 
   it("creates a space from winspace.yaml and does not log values", async () => {

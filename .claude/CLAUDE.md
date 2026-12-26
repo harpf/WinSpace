@@ -14,8 +14,7 @@ the start with `NOT_SUPPORTED`; remove them from `unsupported` in `prepare.ts` w
 built. `prototype/` holds the old PS Space prototype
 (JavaScript, German messages) as a reference; do not develop it further.
 
-Done: 0.1 to 0.3, 1.1 to 1.12, 1.21 to 1.27. Next: 1.28 and 1.29, then 1.13.
-`docs/company-rules.md` is a proposal; build nothing of it before the owner has agreed.
+Done: 0.1 to 0.3, 1.1 to 1.12, 1.21 to 1.29. Next: 1.13.
 Open: 0.4, a manual test by the project owner, see
 `docs/m0-manual-test.md`. Its result can change decision 2, so tools are
 unpacked only in `placeTools` in `space.ts`. Work on packages one at a time and in order.
@@ -75,11 +74,14 @@ changed decisions there. In short:
 - Views and dialogs only edit `winspace.yaml` and profiles, through `edit.ts`. They store no
   settings of their own.
 - A window never ends processes or deletes spaces of another running window.
+- Rules of a company (`rules.ts`) hold for every way to load something. New sources need an
+  entry in `sources.ts`, a mirror and a check. Unreadable rules stop every start.
 - Messages are in English; German follows in M4. No telemetry.
 
 ## Planned layout
 
 - `extension/` VS Code extension
+- `policies/` group policy template for administrators
 - `schema/` JSON schema for `winspace.yaml`
 - `examples/` sample projects, also used by the tests
 - `docs/` technical plan and user documentation, overview in `docs/README.md`

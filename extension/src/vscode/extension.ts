@@ -7,6 +7,7 @@ import { WinSpaceError } from "../core/errors.ts";
 import { HttpClient } from "../core/http.ts";
 import { requestEnd } from "../core/inventory.ts";
 import { BASE, createFile, forgetProject, isProfileName, listTemplates, newProfileText, profileFile, saveTemplate, templateFolder, useTemplate } from "../core/profiles.ts";
+import { CompanyRules, describeRules } from "../core/rules.ts";
 import { cleanLeftovers } from "../core/space.ts";
 import { checkSystem, describeChecks } from "../core/systemCheck.ts";
 import { registerAssist } from "./assist.ts";
@@ -46,10 +47,9 @@ export function activate(context: vscode.ExtensionContext): Api {
   const scripts = path.join(context.extensionPath, "scripts");
   const terminals = new Terminals(scripts);
   const browser: Browser = new Browser(root, () => current);
-  const shared: ProjectContext = {
-    root, terminals, log, scripts, memory: context.workspaceState,
-    http: new HttpClient({ allowHttpFor: settings.get<string[]>("allowHttpFor") ?? [] }),
-  };
+  const http = new HttpClient({ allowHttpFor: settings.get<string[]>("allowHttpFor") ?? [] });
+  const rules = new CompanyRules(http);
+  const shared: ProjectContext = { root, terminals, log, scripts, memory: context.workspaceState, http, rules };
   const explorer: TestExplorer = (tests = new TestExplorer(shared, () => current));
   const current: Projects = (projects = new Projects(shared, () => {
     void vscode.commands.executeCommand("setContext", "winspace.active", current.all.length > 0);
@@ -58,8 +58,8 @@ export function activate(context: vscode.ExtensionContext): Api {
     explorer.refreshSoon();
   }));
 
-  const modules = new ModuleManager(shared.http, (text) => log.info(text));
-  const form = new FormEditor(context.extensionUri, shared.http, modules, (text) => log.info(text));
+  const modules = new ModuleManager(http, rules, (text) => log.info(text));
+  const form = new FormEditor(context.extensionUri, http, modules, rules, (text) => log.info(text));
   /** The clicked entry of the view, otherwise the active profile. */
   const target = async (entry?: Entry): Promise<{ project: Project; profile: string } | undefined> => {
     if (entry && (entry.kind === "profile" || entry.kind === "detail")) return entry;
@@ -152,7 +152,7 @@ export function activate(context: vscode.ExtensionContext): Api {
       browser.refresh();
     },
     checkSystem: async () => {
-      const results = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: "WinSpace: checking this computer", cancellable: false }, () => checkSystem({ root, http: shared.http }));
+      const results = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: "WinSpace: checking this computer", cancellable: false }, () => checkSystem({ root, http, readRules: () => rules.read() }));
       checkText = describeChecks(results, (context.extension.packageJSON as { version: string }).version);
       for (const r of results) if (r.status !== "ok") log.warn(`System check, ${r.name}: ${r.text}`);
       checkChanged.fire(CHECK);
@@ -254,9 +254,9 @@ export function activate(context: vscode.ExtensionContext): Api {
     },
   };
   context.subscriptions.push(
-    log, status, terminals, current, browser, explorer, registerDiagnostics(),
+    log, status, terminals, current, browser, explorer, registerDiagnostics(rules),
     vscode.window.registerCustomEditorProvider(FORM, form),
-    registerAssist(shared.http, (text) => log.info(text)),
+    registerAssist(http, rules, (text) => log.info(text)),
     ...Object.entries(commands).map(([name, action]) => vscode.commands.registerCommand(`winspace.${name}`, async (entry?: Entry | vscode.Uri) => {
       try {
         // Buttons of an editor send its file; the commands look at the active editor themselves
@@ -283,6 +283,8 @@ export function activate(context: vscode.ExtensionContext): Api {
     },
     (e: unknown) => log.warn(`Leftovers could not be removed: ${String(e)}`),
   );
+  // For the editor and the search; every start reads the rules itself
+  rules.read().then((r) => log.info(`Rules of the company: ${describeRules(r)}`), (e: unknown) => log.error(String(e)));
   void current.refresh();
   return { projects: current, browser, tests: explorer, modules, form };
 }
