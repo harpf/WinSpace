@@ -35,6 +35,9 @@ function change(message: FormChange, draft?: string): void {
 
 const button = (text: string, label: string, onclick: () => void, id: string) => h("button", { type: "button", id, onclick, attrs: { "aria-label": label } }, text);
 
+/** An empty field of winspace.yaml needs no explanation. */
+const shown = ({ value, origin }: Field<string>) => (origin === "base" && value === "" ? undefined : origin);
+
 /** Message below a field and, in a profile, where its value comes from. */
 function notes(path: FormPath, origin: Origin | undefined): HTMLElement[] {
   const key = keyOf(path);
@@ -155,8 +158,8 @@ function render(): void {
         h("div", { className: "row" }, h("div", { className: "check" }, autostart(s.autostart), h("label", { htmlFor: "autostart" }, "Create the space when the project opens"))))]),
       shells(s.shells, s.sevens),
       section("Module of this project",
-        row("Module", textInput(["powershell", "module"], s.module.value, { attrs: { list: "manifests" } }), ["powershell", "module"], "Path of the .psd1 or .psm1 file. Terminals load it. Empty: none.", s.module.origin),
-        row("Tests", textInput(["powershell", "tests"], s.tests.value), ["powershell", "tests"], "Folder with *.Tests.ps1 files. Empty: the whole project.", s.tests.origin), list),
+        row("Module", textInput(["powershell", "module"], s.module.value, { attrs: { list: "manifests" } }), ["powershell", "module"], "Path of the .psd1 or .psm1 file. Terminals load it. Empty: none.", shown(s.module)),
+        row("Tests", textInput(["powershell", "tests"], s.tests.value), ["powershell", "tests"], "Folder with *.Tests.ps1 files. Empty: the whole project.", shown(s.tests)), list),
       modules(s.modules),
       variables(s.env),
       ...(s.others.length > 0 ? [h("p", { className: "help" }, `Only visible in the text: ${s.others.join(", ")}`)] : []),

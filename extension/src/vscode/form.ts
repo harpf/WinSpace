@@ -52,9 +52,13 @@ export class FormEditor implements vscode.CustomTextEditorProvider {
           await show();
           const [versions, manifests] = await Promise.all([newestVersions(this.#http, this.#log), findModules(folder)]);
           choices = { sevens: [versions.powershell], manifests: manifests.map((m) => m.manifest) };
-          return show();
+          await show();
+          return;
         }
-        if (message.op === "openText") return openAs(document.uri, "default");
+        if (message.op === "openText") {
+          await openAs(document.uri, "default");
+          return;
+        }
         let at: FormPath = "path" in message ? message.path : ["powershell", "dependencies", "name" in message ? message.name : ""];
         try {
           const change = await this.#toChange(document, message);
@@ -69,7 +73,7 @@ export class FormEditor implements vscode.CustomTextEditorProvider {
         }
       }),
     ];
-    panel.onDidDispose(() => listeners.forEach((l) => l.dispose()));
+    panel.onDidDispose(() => vscode.Disposable.from(...listeners).dispose());
   }
 
   /** Changes the text, but does not save it. */
