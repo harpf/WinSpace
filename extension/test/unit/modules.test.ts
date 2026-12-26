@@ -10,7 +10,9 @@ import { parseConfig } from "../../src/core/config.ts";
 import { windowsModules } from "../../src/core/environment.ts";
 import { HttpClient } from "../../src/core/http.ts";
 import { emptyLock, type Lock } from "../../src/core/lock.ts";
-import { installModules } from "../../src/core/modules.ts";
+import { moduleHandler, serveModuleRequests, type Handler } from "../../src/core/moduleRequests.ts";
+import { checkModules, installModules } from "../../src/core/modules.ts";
+import type { Prepared } from "../../src/core/prepare.ts";
 import { enterSpaceArguments, readManifest, resolvePowerShell, type Shell } from "../../src/core/powershell.ts";
 import { run } from "../../src/core/processes.ts";
 import type { Rules } from "../../src/core/rules.ts";
@@ -166,6 +168,85 @@ describe("installModules", () => {
   });
 });
 
+/** A space with these modules, as it is after the start. */
+async function prepare(dependencies: Record<string, string>, use = [fakeShell]): Promise<Prepared> {
+  const { entries } = await install(dependencies, { use });
+  const list = Object.entries(dependencies).map(([n, v]) => `    ${n}: "${v}"\n`).join("");
+  const { config } = parseConfig(`version: 1\nname: x\ntools:\n  powershell: ["7.6.11"]\npowershell:\n  module: App/App.psd1\n${list && `  dependencies:\n${list}`}`);
+  assert.ok(config);
+  await fs.mkdir(path.join(space.paths.root, "requests"), { recursive: true });
+  return { profile: "", config, space, shells: use, lock: { tools: {}, powershellModules: entries }, added: {} };
+}
+const handlerFor = (prepared: Prepared, { rules = {}, log = [] }: { rules?: Rules; log?: string[] } = {}): Handler =>
+  moduleHandler({ prepared, scripts, http: new HttpClient({ allowHttpFor: ["127.0.0.1"] }), readRules: () => Promise.resolve(rules), log: (t) => log.push(t), galleryAddress });
+
+describe("modules added in a terminal", () => {
+  const { signal } = new AbortController();
+  it("come with what they need and change nothing that is there", async () => {
+    gallery = { A: { "1.0": [["B", "1.0"]] }, B: { "1.0": [], "2.0": [] }, New: { "3.0": [["B", ""], ["C", "1.0"]] }, C: { "1.0": [] }, Other: { "1.0": [["B", "2.0"]] } };
+    const prepared = await prepare({ A: "1.0" });
+    const log: string[] = [];
+    const handle = handlerFor(prepared, { log });
+    assert.deepEqual(await handle({ name: "new", version: "3.0" }, signal), [{ name: "C", version: "1.0" }, { name: "New", version: "3.0" }]);
+    assert.deepEqual(await folders(), ["A", "B", "C", "New"]);
+    assert.deepEqual(Object.keys(prepared.added), ["C", "New"]);
+    assert.match(log.at(-1) ?? "", /C 1\.0, New 3\.0 .*not configured/);
+    await assert.rejects(handle({ name: "Other", version: "1.0" }, signal), code("MODULE_CONFLICT", /needs B 2\.0, but this space already contains 1\.0/));
+    await assert.rejects(handle({ name: "New", version: "4.0" }, signal), code("VERSION_NOT_FOUND"));
+    assert.deepEqual(await folders(), ["A", "B", "C", "New"]);
+    requests = [];
+    assert.deepEqual(await handle({ name: "new" }, signal), [{ name: "New", version: "3.0" }]);
+    assert.deepEqual(await handle({ name: "a" }, signal), [{ name: "A", version: "1.0" }]);
+    await assert.rejects(handle({ name: "A", version: "2.0" }, signal), code("MODULE_CONFLICT", /winspace\.yaml names A 1\.0/));
+    await assert.rejects(handle({ name: "App", version: "2.0" }, signal), code("MODULE_CONFLICT", /module of this project/));
+    await assert.rejects(handle({ name: "Pester", version: "5.7.1" }, signal), code("MODULE_INVALID", /only Pester 6/));
+    assert.deepEqual(requests, []);
+  });
+
+  it("follow the rules of the company, before anything is asked for", async () => {
+    gallery = { A: { "1.0": [["B", "1.0"]] }, B: { "1.0": [] } };
+    const prepared = await prepare({});
+    requests = [];
+    await assert.rejects(handlerFor(prepared, { rules: { allowedModules: ["Pester"] } })({ name: "A", version: "1.0" }, signal), code("BLOCKED_BY_COMPANY"));
+    assert.deepEqual(requests, []);
+    await assert.rejects(handlerFor(prepared, { rules: { blockedModules: ["B"] } })({ name: "A", version: "1.0" }, signal), code("BLOCKED_BY_COMPANY", /B, which A 1\.0 needs/));
+    assert.deepEqual(await folders(), []);
+  });
+
+  it("answers requests in order and refuses what it does not understand", async () => {
+    const folder = path.join(space.paths.root, "requests");
+    await fs.mkdir(folder);
+    const seen: unknown[] = [];
+    const stop = serveModuleRequests(space.paths.root, (r) => {
+      seen.push(r);
+      return Promise.resolve([{ name: r.name, version: "1" }]);
+    }, 10);
+    const ask = async (text: string): Promise<string> => {
+      const id = crypto.randomUUID().replaceAll("-", "");
+      await fs.writeFile(path.join(folder, `${id}.new`), text);
+      await fs.rename(path.join(folder, `${id}.new`), path.join(folder, `${id}.json`));
+      for (;;) {
+        const answer = await fs.readFile(path.join(folder, `${id}.answer`), "utf8").catch(() => undefined);
+        if (answer !== undefined) return answer;
+        await new Promise((r) => setTimeout(r, 10));
+      }
+    };
+    assert.equal(await ask('{"name":"A","version":""}'), '{"modules":[{"name":"A","version":"1"}]}');
+    for (const [text, reason] of [["{", /JSON/], ['{"name":"../x"}', /not the name/], ['{"name":"A","version":"[1,2]"}', /exact version/]] as const) assert.match(await ask(text), reason);
+    assert.deepEqual(seen, [{ name: "A" }]);
+    stop();
+  });
+
+  it("are the only difference that the check at the start accepts", async () => {
+    gallery = { A: { "1.0": [] } };
+    await install({ A: "1.0" });
+    await checkModules(space, ["a"]);
+    await assert.rejects(checkModules(space, []), code("MODULES_DIFFER", /not expected: A/));
+    await fs.mkdir(path.join(space.paths.modules, "X"));
+    await assert.rejects(checkModules(space, ["A", "B"]), code("MODULES_DIFFER", /missing: B; not expected: X/));
+  });
+});
+
 describe("a list of system modules", () => {
   it("adds nothing that is not named", async () => {
     gallery = { A: { "1.0": [["B", "1.0"], ["Sys", ""]] }, B: { "1.0": [] } };
@@ -214,8 +295,8 @@ describe("resolvePowerShell", () => {
 assert.ok(!windows || shells.length === 2, "tests on Windows need PowerShell 5.1 and 7");
 for (const shell of shells) {
   describe(`in PowerShell ${shell.edition}`, () => {
-    const call = async (command: string, module?: string) => {
-      const args = enterSpaceArguments(space, shell, scripts, { interactive: false, ...(module !== undefined && { module }) });
+    const call = async (command: string, module?: string, terminal = false) => {
+      const args = enterSpaceArguments(space, shell, scripts, { interactive: terminal, ...(module !== undefined && { module }) }).map((a) => (a === "-NoExit" ? "-NonInteractive" : a));
       // As in a terminal, but with one command after the script
       const at = args.indexOf("-File");
       const quoted = args.slice(at + 1).map((a) => (/^-\w+$/.test(a) ? a : `'${a.replace(/'/g, "''")}'`)).join(" ");
@@ -264,6 +345,48 @@ for (const shell of shells) {
       const { home } = space.paths;
       // "UserProfile" itself cannot be redirected, see P10
       assert.deepEqual(output.split(/\r?\n/), [path.join(home, "Documents"), path.join(home, "AppData", "Roaming"), path.join(home, "AppData", "Local"), path.join(home, "Desktop")]);
+    });
+
+    it("blocks commands that would change modules of the computer", async () => {
+      // Stands for the real module, which 5.1 has only as a dependency
+      const fake = path.join(space.paths.modules, "PowerShellGet");
+      await fs.mkdir(fake);
+      await fs.writeFile(path.join(fake, "PowerShellGet.psm1"), "function Install-Module { 'INSTALLED' }\nfunction Find-Module { 'found' }\nSet-Alias inmo Install-Module\nExport-ModuleMember -Function * -Alias *");
+      const attempt = (text: string) => `try { ${text} } catch { "$_" }`;
+      const { output } = await call([
+        attempt("Install-Script X"),
+        "Import-Module PowerShellGet", "Find-Module",
+        attempt("Install-Module X -Scope AllUsers"), attempt("PowerShellGet\\Install-Module X"), attempt("inmo X"),
+        "$null = New-Module { function Get-Inner { Install-Module X } }", attempt("Get-Inner"),
+        "function Get-Mocked { 'mocked' }; Set-Alias Install-Module Get-Mocked; Install-Module X; Remove-Item alias:Install-Module",
+        "function Install-Module { 'own' }; Install-Module X",
+        "Remove-Item function:Install-Module; $ExecutionContext.InvokeCommand.GetCommand('Install-Module', 'All').ModuleName; [bool]$ExecutionContext.InvokeCommand.GetCommand('Install-Script', 'All')",
+        "Set-StrictMode -Version Latest; (Get-Item .).Name",
+      ].join("; "));
+      const lines = output.split(/\r?\n/);
+      assert.match(lines[0] ?? "", /^Install-Script is blocked in a space.* Name the module under/, output);
+      assert.equal(lines[1], "found");
+      for (const i of [2, 3, 4, 5]) assert.match(lines[i] ?? "", /^Install-Module is blocked/, output);
+      assert.deepEqual(lines.slice(6), ["mocked", "own", "PowerShellGet", shell.edition === "7" ? "True" : "False", "my project"], output);
+      assert.match((await call(attempt("Install-PSResource X"), undefined, true)).output, /Install-SpaceModule <name>/);
+      const bench = "function f { }; function Measure-Calls { $s = [Diagnostics.Stopwatch]::StartNew(); for ($i = 0; $i -lt 20000; $i++) { f }; $s.ElapsedMilliseconds }; $null = Measure-Calls";
+      const times = await call(`${bench}; $with = Measure-Calls; $ExecutionContext.InvokeCommand.PostCommandLookupAction = $null; "$with ms with the block, $(Measure-Calls) ms without"`);
+      console.log(`::notice title=${process.env.ImageOS ?? ""} 20000 commands in ${shell.edition}::${times.output}`);
+    });
+
+    it("Install-SpaceModule loads a module into the running space", async () => {
+      gallery = { Extra: { "1.2.0": [["Extra.Sub", "1.0"]] }, "Extra.Sub": { "1.0": [] } };
+      const stop = serveModuleRequests(space.paths.root, handlerFor(await prepare({}, [shell])), 50);
+      try {
+        const { output } = await call("Install-SpaceModule Extra 1.2.0; Get-Extra; (Get-Module Extra).ModuleBase; try { Install-SpaceModule Nope 1.0 } catch { \"$_\" }", undefined, true);
+        assert.match(output, /Extra 1\.2\.0\r?\nExtra\.Sub 1\.0/, output);
+        assert.ok(output.includes(path.join(space.paths.modules, "Extra")), output);
+        assert.match(output, /Nope 1\.0 does not exist in the PowerShell Gallery/);
+      } finally {
+        stop();
+      }
+      assert.deepEqual(await fs.readdir(path.join(space.paths.root, "requests")), []);
+      assert.equal((await call("[bool](Get-Command Install-SpaceModule -ErrorAction SilentlyContinue)")).output, "False");
     });
 
     it("reports a module that cannot be loaded", async () => {

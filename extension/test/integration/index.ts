@@ -131,6 +131,16 @@ async function spaces(project: Project, uri: vscode.Uri, step: (text: string) =>
     assert.equal(pester, "6.3.0"); // the runners have other versions installed
     step(`terminal with PowerShell ${version}`);
   }
+  for (const [i, version] of ["5.1", "7.6.11"].entries()) {
+    // The second one finds what the first one has loaded
+    const added = await inTerminal(project, version, (out) => `Install-SpaceModule InvokeBuild; [IO.File]::WriteAllText('${out}', "$((Get-Module InvokeBuild).ModuleBase)|$(try { Install-Module Pester -Force } catch { $_ })|END")`);
+    const [base, blocked] = added.split("|");
+    assert.equal(base?.toLowerCase(), path.join(first.paths.modules, "InvokeBuild").toLowerCase(), added);
+    assert.match(blocked ?? "", /Install-Module is blocked in a space.*Install-SpaceModule/s);
+    assert.deepEqual(Object.keys(session.prepared?.added ?? {}), ["InvokeBuild"], `terminal ${i}`);
+  }
+  assert.doesNotMatch(await fs.readFile(path.join(project.folder.uri.fsPath, "winspace.lock"), "utf8"), /InvokeBuild/);
+  step("Install-SpaceModule loads a module, Install-Module is blocked");
   const cmd = await inTerminal(project, "cmd", (out) => `(echo %WINSPACE%& echo END)> "${out}"`);
   assert.equal(cmd.split(/\r?\n/)[0]?.trim(), first.paths.root);
   step("terminal with cmd");
@@ -148,10 +158,11 @@ async function spaces(project: Project, uri: vscode.Uri, step: (text: string) =>
   assert.ok(second);
   assert.notEqual(second.id, first.id);
   assert.equal(second.env.A, "b");
+  assert.deepEqual((await fs.readdir(second.paths.modules)), ["Pester"], "an added module reached the next space");
   is("ready");
   await assert.rejects(fs.access(first.paths.root), "the old space still exists");
   const ours = () => vscode.window.terminals.filter((t) => t.name.startsWith("Space "));
-  await until("terminals are open again", () => ours().length === 3);
+  await until("terminals are open again", () => ours().length === 5);
   assert.ok(ours().every((t) => (t.creationOptions as vscode.TerminalOptions).env?.WINSPACE === second.paths.root));
   step("renew replaces space and terminals");
 

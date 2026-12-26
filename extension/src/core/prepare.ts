@@ -1,10 +1,12 @@
 import * as fs from "node:fs/promises";
+import * as path from "node:path";
 import type { Config } from "./config.ts";
 import { WinSpaceError } from "./errors.ts";
 import type { HttpClient } from "./http.ts";
 import { extendLock, loadLocked, lockFile, readLock, writeLock, type Lock } from "./lock.ts";
 import { copyModule } from "./moduleCopy.ts";
-import { installModules } from "./modules.ts";
+import { REQUEST_FOLDER } from "./moduleRequests.ts";
+import { checkModules, installModules } from "./modules.ts";
 import { powerShellSetup, resolvePowerShell, shellsOf, type ScriptFolder, type Shell } from "./powershell.ts";
 import { loadConfig, profileFile } from "./profiles.ts";
 import { checkRules, type Rules } from "./rules.ts";
@@ -32,6 +34,10 @@ export interface Prepared {
   config: Config;
   space: Space;
   shells: Shell[];
+  /** What was loaded for the configuration. */
+  lock: Lock;
+  /** Modules that were added in a terminal and that nobody configured. */
+  added: Lock["powershellModules"];
 }
 
 export async function readConfig(project: string, profile: string): Promise<Config> {
@@ -97,12 +103,15 @@ export async function prepareSpace({ project, profile, root, scripts, http, read
       // The script itself loads the other two core modules before anything else
       for (const shell of shells) if (shell.edition === "5.1") shell.load = ["Microsoft.PowerShell.Security", ...load];
     }
+    const own: string[] = [];
     const { module } = config.powershell;
-    if (test !== undefined && module !== undefined) await step("Copying the module", () => copyModule(space, module, { signal, log }));
+    if (test !== undefined && module !== undefined) own.push(path.basename(await step("Copying the module", () => copyModule(space, module, { signal, log }))));
+    await checkModules(space, [...Object.keys(next.powershellModules), ...own]);
+    if (test === undefined) await fs.mkdir(path.join(space.paths.root, REQUEST_FOLDER));
     signal.throwIfAborted();
     const write = test === undefined ? writeLock : extendLock;
     if ((Object.keys(next.tools).length > 0 || Object.keys(next.powershellModules).length > 0) && (await write(project, next, profile))) log(`${lockFile(profile)} was updated`);
-    return { profile, config, space, shells: test === undefined ? shells : shells.filter((s) => s.version === test) };
+    return { profile, config, space, shells: test === undefined ? shells : shells.filter((s) => s.version === test), lock: next, added: {} };
   } catch (e) {
     await space.dispose();
     throw e;

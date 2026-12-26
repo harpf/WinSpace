@@ -296,11 +296,15 @@ How the list is enforced, tested on Windows Server 2022 and 2025 with 5.1 and 7:
 Checks, for both settings:
 
 - Before the space is ready, its module folder is compared with the lock file. A
-  missing or additional module stops the start.
+  missing or additional module stops the start with `MODULES_DIFFER`.
 - `Install-Module`, `Install-PSResource` and similar commands are blocked in
   terminals and tests, because they write to the real user profile.
   `Install-SpaceModule` works in terminals; the log marks such modules as not
   configured.
+- The block is part of the lookup of commands in PowerShell. A replaced function would be
+  overwritten as soon as PowerShellGet is loaded. Own functions and mocks keep working.
+- `Install-SpaceModule` leaves a request in the space, and the extension loads the module. So the
+  same resolver, checks and company rules apply as at the start.
 - After a test run the log lists all loaded modules with version and path and warns
   about modules from outside the space and the system folders.
 
@@ -606,6 +610,7 @@ the documentation and for tests.
 | `TOOL_NOT_AVAILABLE` | Windows PowerShell 5.1 is missing | Explain that this Windows version does not contain it |
 | `MODULE_NOT_AVAILABLE` | A listed system module does not exist here | Name the module and where it usually comes from |
 | `MODULE_NOT_LISTED` | A dependency is missing in the configuration | Name it with its version, offer to add it |
+| `MODULES_DIFFER` | The module folder is not what the lock file names | Name missing and additional modules |
 | `MODULE_VERSION_MISMATCH` | Folder contains another version than configured | Show both versions |
 | `REPOSITORY_LOGIN` | Login missing or rejected | Ask again, offer to delete the stored login |
 | `DOWNLOAD_FAILED` | Network, proxy, HTTP error | Retry twice, then stop |
