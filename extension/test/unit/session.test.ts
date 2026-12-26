@@ -22,7 +22,7 @@ const spaces = () => fs.readdir(path.join(root, "spaces")).catch(() => []);
 const session = (prepare: Prepare) => new Session(prepare, (s) => states.push(s.kind));
 /** As a function, because assert.equal would narrow the type for all later lines. */
 const is = (s: Session, kind: string) => assert.equal(s.state.kind, kind);
-const real: Prepare = async ({ signal }): Promise<Prepared> => ({ profile: "", config: config(), shells: [], space: await createSpace(root, { kind: "session", project: tmp, tools: [], env: {}, signal }) });
+const real: Prepare = async ({ signal }): Promise<Prepared> => ({ profile: "", config: config(), shells: [], lock: { tools: {}, powershellModules: {} }, added: {}, space: await createSpace(root, { kind: "session", project: tmp, tools: [], env: {}, signal }) });
 function signal(): { done: Promise<void>; resolve: () => void } {
   let resolve = () => {};
   const done = new Promise<void>((r) => (resolve = r));

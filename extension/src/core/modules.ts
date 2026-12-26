@@ -45,7 +45,7 @@ interface Demand {
  * space. Returns the entries for winspace.lock.
  */
 export async function installModules(options: ModuleOptions): Promise<Lock["powershellModules"]> {
-  const { space, config, shells, signal, log } = options;
+  const { space, config, shells, signal } = options;
   const shell = shells.find((s) => s.edition === "7") ?? shells[0];
   if (!shell) return {};
   const demands: Demand[] = [];
@@ -54,8 +54,38 @@ export async function installModules(options: ModuleOptions): Promise<Lock["powe
     const manifest = await readManifest(space, shell, options.scripts, path.join(space.project, module), signal ? { signal } : {});
     demands.push(...manifest.required.map((r) => ({ ...r, by: module })));
   }
-  const packages = await new Resolver(options).resolve(demands);
-  const entries: Lock["powershellModules"] = {};
+  return place(await new Resolver(options).resolve(demands), options);
+}
+
+/** Loads one more module into a space that is in use. "lock" names what is already there; nothing of it changes. */
+export async function addModule(options: ModuleOptions, name: string, version: string): Promise<Record<string, LockedDownload>> {
+  const { config, lock } = options;
+  const dependencies = [...config.powershell.dependencies, { name, version, source: { kind: "repository" as const, repository: GALLERY } }];
+  const packages = await new Resolver({ ...options, config: { ...config, powershell: { ...config.powershell, dependencies } } }).resolve([]);
+  const present = new Map(Object.entries(lock.powershellModules).map(([n, e]) => [n.toLowerCase(), e.version]));
+  const news = packages.filter(({ info }) => {
+    const old = present.get(info.id.toLowerCase());
+    if (old !== undefined && compareVersions(old, info.version) !== 0) {
+      throw new WinSpaceError("MODULE_CONFLICT", `${name} ${version} needs ${info.id} ${info.version}, but this space already contains ${old}. Add ${name} to winspace.yaml and renew the space.`);
+    }
+    return old === undefined;
+  });
+  return place(news, options);
+}
+
+/** Stops if the module folder does not contain exactly what the lock file and the project name. */
+export async function checkModules(space: Space, expected: string[]): Promise<void> {
+  const found = new Map((await fs.readdir(space.paths.modules)).map((n) => [n.toLowerCase(), n]));
+  const wanted = new Map(expected.map((n) => [n.toLowerCase(), n]));
+  const missing = [...wanted].filter(([key]) => !found.has(key)).map(([, n]) => n);
+  const more = [...found].filter(([key]) => !wanted.has(key)).map(([, n]) => n);
+  if (missing.length + more.length === 0) return;
+  const parts = [missing.length > 0 && `missing: ${missing.join(", ")}`, more.length > 0 && `not expected: ${more.join(", ")}`].filter(Boolean).join("; ");
+  throw new WinSpaceError("MODULES_DIFFER", `The modules in the space differ from the lock file (${parts}). Another program may have changed the space, for example a virus scanner. Try again.`);
+}
+
+async function place(packages: Package[], { space, signal, log }: ModuleOptions): Promise<Record<string, LockedDownload>> {
+  const entries: Record<string, LockedDownload> = {};
   for (const { info, file, entry } of packages) {
     signal?.throwIfAborted();
     const folder = path.join(space.paths.modules, info.id);

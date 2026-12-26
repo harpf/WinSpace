@@ -14,7 +14,7 @@ export interface GalleryModule {
 }
 
 /** Versions that winspace.yaml accepts, without previews. */
-const STABLE = /^\d+(\.\d+){1,3}$/;
+export const STABLE = /^\d+(\.\d+){1,3}$/;
 const quoted = (text: string) => encodeURIComponent(`'${text.replaceAll("'", "''")}'`);
 
 /** Searches the PowerShell Gallery. Scripts are left out. */

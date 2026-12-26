@@ -24,6 +24,28 @@ param(
     }
     # PowerShell has added the module folders of the computer by now. Only this removes them.
     $env:PSModulePath = $Modules + [IO.Path]::PathSeparator + $SystemModules
+    # These commands would change modules of the computer. The lookup of commands is the only place
+    # that also covers calls from modules, aliases and PowerShellGet\Install-Module. Own functions
+    # and mocks with these names still work. See P02.
+    $names = [Collections.Generic.HashSet[string]]::new([StringComparer]::OrdinalIgnoreCase)
+    foreach ($verb in 'Install', 'Update', 'Uninstall') { foreach ($noun in 'Module', 'Script', 'PSResource', 'Package') { $null = $names.Add("$verb-$noun") } }
+    $sources = 'PowerShellGet', 'Microsoft.PowerShell.PSResourceGet', 'PackageManagement'
+    $hint = 'is blocked in a space, because it would change modules of the computer. '
+    if ($Label) { $hint += 'Use Install-SpaceModule <name> [version] for this space only, or name' } else { $hint += 'Name' }
+    $hint += ' the module under powershell.dependencies in winspace.yaml.'
+    $ExecutionContext.InvokeCommand.PostCommandLookupAction = {
+        [Diagnostics.DebuggerHidden()] param($Name, $Lookup)
+        $found = $Lookup.Command
+        if ($found.CommandType -eq 'Alias') { $found = $found.ResolvedCommand }
+        if ($found -and $names.Contains($found.Name) -and $sources -contains $found.ModuleName) {
+            $Lookup.CommandScriptBlock = [scriptblock]::Create("throw '$($found.Name) $hint'")
+        }
+    }.GetNewClosure()
+    # 5.1 does not have the commands at all, because their module is not part of the space
+    $ExecutionContext.InvokeCommand.CommandNotFoundAction = {
+        [Diagnostics.DebuggerHidden()] param($Name, $Lookup)
+        if ($names.Contains($Name)) { $Lookup.CommandScriptBlock = [scriptblock]::Create("throw '$Name $hint'") }
+    }.GetNewClosure()
     if ($Load) {
         # 5.1 would find the commands of every module of Windows, also of those that are not in
         # PSModulePath. Without automatic loading only what is loaded here exists. See P16.
@@ -37,6 +59,34 @@ param(
             # The history itself is in the space.
             $edit = [IO.Path]::Combine($env:ProgramFiles, 'WindowsPowerShell', 'Modules', 'PSReadLine', '2.0.0', 'PSReadLine.psd1')
             if (Test-Path -LiteralPath $edit) { Import-Module $edit -Global -ErrorAction SilentlyContinue }
+        }
+        function global:Install-SpaceModule {
+            <#
+            .SYNOPSIS
+            Loads a module from the PowerShell Gallery into this space. The next space does not have it.
+            #>
+            [CmdletBinding()]
+            param([Parameter(Mandatory, Position = 0)][string] $Name, [Parameter(Position = 1)][Alias('RequiredVersion')][string] $Version)
+            $ErrorActionPreference = 'Stop'
+            $file = [IO.Path]::Combine($env:WINSPACE, 'requests', [guid]::NewGuid().ToString('N'))
+            [IO.File]::WriteAllText("$file.new", (ConvertTo-Json @{ name = $Name; version = $Version }))
+            [IO.File]::Move("$file.new", "$file.json")
+            Write-Host "Loading $Name ..."
+            # WinSpace removes the request when it begins to work on it
+            $limit = [DateTime]::UtcNow.AddSeconds(30)
+            while (-not [IO.File]::Exists("$file.answer")) {
+                if ([DateTime]::UtcNow -gt $limit -and [IO.File]::Exists("$file.json")) {
+                    [IO.File]::Delete("$file.json")
+                    throw 'WinSpace does not answer. Is the space still running in VS Code?'
+                }
+                Start-Sleep -Milliseconds 200
+            }
+            $answer = [IO.File]::ReadAllText("$file.answer") | ConvertFrom-Json
+            [IO.File]::Delete("$file.answer")
+            if ($answer.PSObject.Properties['error']) { throw $answer.error }
+            Import-Module $Name -Global
+            foreach ($m in $answer.modules) { Write-Host "$($m.name) $($m.version)" }
+            Write-Host 'Only in this space. To keep it, name it under powershell.dependencies in winspace.yaml.'
         }
         ${function:global:prompt} = [scriptblock]::Create("'[Space $Label] ' + `$PWD.ProviderPath + '> '")
     }

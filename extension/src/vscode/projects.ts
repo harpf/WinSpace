@@ -5,6 +5,7 @@ import { WinSpaceError } from "../core/errors.ts";
 import { onEndRequest } from "../core/inventory.ts";
 import type { HttpClient } from "../core/http.ts";
 import type { CompanyRules } from "../core/rules.ts";
+import { moduleHandler, serveModuleRequests } from "../core/moduleRequests.ts";
 import { prepareSpace, type Prepared } from "../core/prepare.ts";
 import { BASE, listProfiles, loadConfig, profileFile, profileOf, rememberProject } from "../core/profiles.ts";
 import type { ScriptFolder } from "../core/powershell.ts";
@@ -62,10 +63,17 @@ export class Project {
       const { root, scripts, http, rules, log } = this.#context;
       const say = (text: string) => log.info(`[${this.#name(profile)}] ${text}`);
       let stopWaiting = () => {};
+      let served: { id: string; stop: () => void } | undefined;
       const created: Session = (session = new Session(
         (control) => prepareSpace({ project: this.folder.uri.fsPath, profile, root, scripts, http, readRules: () => rules.read(), log: say }, control),
         (state) => {
-          const space = created.prepared?.space;
+          const { prepared } = created;
+          const space = prepared?.space;
+          // Stays the same when a ready space becomes outdated, so that a request is not cut off
+          if (served?.id !== space?.id) {
+            served?.stop();
+            served = prepared && { id: prepared.space.id, stop: serveModuleRequests(prepared.space.paths.root, moduleHandler({ prepared, scripts, http, readRules: () => rules.read(), log: say })) };
+          }
           if (state.kind === "ready" || state.kind === "outdated") {
             stopWaiting();
             if (space) stopWaiting = onEndRequest(space.paths.root, () => {

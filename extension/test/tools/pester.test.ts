@@ -64,3 +64,32 @@ for (const version of ["5.1", "7.6.11"]) {
     }
   });
 }
+
+for (const version of ["5.1", "7.6.11"]) {
+  it(`tests in PowerShell ${version} cannot install modules, but can mock the command`, { skip: process.platform !== "win32" }, async () => {
+    const tmp = await fs.realpath(await fs.mkdtemp(path.join(tmpdir(), "ws ä-")));
+    try {
+      const project = path.join(tmp, "project");
+      await fs.mkdir(path.join(project, "App"), { recursive: true });
+      await fs.writeFile(path.join(project, "winspace.yaml"), `version: 1\nname: x\ntools:\n  powershell: ["5.1", "7.6.11"]\npowershell:\n  module: App/App.psm1\n  dependencies:\n    Pester: "${pester}"\n    PowerShellGet: "2.2.5"\n`);
+      await fs.writeFile(path.join(project, "App", "App.psm1"), "function Install-Need { Install-Module Need -Force }\n");
+      const file = path.join(project, "A.Tests.ps1");
+      await fs.writeFile(file, `BeforeAll { Import-Module App; Import-Module PowerShellGet }
+Describe 'A' {
+  It 'is blocked' { { Install-Module Need } | Should -Throw '*blocked in a space*dependencies*' }
+  It 'is blocked in the module' { { Install-Need } | Should -Throw '*blocked in a space*' }
+  It 'can be replaced' {
+    Mock Install-Module { } -ModuleName App -ParameterFilter { $Name -eq 'Need' }
+    Install-Need
+    Should -Invoke Install-Module -ModuleName App -Times 1 -Exactly -ParameterFilter { $Force }
+  }
+  It 'has no Install-SpaceModule' { Get-Command Install-SpaceModule -ErrorAction SilentlyContinue | Should -BeNullOrEmpty }
+}`);
+      const report = await runPester({ project, profile: "", root: path.join(tmp, "root"), scripts, http: new HttpClient(), readRules: () => Promise.resolve({}), log: console.log, version, files: [file] },
+        { signal: new AbortController().signal, onOutput: () => undefined, onStep: () => undefined });
+      assert.deepEqual([report.errors, report.tests.length, report.tests.filter((t) => t.result !== "passed")], [[], 4, []]);
+    } finally {
+      await fs.rm(tmp, { recursive: true, force: true, maxRetries: 20 });
+    }
+  });
+}
