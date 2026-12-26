@@ -68,3 +68,4 @@ sequenceDiagram
 
 Through Remote-SSH or Remote Tunnels nothing changes: the extension host, the
 folder and all processes are on the server. Only the window is on the client.
+[Working on a server](remote.md) describes what happens when the connection ends.

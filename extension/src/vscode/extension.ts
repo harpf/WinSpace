@@ -145,6 +145,14 @@ export function activate(context: vscode.ExtensionContext): Api {
     },
     delete: async (entry) => {
       if (entry?.kind !== "profile" && entry?.kind !== "template") return;
+      if (vscode.env.remoteName !== undefined) {
+        // VS Code has a recycle bin only for files of the computer where its window runs
+        const file = entry.kind === "profile" ? entry.project.file(entry.profile) : vscode.Uri.file(path.join(templateFolder(root), `${entry.template}.yaml`));
+        const showIt = entry.kind === "profile" ? "Show File" : "Open Folder";
+        const picked = await vscode.window.showInformationMessage(`WinSpace deletes your files only to the recycle bin, and there is none through a remote connection. Delete ${path.basename(file.fsPath)} yourself in the Explorer view.`, showIt);
+        if (picked === showIt) await (entry.kind === "profile" ? vscode.commands.executeCommand("revealInExplorer", file) : openTemplates(root));
+        return;
+      }
       const sure = "Move to Recycle Bin";
       const text = entry.kind === "profile" ? `Delete the profile ${entry.profile}? Its space ends and its terminals are closed.` : `Delete the template ${entry.template}? Projects that used it stay as they are.`;
       if ((await vscode.window.showWarningMessage(text, { modal: true }, sure)) !== sure) return;
@@ -174,10 +182,7 @@ export function activate(context: vscode.ExtensionContext): Api {
       const profile = exists ? await askName("Name of the profile in this project", template) : BASE;
       if (profile !== undefined) await show(await useTemplate(root, template, folder.uri.fsPath, profile));
     },
-    openTemplates: async () => {
-      await fs.mkdir(templateFolder(root), { recursive: true });
-      await vscode.commands.executeCommand("revealFileInOS", vscode.Uri.file(templateFolder(root)));
-    },
+    openTemplates: () => openTemplates(root),
     openProject: (entry) => openFolder(entry, false),
     openProjectInNewWindow: (entry) => openFolder(entry, true),
     forgetProject: async (entry) => {
@@ -277,6 +282,8 @@ export function activate(context: vscode.ExtensionContext): Api {
       },
     }),
   );
+  const orphans = terminals.closeForeign();
+  if (orphans > 0) log.info(`${orphans} terminals of a space without owner were closed`);
   void cleanLeftovers(root).then(
     ({ removed, left }) => {
       if (removed.length + left.length > 0) log.info(`Leftovers: ${removed.length} removed, ${left.length} still in use`);
@@ -292,6 +299,14 @@ export function activate(context: vscode.ExtensionContext): Api {
 /** VS Code waits only a few seconds. What is not finished then is removed at the next start. */
 export async function deactivate(): Promise<void> {
   await Promise.all([projects?.stopAll(), tests?.stopAll()]);
+}
+
+/** In the file explorer of Windows, or in a new window if this one runs on another computer. */
+async function openTemplates(root: string): Promise<void> {
+  const folder = vscode.Uri.file(templateFolder(root));
+  await fs.mkdir(folder.fsPath, { recursive: true });
+  if (vscode.env.remoteName === undefined) await vscode.commands.executeCommand("revealFileInOS", folder);
+  else await vscode.commands.executeCommand("vscode.openFolder", folder, { forceNewWindow: true });
 }
 
 async function openFolder(entry: Entry | undefined, forceNewWindow: boolean): Promise<void> {

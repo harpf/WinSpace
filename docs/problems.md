@@ -21,8 +21,8 @@ and what was decided. Read it before working on the affected part.
 | [P02](#p02-install-module-in-tests-writes-to-the-user-profile) | `Install-Module` in tests writes to the user profile | open | expected | 1.15 |
 | [P03](#p03-first-unknown-command-is-slow) | First unknown command is slow | accepted | confirmed | 1.10 |
 | [P04](#p04-start-time-with-active-defender-is-unknown) | Start time with active Defender is unknown | open | confirmed | 0.4 |
-| [P05](#p05-windows-11-and-remote-connections-are-untested) | Windows 11 and remote connections are untested | open | confirmed | 0.4, 1.13 |
-| [P06](#p06-shares-through-ssh-or-a-tunnel) | Shares through SSH or a tunnel | open | expected | 1.13, 1.17 |
+| [P05](#p05-windows-11-and-real-remote-connections-are-untested) | Windows 11 and real remote connections are untested | open | confirmed | 0.4 |
+| [P06](#p06-shares-through-ssh-or-a-tunnel) | Shares through SSH or a tunnel | open | expected | 1.17 |
 | [P07](#p07-debugger-in-a-space) | Debugger in a space | open | expected | 3.1 |
 | [P08](#p08-no-published-checksum-for-some-downloads) | No published checksum for some downloads | open | expected | 1.18, 2.1 |
 | [P20](#p20-programs-that-detach-themselves-survive) | Programs that detach themselves survive | open | expected | 1.9 |
@@ -30,6 +30,9 @@ and what was decided. Read it before working on the affected part.
 | [P22](#p22-51-terminal-without-psreadline) | 5.1 terminal without PSReadLine | solved | confirmed | 1.10 |
 | [P23](#p23-parallel-spaces-share-the-project-folder) | Parallel spaces share the project folder | open | expected | 2.2, 2.3 |
 | [P24](#p24-test-runs-miss-the-time-target-slightly) | Test runs miss the time target slightly | open | confirmed | 0.5 |
+| [P25](#p25-closed-terminals-keep-running-on-a-server) | Closed terminals keep running on a server | solved | confirmed | 1.13 |
+| [P26](#p26-no-recycle-bin-through-a-connection) | No recycle bin through a connection | accepted | confirmed | 1.13 |
+| [P27](#p27-normal-terminal-after-reloading) | Normal terminal after reloading | open | confirmed | |
 | [P09](#p09-registry-programdata-and-gac-are-shared) | Registry, `ProgramData` and GAC are shared | accepted | expected | |
 | [P10](#p10-some-user-folders-stay-real) | Some user folders stay real | accepted | confirmed | |
 | [P11](#p11-other-extensions-run-outside-the-space) | Other extensions run outside the space | accepted | expected | 3.4 |
@@ -90,20 +93,21 @@ Solved in M1 except for one folder.
 - **Cause:** real-time protection is off on the GitHub runners.
 - **Next step:** manual test, then decision in 0.5.
 
-### P05 Windows 11 and remote connections are untested
+### P05 Windows 11 and real remote connections are untested
 
-- **Effect:** WinSpace may behave differently there, especially after a lost
-  connection.
-- **Cause:** automatic tests run on Windows Server. The new extension is tested there
-  in VS Code too, but only locally, not through a remote connection.
-- **Next step:** [manual test](m0-manual-test.md).
+- **Effect:** WinSpace may behave differently there.
+- **Cause:** automatic tests run on Windows Server. Since 1.13 they use the VS Code server that
+  Remote-SSH and tunnels use too, but with a browser on the same machine. The connection
+  itself, logging in through SSH and other user rights are not part of it.
+- **Next step:** [checklist](remote.md#checklist).
 
 ### P06 Shares through SSH or a tunnel
 
 - **Effect:** a module or repository on a second server may not be reachable,
   although it works when working directly on the machine.
 - **Cause:** Windows does not pass some logins on to a further server.
-- **Next step:** test with SSH and tunnel, give a clear message.
+- **State:** not examined in 1.13, because shares are not supported yet.
+- **Next step:** test with SSH and tunnel in 1.17, give a clear message.
 
 ### P07 Debugger in a space
 
@@ -250,3 +254,32 @@ the next Windows release brings PowerShell 7 as the upgrade for 5.1; versions up
 - **Cause:** not examined in detail. For 7, unpacking takes 1 to 2 s; loading packages takes
   0.4 to 0.7 s. The rest is the start of PowerShell, reading the manifest and Pester.
 - **Next step:** decide in 0.5 whether the target changes or the start is examined further.
+
+### P25 Closed terminals keep running on a server
+
+- **Effect:** after reloading a remote window, the old space stayed and its PowerShell kept
+  running.
+- **Cause:** VS Code reports the terminal as closed when the window goes away, but its server
+  keeps the process. WinSpace forgot the process with that report and did not end it. In a
+  local window VS Code ends it itself, so the integration test did not notice.
+- **Solution:** WinSpace ends such processes with the space until they have really ended. After
+  a crash of the extensions, it closes the terminals of the old space before it deletes it.
+  `npm run test:remote` covers both on Server 2022 and 2025.
+
+### P26 No recycle bin through a connection
+
+- **Effect:** profiles and templates cannot be deleted with WinSpace in a remote window.
+- **Cause:** the VS Code server does not offer a recycle bin. WinSpace deletes files of the user
+  only there (decision 18c).
+- **Behavior:** WinSpace says so and shows the file. "Open Folder with Templates" had a similar
+  problem, because the command for the file explorer does not exist in a browser; it opens a new
+  window instead.
+
+### P27 Normal terminal after reloading
+
+- **Effect:** if the terminal panel was open, a normal terminal without the space appears after
+  a reload. It can be mistaken for one of the space.
+- **Cause:** VS Code fills an empty terminal panel with its default terminal. Seen in the VS Code
+  server; not examined in a local window.
+- **Next step:** consider opening a terminal of the space instead. The name `Space ...` and the
+  prompt show the difference.

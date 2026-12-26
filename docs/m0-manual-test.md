@@ -1,5 +1,8 @@
 # Manual test for M0 (work package 0.4)
 
+The [checklist in "Working on a server"](remote.md#checklist) uses the new extension and answers
+the same questions. Use that one; this page stays only until the prototype is removed.
+
 Uses the prototype, whose messages are in German. Use a test server, not a
 production system. Repeat the steps for each row of the result table.
 

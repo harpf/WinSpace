@@ -70,7 +70,8 @@ A space is a folder and a set of environment variables, not a virtual machine.
 ## Platforms
 
 Windows 11 and Windows Server 2022 and 2025, x64. On servers, work directly on the
-machine or connect through VS Code Remote-SSH or Remote Tunnels.
+machine or connect through VS Code Remote-SSH or Remote Tunnels, see
+[Working on a server](docs/remote.md).
 
 ## Not a security sandbox
 

@@ -4,6 +4,7 @@
 | --- | --- | --- |
 | [Configuration reference](configuration.md) | users | All entries of `winspace.yaml`, examples, settings, error messages |
 | [How a space works](how-a-space-works.md) | users, developers | Diagrams: when processes start, what is separated |
+| [Working on a server](remote.md) | users, testers | Remote-SSH, tunnels and browser: what happens to a space, differences, checklist |
 | [Problem log](problems.md) | users, developers | Known limits, solved problems and their causes |
 | [Development guide](development.md) | developers | Structure of the code, commands, tests |
 | [Technical plan](technical-plan.md) | developers | Decisions, architecture, formats, safety |
