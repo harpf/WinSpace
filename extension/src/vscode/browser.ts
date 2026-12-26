@@ -1,5 +1,6 @@
 import * as path from "node:path";
 import * as vscode from "vscode";
+import type { CompanyTemplates } from "../core/companyTemplates.ts";
 import type { Config } from "../core/config.ts";
 import { formatSize, takeInventory, type ArchiveInfo, type SpaceInfo } from "../core/inventory.ts";
 import { BASE, listProjects, listTemplates, templateFolder, type KnownProject } from "../core/profiles.ts";
@@ -11,7 +12,9 @@ export type Entry =
   | { kind: "profile"; project: Project; profile: string }
   | { kind: "detail"; project: Project; profile: string; label: string; description: string; icon: string; module?: boolean }
   | { kind: "known"; known: KnownProject }
-  | { kind: "template"; template: string }
+  /** With "company": from the folder of the company, only to read. */
+  | { kind: "template"; template: string; company?: string }
+  | { kind: "problem"; label: string; text: string }
   | { kind: "group"; label: string; description: string; context: string; children: Entry[] }
   | { kind: "space"; space: SpaceInfo }
   | { kind: "archive"; archive: ArchiveInfo };
@@ -95,9 +98,20 @@ function describeEntry(entry: Entry): vscode.TreeItem {
     }
     case "template": {
       const item = new vscode.TreeItem(entry.template, None);
-      item.iconPath = new vscode.ThemeIcon("file");
-      item.contextValue = "template";
-      item.command = { command: "winspace.editTemplate", title: "Edit", arguments: [entry] };
+      const { company } = entry;
+      item.iconPath = new vscode.ThemeIcon(company === undefined ? "file" : "organization");
+      item.contextValue = company === undefined ? "template" : "company-template";
+      item.command = company === undefined ? { command: "winspace.editTemplate", title: "Edit", arguments: [entry] } : { command: "winspace.viewTemplate", title: "View", arguments: [entry] };
+      if (company !== undefined) {
+        item.description = "company · read-only";
+        item.tooltip = path.join(company, `${entry.template}.yaml`);
+      }
+      return item;
+    }
+    case "problem": {
+      const item = new vscode.TreeItem(entry.label, None);
+      item.iconPath = new vscode.ThemeIcon("warning");
+      item.description = item.tooltip = entry.text;
       return item;
     }
     case "group": {
@@ -160,12 +174,13 @@ async function profileDetails(project: Project, profile: string): Promise<Entry[
 export class Browser implements vscode.Disposable {
   readonly profiles: vscode.TreeDataProvider<Entry>;
   readonly storage: vscode.TreeDataProvider<Entry>;
+  readonly templates: vscode.TreeDataProvider<Entry>;
   readonly #trees: Tree[];
   readonly #storage: Tree;
   #timer: NodeJS.Timeout | undefined;
   readonly #disposables: vscode.Disposable[];
 
-  constructor(root: string, projects: () => Projects) {
+  constructor(root: string, projects: () => Projects, company: CompanyTemplates) {
     const profiles = new Tree(async (parent) => {
       if (parent?.kind === "profile") return profileDetails(parent.project, parent.profile);
       const { all } = projects();
@@ -174,19 +189,31 @@ export class Browser implements vscode.Disposable {
       return project?.profiles.map((profile) => ({ kind: "profile", project, profile })) ?? [];
     });
     const known = new Tree(async () => (await listProjects(root)).map((k) => ({ kind: "known", known: k })));
-    const templates = new Tree(async () => (await listTemplates(root)).map((template) => ({ kind: "template", template })));
+    const templates = new Tree(async (): Promise<Entry[]> => {
+      const { folder, names, problem } = company.current;
+      return [
+        ...(problem === undefined ? [] : [{ kind: "problem", label: "Templates of the company", text: problem } satisfies Entry]),
+        ...(folder === undefined ? [] : names.map((template): Entry => ({ kind: "template", template, company: folder }))),
+        ...(await listTemplates(root)).map((template): Entry => ({ kind: "template", template })),
+      ];
+    });
+    company.onChange(() => templates.refresh());
+    const templateView = vscode.window.createTreeView("winspace.templates", { treeDataProvider: templates });
     const storage = new Tree(async (parent) => (parent?.kind === "group" ? parent.children : storageEntries(root)));
     // Templates can also be added and deleted in the Explorer of Windows
     const watcher = vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(vscode.Uri.file(templateFolder(root)), "*.yaml"));
     this.profiles = profiles;
     this.storage = storage;
+    this.templates = templates;
     this.#trees = [profiles, known, templates];
     this.#storage = storage;
     this.#disposables = [
       watcher, watcher.onDidCreate(() => templates.refresh()), watcher.onDidDelete(() => templates.refresh()),
       vscode.window.registerTreeDataProvider("winspace.profiles", profiles),
       vscode.window.registerTreeDataProvider("winspace.projects", known),
-      vscode.window.registerTreeDataProvider("winspace.templates", templates),
+      templateView,
+      // A share cannot be watched reliably
+      templateView.onDidChangeVisibility(({ visible }) => visible && void company.refresh()),
       vscode.window.registerTreeDataProvider("winspace.storage", storage),
     ];
   }

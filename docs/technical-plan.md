@@ -89,6 +89,7 @@ outside the scope.
 | 16 | Accepted | A project can have profiles: `winspace.<name>.yaml` with only the differences to `winspace.yaml`. | Requested by the project owner. |
 | 16a | Accepted | Each profile has its own lock file. It starts with the entries of `winspace.lock`. | Profiles use different versions at the same time and must not remove each other's entries. |
 | 16b | Accepted | Personal templates and the list of known projects are on the computer. Templates are copied into a project, not linked. | A project must stay complete without the computer of one person. |
+| 16c | Accepted | Templates of a company come from a folder that the rule `TemplateFolder` names. WinSpace only reads there and copies them like personal ones. | An administrator maintains them at one place; users cannot change them by mistake. |
 | 17 | Accepted | Only the newest generation of Pester is supported, at the moment 6.x. Others are an error in `winspace.yaml`. A new version of WinSpace replaces the generation when a newer one appears. | Requested by the project owner. The exact version stays pinned (decision 9); the generator fills in the newest one. |
 | 18 | Accepted | Administration and more functions in VS Code come before the remote package 1.13. | Requested by the project owner. |
 | 18a | Accepted | Views, forms and dialogs only edit `winspace.yaml` and profiles. They store no settings of their own. | The files stay the only source and can be shared. |
@@ -620,6 +621,7 @@ the documentation and for tests.
 | `MODULE_NOT_LISTED` | A dependency is missing in the configuration | Name it with its version, offer to add it |
 | `MODULES_DIFFER` | The module folder is not what the lock file names | Name missing and additional modules |
 | `MODULE_VERSION_MISMATCH` | Folder contains another version than configured | Show both versions |
+| `TEMPLATE_UNAVAILABLE` | Folder with templates of the company cannot be read | Show the reason; spaces start without it |
 | `REPOSITORY_LOGIN` | Login missing or rejected | Ask again, offer to delete the stored login |
 | `DOWNLOAD_FAILED` | Network, proxy, HTTP error | Retry twice, then stop |
 | `VERSION_NOT_FOUND` | Tool or module does not exist in this version | Name version, source and who needs it |

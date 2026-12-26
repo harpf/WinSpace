@@ -17,7 +17,7 @@ session and test run in a clean space. No WSL, no Docker, no admin rights.
 > | Form for `winspace.yaml` and profiles, beside the text | works, tested on Windows Server 2022 and 2025 |
 > | Suggestions and explanations while writing `winspace.yaml` | works, tested on Windows Server 2022 and 2025 |
 > | Managing modules, spaces and storage in the side bar | works, tested on Windows Server 2022 and 2025 |
-> | [Rules for companies](docs/company-rules.md): allowed modules, mirrors | works, tested on Windows Server 2022 and 2025; group policy template not tested |
+> | [Rules for companies](docs/company-rules.md): allowed modules, mirrors, shared templates | works, tested on Windows Server 2022 and 2025; group policy template not tested |
 > | Own module sources: folders, NuGet v2 and v3, with login | works, tested on Windows Server 2022 and 2025; private feeds of real services not tested |
 > | Node, Python, Git | planned (M2) |
 > | Debugger | planned (M3) |

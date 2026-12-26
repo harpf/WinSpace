@@ -19,6 +19,8 @@
       <string id="AllowModulesFromPath_Help">Disabled: WinSpace starts no project whose winspace.yaml names a module with "path", that is a folder or network share. Enabled or not configured: this is allowed. The lists of allowed and blocked modules also apply to these modules.</string>
       <string id="AllowedRepositories">Allowed PowerShell repositories</string>
       <string id="AllowedRepositories_Help">One address per line: a web address, a share or a complete path, * stands for any characters, for example https://pkgs.dev.azure.com/company/*. PSGallery stands for the PowerShell Gallery and must be in the list if it may be used. Modules come only from these repositories.</string>
+      <string id="TemplateFolder">Folder with templates</string>
+      <string id="TemplateFolder_Help">A share such as \\server\templates, or a complete path. Its files name.yaml appear in WinSpace as templates that users can copy into projects but not change. Users need the right to read, and only administrators should have the right to write.</string>
       <string id="ContactText">Text below messages about rules</string>
       <string id="ContactText_Help">For example: Questions: it@example.com</string>
     </stringTable>
@@ -29,6 +31,7 @@
       <presentation id="BlockedModules"><multiTextBox refId="BlockedModules">Modules:</multiTextBox></presentation>
       <presentation id="MinimumPowerShell"><textBox refId="MinimumPowerShell"><label>Version:</label></textBox></presentation>
       <presentation id="AllowedRepositories"><multiTextBox refId="AllowedRepositories">Addresses:</multiTextBox></presentation>
+      <presentation id="TemplateFolder"><textBox refId="TemplateFolder"><label>Folder:</label></textBox></presentation>
       <presentation id="ContactText"><textBox refId="ContactText"><label>Text:</label></textBox></presentation>
     </presentationTable>
   </resources>

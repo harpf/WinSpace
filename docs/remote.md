@@ -40,7 +40,7 @@ and end the space under "Spaces and Storage".
   (`vscode-cdn.net`). If that is blocked, use the text view.
 - **Shares:** a module on a network share can be missing through SSH or a tunnel although it works
   at the server itself, because Windows does not pass every login on. Copy the module to the server
-  in this case. See P06 in the [problem log](problems.md).
+  in this case. The same can happen to the [templates of a company](company-rules.md#templates). See P06 in the [problem log](problems.md).
 - **Logins for repositories:** VS Code keeps its secret storage on the side of the client, not on the
   server. From another computer or browser, WinSpace asks again. In a browser, "Delete Stored Login" is
   recommended on computers that you share with others.

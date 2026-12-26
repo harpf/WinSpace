@@ -2,7 +2,7 @@
   "name": "winspace",
   "displayName": "WinSpace",
   "description": "Fresh, disposable development environments for Windows, defined in YAML. No WSL, no Docker, no admin rights.",
-  "version": "0.19.0",
+  "version": "0.20.0",
   "publisher": "harpf",
   "license": "MIT",
   "repository": {
@@ -117,6 +117,18 @@
         "title": "Edit Template",
         "category": "WinSpace",
         "icon": "$(edit)"
+      },
+      {
+        "command": "winspace.viewTemplate",
+        "title": "View Template of the Company",
+        "category": "WinSpace",
+        "icon": "$(open-preview)"
+      },
+      {
+        "command": "winspace.refreshTemplates",
+        "title": "Refresh Templates",
+        "category": "WinSpace",
+        "icon": "$(refresh)"
       },
       {
         "command": "winspace.openTemplates",
@@ -307,7 +319,7 @@
         },
         {
           "id": "winspace.templates",
-          "name": "Templates on This Computer",
+          "name": "Templates",
           "icon": "$(file)"
         },
         {
@@ -343,6 +355,11 @@
           "command": "winspace.openTemplates",
           "when": "view == winspace.templates",
           "group": "navigation@1"
+        },
+        {
+          "command": "winspace.refreshTemplates",
+          "when": "view == winspace.templates",
+          "group": "navigation@2"
         },
         {
           "command": "winspace.cleanUp",
@@ -545,6 +562,31 @@
           "command": "winspace.delete",
           "when": "view == winspace.templates && viewItem == template",
           "group": "5_manage@3"
+        },
+        {
+          "command": "winspace.useTemplate",
+          "when": "view == winspace.templates && viewItem == company-template",
+          "group": "inline@1"
+        },
+        {
+          "command": "winspace.viewTemplate",
+          "when": "view == winspace.templates && viewItem == company-template",
+          "group": "inline@2"
+        },
+        {
+          "command": "winspace.useTemplate",
+          "when": "view == winspace.templates && viewItem == company-template",
+          "group": "1_use@1"
+        },
+        {
+          "command": "winspace.viewTemplate",
+          "when": "view == winspace.templates && viewItem == company-template",
+          "group": "1_use@2"
+        },
+        {
+          "command": "winspace.duplicate",
+          "when": "view == winspace.templates && viewItem == company-template",
+          "group": "5_manage@1"
         },
         {
           "command": "winspace.openForm",

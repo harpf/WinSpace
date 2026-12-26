@@ -82,7 +82,10 @@ export async function run(): Promise<void> {
     await pesterOfProfile(project, tests, step);
     await administration(project, browser, modules, step);
     await manage(project, browser, step);
-    if (canSetRules) await companyRules(project, uri, step);
+    if (canSetRules) {
+      await companyRules(project, uri, step);
+      await companyTemplates(project, browser, root, step);
+    }
   }
   else {
     // Without Windows PowerShell there is no space, but a clear message
@@ -458,6 +461,61 @@ async function formAndText(document: vscode.TextDocument, form: FormEditor, step
   await until("the text is back", () => input() instanceof vscode.TabInputText);
   await document.save();
   step("form and text change the same file");
+}
+
+/** The folder is reached through a share of this computer. */
+async function companyTemplates(project: Project, browser: Browser, root: string, step: (text: string) => void): Promise<void> {
+  const folder = path.join(path.dirname(root), "Company Templates");
+  const share = folder.replace(/^([A-Za-z]):/, "\\\\localhost\\$1$$");
+  const text = "# Made by IT\nversion: 1\ntools:\n  powershell: [\"5.1\"]\n";
+  await fs.mkdir(folder);
+  await fs.writeFile(path.join(folder, "standard.yaml"), text);
+  const run = (command: string, ...args: unknown[]) => vscode.commands.executeCommand(`winspace.${command}`, ...args);
+  const shown = async () => ((await browser.templates.getChildren()) ?? []).filter((e) => e.kind === "problem" || (e.kind === "template" && e.company !== undefined));
+  /** Confirms the name that the input box proposes. */
+  const confirm = async (command: string, entry: Entry, file: string) => {
+    const done = run(command, entry);
+    await until(`${command} creates ${file}`, async () => {
+      await vscode.commands.executeCommand("workbench.action.acceptSelectedQuickOpenItem");
+      return existsSync(file);
+    });
+    await done;
+  };
+  await withRules({ TemplateFolder: share }, async () => {
+    await run("refreshTemplates");
+    const [entry, more] = await shown();
+    assert.ok(entry && !more);
+    const item = await browser.templates.getTreeItem(entry);
+    assert.deepEqual([item.label, item.contextValue, item.tooltip], ["standard", "company-template", path.join(share, "standard.yaml")]);
+
+    await run("viewTemplate", entry);
+    const document = vscode.window.activeTextEditor?.document;
+    assert.deepEqual([document?.uri.scheme, document?.languageId === "yaml", document?.getText().replaceAll("\r\n", "\n")], ["winspace-company", true, text]);
+    await vscode.commands.executeCommand("type", { text: "x" });
+    assert.equal(document?.getText().replaceAll("\r\n", "\n"), text, "the template must not be editable");
+    for (const command of ["editTemplate", "rename", "delete"]) await run(command, entry);
+    assert.deepEqual(await fs.readdir(folder), ["standard.yaml"]);
+
+    const [profile, own] = [project.file("standard").fsPath, path.join(root, "templates", "standard.yaml")];
+    await confirm("useTemplate", entry, profile);
+    await until("the profile exists", () => project.profiles.includes("standard"));
+    assert.deepEqual((await project.config("standard")).config?.tools.powershell, ["5.1"]);
+    assert.match(await fs.readFile(profile, "utf8"), /# Made by IT/);
+    await confirm("duplicate", entry, own);
+    assert.equal(await fs.readFile(own, "utf8"), text);
+    await fs.rm(profile);
+    await fs.rm(own);
+    step("templates of a company can be viewed, used and copied, but not changed");
+
+    await fs.rename(folder, `${folder} 2`);
+    await run("refreshTemplates");
+    assert.deepEqual((await shown()).map((e) => e.kind), ["problem"]);
+    await project.renew("");
+    assert.equal(project.session("").state.kind, "ready");
+    step("a missing folder with templates is shown and stops no space");
+  });
+  await run("refreshTemplates");
+  assert.deepEqual(await shown(), []);
 }
 
 async function companyRules(project: Project, uri: vscode.Uri, step: (text: string) => void): Promise<void> {

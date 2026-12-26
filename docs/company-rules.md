@@ -3,10 +3,10 @@
 An administrator can define for a computer what WinSpace may load. Users do not need this page;
 without rules, WinSpace works as described in the [configuration reference](configuration.md).
 
-**State:** built in package 1.29 and tested on Windows Server 2022 and 2025 by writing to the
+**State:** built in packages 1.29 and 1.30 and tested on Windows Server 2022 and 2025 by writing to the
 registry. **Not tested:** the template in the group policy editor, a real domain and Intune.
 
-Contents: [Setting rules](#setting-rules) · [Rules](#rules) · [Mirrors](#mirrors) · [Effect](#effect) ·
+Contents: [Setting rules](#setting-rules) · [Rules](#rules) · [Mirrors](#mirrors) · [Templates](#templates) · [Effect](#effect) ·
 [Limits](#what-the-rules-cannot-do) · [Decisions](#decisions)
 
 ## Setting rules
@@ -40,6 +40,7 @@ Remove-Item $key   # removes all rules again
 | `MinimumPowerShell` | `7.6.0` | Older versions of PowerShell 7 are refused. 5.1 is not affected. |
 | `AllowedRepositories` | `PSGallery`, `https://pkgs.example.com/org/*` | Modules come only from these repositories. `PSGallery` stands for the PowerShell Gallery and must be in the list if it may be used. |
 | `AllowModulesFromPath` | `false` | No modules with a `path` in `winspace.yaml`, that is from a folder or share. Without the rule they are allowed. |
+| `TemplateFolder` | `\\server\winspace-templates` | Shows the templates in this folder to all users, see [templates](#templates) |
 | `ContactText` | `Questions: it@example.com` | Appears below every message about a rule |
 
 Lists are texts with several lines (`REG_MULTI_SZ`) or one text separated by commas. `*` stands
@@ -65,6 +66,27 @@ ask it for suggestions either.
 - The lock file keeps the public address, so that a project works inside and outside the
   company. The checksum is compared in both cases, so the mirror must offer the same files.
 
+## Templates
+
+`TemplateFolder` names a folder with templates for `winspace.yaml` and profiles, for example with the
+approved versions and the internal repository.
+
+- Each file `name.yaml` directly in the folder is a template. The name has up to 40 letters,
+  digits, `_` and `-`. Other files and subfolders are ignored.
+- To make a template, save a profile with "Save as Template" and copy the file from "Open Folder with
+  Templates" into the folder.
+- **Users** see the templates in the list "Templates" with the note "company". They can view them, use
+  them in a project or copy them to their own templates, but not change, rename or delete them.
+- **A project gets a copy.** Later changes of the template do not reach existing projects.
+- **Rights:** give users only the right to read. WinSpace never writes there, but other programs
+  could. Whoever may write there decides what new projects of all users load.
+- The rule is a share or a complete path. Drive letters of network drives often do not exist
+  through SSH or a tunnel, so prefer `\\server\folder`.
+- **Without the folder** everything else works. The list and "Check System" name the reason. WinSpace waits
+  at most 10 seconds, and never while a space starts.
+- The list is read when the view opens and with "Refresh Templates".
+- A template does not bypass other rules. If it names a blocked module, the space does not start.
+
 ## Effect
 
 - **Before downloading.** Every module is checked before it is loaded, also those that another
@@ -77,7 +99,8 @@ ask it for suggestions either.
 - **Visible.** "Check System" lists the active rules.
 - **Safe in case of mistakes.** If a rule cannot be read or understood, WinSpace does not start
   spaces and names the rule. This includes unknown names, for example a rule that only a newer
-  version of WinSpace knows. The error code is `RULES_INVALID`.
+  version of WinSpace knows. The error code is `RULES_INVALID`. So update WinSpace on all computers
+  before you set a new rule. `TemplateFolder` needs WinSpace 0.20.0. If only its folder cannot be reached, spaces start.
 - **When.** Rules are read at every start of a space. A running space is not ended.
 
 ## What the rules cannot do
@@ -99,4 +122,4 @@ Agreed with the project owner on 2026-12-26:
 | B | Which rules come first? | The six from package 1.29. `AllowModulesFromPath` followed with 1.17, `AllowedRepositories` with 1.18. |
 | C | What happens with an unreadable rule? | No space starts |
 | D | May a developer make an exception? | No, only the administrator changes rules |
-| E | Shared templates from a network folder? | Yes, as package 1.30 later |
+| E | Shared templates from a network folder? | Yes, built in 1.30. Users can only read them and get copies. |

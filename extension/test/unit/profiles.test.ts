@@ -9,7 +9,7 @@ import { parse } from "yaml";
 import { parseConfig, parseProfile } from "../../src/core/config.ts";
 import { deleteDraft } from "../../src/core/delete.ts";
 import { emptyLock, readLock, writeLock } from "../../src/core/lock.ts";
-import { BASE, createFile, forgetProject, isProfileName, listProfiles, listProjects, listTemplates, loadConfig, newProfileText, profileFile, profileOf, rememberProject, saveTemplate, useTemplate } from "../../src/core/profiles.ts";
+import { BASE, createFile, forgetProject, isProfileName, listProfiles, listProjects, listTemplates, loadConfig, newProfileText, profileFile, profileOf, readTemplate, rememberProject, saveTemplate, useTemplate } from "../../src/core/profiles.ts";
 import { profileSchema } from "../../src/core/profileSchema.ts";
 import { code } from "./expect.ts";
 
@@ -130,13 +130,13 @@ describe("files", () => {
     await assert.rejects(saveTemplate(root, "ps5", ""), code("FILE_EXISTS"));
     assert.deepEqual(await listTemplates(root), ["module", "ps5"]);
 
-    const text = await fs.readFile(await useTemplate(root, "module", project, BASE), "utf8");
+    const text = await fs.readFile(await useTemplate(await readTemplate(root, "module"), project, BASE), "utf8");
     assert.match(text, /# my comment/);
     assert.equal(parseConfig(text).config?.name, "my-project");
-    await useTemplate(root, "ps5", project, "ps5");
-    await useTemplate(root, "module", project, "full"); // name is removed, because a profile has none
+    await useTemplate(await readTemplate(root, "ps5"), project, "ps5");
+    await useTemplate(await readTemplate(root, "module"), project, "full"); // name is removed, because a profile has none
     for (const p of ["ps5", "full"]) assert.deepEqual((await loadConfig(project, p)).problems, []);
-    await assert.rejects(useTemplate(root, "ps5", project, "ps5"), code("FILE_EXISTS"));
+    await assert.rejects(useTemplate(await readTemplate(root, "ps5"), project, "ps5"), code("FILE_EXISTS"));
   });
 
   it("remembers projects, newest first and each only once", async () => {

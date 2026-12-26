@@ -71,9 +71,18 @@ version: 1
 export const templateFolder = (root: string) => path.join(root, "templates");
 
 export async function listTemplates(root: string): Promise<string[]> {
-  const names = await fs.readdir(templateFolder(root)).catch(() => []);
-  return names.filter((n) => n.endsWith(".yaml") && isProfileName(n.slice(0, -5))).map((n) => n.slice(0, -5)).sort((a, b) => a.localeCompare(b));
+  return templateNames(await fs.readdir(templateFolder(root)).catch(() => []));
 }
+
+export const templateNames = (files: string[]): string[] =>
+  files.filter((n) => n.endsWith(".yaml") && isProfileName(n.slice(0, -5))).map((n) => n.slice(0, -5)).sort((a, b) => a.localeCompare(b));
+
+export interface Template {
+  name: string;
+  text: string;
+}
+
+export const readTemplate = async (root: string, name: string): Promise<Template> => ({ name, text: await fs.readFile(path.join(templateFolder(root), `${name}.yaml`), "utf8") });
 
 export const saveTemplate = (root: string, name: string, text: string) => createFile(templateFolder(root), `${name}.yaml`, text);
 
@@ -81,10 +90,9 @@ export const saveTemplate = (root: string, name: string, text: string) => create
  * Copies a template into a project. Without a winspace.yaml it becomes that file and gets
  * the name of the project, otherwise it becomes a profile. Comments stay.
  */
-export async function useTemplate(root: string, template: string, project: string, profile: string): Promise<string> {
-  const text = await fs.readFile(path.join(templateFolder(root), `${template}.yaml`), "utf8");
+export async function useTemplate({ name, text }: Template, project: string, profile: string): Promise<string> {
   const doc = parseDocument(text);
-  if (doc.errors.length > 0 || !isMap(doc.contents)) throw new WinSpaceError("CONFIG_INVALID", `The template "${template}" is not valid YAML.`);
+  if (doc.errors.length > 0 || !isMap(doc.contents)) throw new WinSpaceError("CONFIG_INVALID", `The template "${name}" is not valid YAML.`);
   if (profile === BASE) {
     doc.set("name", projectName(project));
   } else for (const entry of ["name", "space"]) doc.delete(entry);
