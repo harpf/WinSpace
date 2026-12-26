@@ -31,6 +31,7 @@
 | `edit.ts` | Changes single entries of a YAML file and keeps the rest |
 | `gallery.ts` | Searches the PowerShell Gallery |
 | `updates.ts` | Compares versions with the newest ones |
+| `systemCheck.ts` | Looks for reasons why spaces do not work on a computer |
 | `pester.ts` | Runs Pester in a test space and reads its report |
 | `moduleCopy.ts` | Copies the module of the project into a test space |
 | `space.ts` | Creates and ends spaces, removes leftovers |
@@ -45,6 +46,7 @@
 | --- | --- |
 | `extension.ts` | Commands, status bar, settings |
 | `projects.ts` | Folders with a `winspace.yaml`, one session per profile, messages |
+| `files.ts` | Duplicates, renames and deletes profiles and templates |
 | `modules.ts` | Dialogs to add, change and remove modules |
 | `create.ts` | Dialog of "Create winspace.yaml" |
 | `tests.ts` | Pester in the Test Explorer |
@@ -71,15 +73,16 @@ Needs Node 24.5 or later (22.18 or later also works, except for the integration 
 | `npm run package` | Build `winspace.vsix` |
 
 To try the package: Extensions, `...`, "Install from VSIX". Every run of the workflow
-`CI` also offers the VSIX for download as `winspace-vsix`.
+`CI` also offers the VSIX for download as `winspace-vsix`, for 14 days at most. Only the 5 newest builds stay.
 
 ## Automatic tests
 
 | Workflow | When | What |
 | --- | --- | --- |
-| `CI` | pull requests, `main`, branches `m1/**` | Types, lint and unit tests on Windows Server 2022, 2025 and Linux; on Windows also VS Code in the current version and 1.90 |
+| `CI` | pull requests and `main`; a new commit cancels the checks of the old one | Types, lint and unit tests on Windows Server 2022, 2025 and Linux; on Windows also VS Code in the current version and 1.90 |
 | `Real sources` | every night, pull requests that change `src/core/` | Real downloads on both servers |
 | `M0 prototype` | changes to the prototype, branches `m0/**` | Prototype with real PowerShell 5.1 and 7 |
+| `Clean up` | every Sunday, or by hand | Deletes old runs, builds, caches and releases; a pull request that changes it only shows what would happen |
 
 Windows 11 and remote connections are not tested automatically.
 

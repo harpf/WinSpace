@@ -6,7 +6,9 @@ import * as vscode from "vscode";
 import type { Api } from "../../src/vscode/extension.ts";
 import { listProjects } from "../../src/core/profiles.ts";
 import type { Browser, Entry } from "../../src/vscode/browser.ts";
+import type { CheckResult } from "../../src/core/systemCheck.ts";
 import { requestEnd } from "../../src/core/inventory.ts";
+import { deleteProfile, duplicateProfile, renameProfile } from "../../src/vscode/files.ts";
 import type { ModuleManager } from "../../src/vscode/modules.ts";
 import type { Project } from "../../src/vscode/projects.ts";
 import type { TestExplorer } from "../../src/vscode/tests.ts";
@@ -68,6 +70,7 @@ export async function run(): Promise<void> {
     await profiles(project, browser, step);
     await pesterOfProfile(project, tests, step);
     await administration(project, browser, modules, step);
+    await manage(project, browser, step);
   }
   else {
     // Without Windows PowerShell there is no space, but a clear message
@@ -345,4 +348,37 @@ async function administration(project: Project, browser: Browser, modules: Modul
   assert.equal(vscode.window.terminals.filter((t) => (t.creationOptions as vscode.TerminalOptions).env?.WINSPACE === space.paths.root).length, 0);
   step("a space ends on request of another window");
   assert.ok(await project.use(""));
+}
+
+async function manage(project: Project, browser: Browser, step: (text: string) => void): Promise<void> {
+  const files = async () => (await fs.readdir(project.folder.uri.fsPath)).filter((n) => /^winspace\..+\.(yaml|lock)$/.test(n)).sort();
+  const has = (...names: string[]) => until(`profiles ${names.join()}`, () => project.profiles.join() === ["", ...names].join());
+  assert.deepEqual(await files(), ["winspace.old.lock", "winspace.old.yaml"]);
+  await duplicateProfile(project, "old", "copy");
+  await has("copy", "old");
+  assert.deepEqual(await files(), ["winspace.copy.lock", "winspace.copy.yaml", "winspace.old.lock", "winspace.old.yaml"]);
+  await assert.rejects(duplicateProfile(project, "old", "copy"), /already exists/);
+  await assert.rejects(renameProfile(project, "old", "copy"), /already exists/);
+
+  const space = (await project.use("copy"))?.space;
+  assert.ok(space);
+  await project.setActive("copy");
+  await renameProfile(project, "copy", "new");
+  await has("new", "old");
+  assert.equal(project.active, "new");
+  assert.equal(space.disposed, true);
+  assert.deepEqual(await files(), ["winspace.new.lock", "winspace.new.yaml", "winspace.old.lock", "winspace.old.yaml"]);
+  assert.deepEqual((await entries(browser)).map(([, i]) => i.contextValue), ["base-running", "profile-stopped", "profile-stopped"]);
+  await deleteProfile(project, "new");
+  await has("old");
+  assert.equal(project.active, "");
+  assert.deepEqual(await files(), ["winspace.old.lock", "winspace.old.yaml"]);
+  step("profiles are duplicated, renamed and deleted with their lock files");
+
+  const results = await vscode.commands.executeCommand<CheckResult[]>("winspace.checkSystem");
+  console.log(`::notice title=${process.env.ImageOS ?? ""} system check::${results.map((r) => `${r.status} ${r.name}: ${r.text}`).join("; ")}`);
+  assert.deepEqual(results.filter((r) => r.status === "error"), []);
+  assert.deepEqual(results.map((r) => r.name), ["Windows", "Folder for spaces", "Creating a space", "Free disk space", "Windows PowerShell 5.1", "Language mode", "Execution policy", "PowerShell Gallery", "GitHub"]);
+  await until("the result is shown", () => vscode.window.tabGroups.all.some((g) => g.tabs.some((t) => t.label.includes("system check"))));
+  step("the system check finds no problem here");
 }

@@ -14,7 +14,8 @@ the start with `NOT_SUPPORTED`; remove them from `unsupported` in `prepare.ts` w
 built. `prototype/` holds the old PS Space prototype
 (JavaScript, German messages) as a reference; do not develop it further.
 
-Done: 0.1 to 0.3, 1.1 to 1.12, 1.21 to 1.23. Next: 1.24 to 1.29, then 1.13. Open: 0.4, a manual test by the project owner, see
+Done: 0.1 to 0.3, 1.1 to 1.12, 1.21 to 1.25. Next: 1.26 to 1.29, then 1.13.
+Open: 0.4, a manual test by the project owner, see
 `docs/m0-manual-test.md`. Its result can change decision 2, so tools are
 unpacked only in `placeTools` in `space.ts`. Work on packages one at a time and in order.
 
@@ -25,7 +26,8 @@ Commands, in `extension/`:
 - `npm run test:integration` starts a real VS Code
 - `npm run package` builds the VSIX
 
-The workflow `CI` runs them on both Windows servers, `Real sources` runs `test:tools`.
+The workflow `CI` runs them on both Windows servers for pull requests and `main`, `Real
+sources` runs `test:tools`. `Clean up` deletes old runs, builds, caches and releases.
 
 ## Requirements
 
@@ -83,6 +85,7 @@ changed decisions there. In short:
 - Code, comments, commit messages and documentation are in English.
 - Work on a branch; do not commit to `main` directly.
 - Pin exact versions and verify checksums of everything WinSpace downloads.
+- User files (profiles, templates) go to the recycle bin only, and only on request.
 - Delete only inside a space's own folder or `clean` entries that pass the checks
   in the plan. Never follow links while deleting.
 - Setup commands run project code: only run them in a trusted VS Code workspace.

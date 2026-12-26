@@ -6,15 +6,19 @@ import { deleteAllArchives, deleteArchive } from "../core/delete.ts";
 import { WinSpaceError } from "../core/errors.ts";
 import { HttpClient } from "../core/http.ts";
 import { requestEnd } from "../core/inventory.ts";
-import { createProject } from "./create.ts";
-import { ModuleManager } from "./modules.ts";
 import { BASE, createFile, forgetProject, isProfileName, listTemplates, newProfileText, profileFile, saveTemplate, templateFolder, useTemplate } from "../core/profiles.ts";
 import { cleanLeftovers } from "../core/space.ts";
+import { checkSystem, describeChecks } from "../core/systemCheck.ts";
 import { Browser, type Entry } from "./browser.ts";
+import { createProject } from "./create.ts";
 import { registerDiagnostics } from "./diagnostics.ts";
+import * as files from "./files.ts";
+import { ModuleManager } from "./modules.ts";
 import { describeState, profileLabel, Projects, type Project, type ProjectContext } from "./projects.ts";
 import { Terminals } from "./terminals.ts";
 import { TestExplorer } from "./tests.ts";
+
+const CHECK = vscode.Uri.parse("winspace-check:/WinSpace%20system%20check.md");
 
 let projects: Projects | undefined;
 let tests: TestExplorer | undefined;
@@ -69,6 +73,9 @@ export function activate(context: vscode.ExtensionContext): Api {
   };
   const show = async (file: string) => void (await vscode.window.showTextDocument(vscode.Uri.file(file)));
 
+  let checkText = "";
+  const checkChanged = new vscode.EventEmitter<vscode.Uri>();
+
   const commands: Record<string, (entry?: Entry) => unknown> = {
     showLog: () => log.show(),
     start: async (entry) => {
@@ -115,6 +122,39 @@ export function activate(context: vscode.ExtensionContext): Api {
       if (!name) return;
       await saveTemplate(root, name, await fs.readFile(t.project.file(t.profile).fsPath, "utf8"));
       browser.refresh();
+    },
+    duplicate: async (entry) => {
+      if (entry?.kind !== "profile" && entry?.kind !== "template") return;
+      const name = await askName("Name of the copy", `${entry.kind === "profile" ? entry.profile : entry.template}-copy`.slice(0, 40));
+      if (name === undefined) return;
+      await show(entry.kind === "profile" ? await files.duplicateProfile(entry.project, entry.profile, name) : await files.duplicateTemplate(root, entry.template, name));
+      browser.refresh();
+    },
+    rename: async (entry) => {
+      if (entry?.kind !== "profile" && entry?.kind !== "template") return;
+      const old = entry.kind === "profile" ? entry.profile : entry.template;
+      const running = entry.kind === "profile" && entry.project.session(old).prepared !== undefined;
+      const name = await askName(`New name for ${old}${running ? ". Its space ends and its terminals are closed" : ""}`, old);
+      if (name === undefined || name === old) return;
+      await (entry.kind === "profile" ? files.renameProfile(entry.project, old, name) : files.renameTemplate(root, old, name));
+      browser.refresh();
+    },
+    delete: async (entry) => {
+      if (entry?.kind !== "profile" && entry?.kind !== "template") return;
+      const sure = "Move to Recycle Bin";
+      const text = entry.kind === "profile" ? `Delete the profile ${entry.profile}? Its space ends and its terminals are closed.` : `Delete the template ${entry.template}? Projects that used it stay as they are.`;
+      if ((await vscode.window.showWarningMessage(text, { modal: true }, sure)) !== sure) return;
+      await (entry.kind === "profile" ? files.deleteProfile(entry.project, entry.profile) : files.deleteTemplate(root, entry.template));
+      browser.refresh();
+    },
+    checkSystem: async () => {
+      const results = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: "WinSpace: checking this computer", cancellable: false }, () => checkSystem({ root, http: shared.http }));
+      checkText = describeChecks(results, (context.extension.packageJSON as { version: string }).version);
+      for (const r of results) if (r.status !== "ok") log.warn(`System check, ${r.name}: ${r.text}`);
+      checkChanged.fire(CHECK);
+      browser.refresh();
+      await vscode.commands.executeCommand("markdown.showPreview", CHECK);
+      return results;
     },
     editTemplate: async (entry) => {
       const template = await pickTemplate(entry);
@@ -192,6 +232,7 @@ export function activate(context: vscode.ExtensionContext): Api {
         { label: "$(beaker) Run Tests in Fresh Spaces", command: "runTests" },
         { label: "$(refresh) Renew Space", description: "Replaces it with an empty one", command: "renew" },
         { label: "$(stop-circle) End Space", command: "stop" },
+        { label: "$(pulse) Check System", description: "Why does something not work?", command: "checkSystem" },
         { label: "$(output) Show Log", command: "showLog" },
       ], { placeHolder: "WinSpace" });
       if (picked) await vscode.commands.executeCommand(`winspace.${picked.command}`);
@@ -201,13 +242,16 @@ export function activate(context: vscode.ExtensionContext): Api {
     log, status, terminals, current, browser, explorer, registerDiagnostics(),
     ...Object.entries(commands).map(([name, action]) => vscode.commands.registerCommand(`winspace.${name}`, async (entry?: Entry) => {
       try {
-        await action(entry);
+        return await action(entry);
       } catch (e) {
         if (!(e instanceof WinSpaceError)) throw e;
         log.error(`${e.code}: ${e.message}`);
         void vscode.window.showErrorMessage(`WinSpace: ${e.message}`);
+        return undefined;
       }
     })),
+    checkChanged,
+    vscode.workspace.registerTextDocumentContentProvider(CHECK.scheme, { onDidChange: checkChanged.event, provideTextDocumentContent: () => checkText }),
     vscode.window.registerTerminalProfileProvider("winspace.terminal", {
       provideTerminalProfile: async () => {
         const prepared = await (await current.pick())?.use();

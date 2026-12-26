@@ -44,3 +44,4 @@ jobs:
           path: |
             smoke.log
             measure.json
+          retention-days: 7

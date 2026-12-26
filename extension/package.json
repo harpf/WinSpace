@@ -2,7 +2,7 @@
   "name": "winspace",
   "displayName": "WinSpace",
   "description": "Fresh, disposable development environments for Windows, defined in YAML. No WSL, no Docker, no admin rights.",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "publisher": "harpf",
   "license": "MIT",
   "repository": {
@@ -184,6 +184,30 @@
         "title": "Delete Download",
         "category": "WinSpace",
         "icon": "$(trash)"
+      },
+      {
+        "command": "winspace.duplicate",
+        "title": "Duplicate",
+        "category": "WinSpace",
+        "icon": "$(copy)"
+      },
+      {
+        "command": "winspace.rename",
+        "title": "Rename",
+        "category": "WinSpace",
+        "icon": "$(edit)"
+      },
+      {
+        "command": "winspace.delete",
+        "title": "Delete",
+        "category": "WinSpace",
+        "icon": "$(trash)"
+      },
+      {
+        "command": "winspace.checkSystem",
+        "title": "Check System",
+        "category": "WinSpace",
+        "icon": "$(pulse)"
       }
     ],
     "yamlValidation": [
@@ -311,57 +335,62 @@
           "command": "winspace.deleteArchives",
           "when": "view == winspace.storage",
           "group": "1_more@1"
+        },
+        {
+          "command": "winspace.checkSystem",
+          "when": "view == winspace.storage",
+          "group": "1_more@2"
         }
       ],
       "view/item/context": [
         {
           "command": "winspace.switchProfile",
-          "when": "view == winspace.profiles && viewItem =~ /^profile/",
+          "when": "view == winspace.profiles && viewItem =~ /^(profile|base)-/",
           "group": "inline@1"
         },
         {
           "command": "winspace.terminal",
-          "when": "view == winspace.profiles && viewItem =~ /^profile/",
+          "when": "view == winspace.profiles && viewItem =~ /^(profile|base)-/",
           "group": "inline@2"
         },
         {
           "command": "winspace.renew",
-          "when": "view == winspace.profiles && viewItem == profile-running",
+          "when": "view == winspace.profiles && viewItem =~ /^(profile|base)-running$/",
           "group": "inline@3"
         },
         {
           "command": "winspace.stop",
-          "when": "view == winspace.profiles && viewItem == profile-running",
+          "when": "view == winspace.profiles && viewItem =~ /^(profile|base)-running$/",
           "group": "inline@4"
         },
         {
           "command": "winspace.switchProfile",
-          "when": "view == winspace.profiles && viewItem =~ /^profile/",
+          "when": "view == winspace.profiles && viewItem =~ /^(profile|base)-/",
           "group": "1_use@1"
         },
         {
           "command": "winspace.terminal",
-          "when": "view == winspace.profiles && viewItem =~ /^profile/",
+          "when": "view == winspace.profiles && viewItem =~ /^(profile|base)-/",
           "group": "1_use@2"
         },
         {
           "command": "winspace.start",
-          "when": "view == winspace.profiles && viewItem == profile-stopped",
+          "when": "view == winspace.profiles && viewItem =~ /^(profile|base)-stopped$/",
           "group": "2_space@1"
         },
         {
           "command": "winspace.renew",
-          "when": "view == winspace.profiles && viewItem == profile-running",
+          "when": "view == winspace.profiles && viewItem =~ /^(profile|base)-running$/",
           "group": "2_space@2"
         },
         {
           "command": "winspace.stop",
-          "when": "view == winspace.profiles && viewItem == profile-running",
+          "when": "view == winspace.profiles && viewItem =~ /^(profile|base)-running$/",
           "group": "2_space@3"
         },
         {
           "command": "winspace.saveAsTemplate",
-          "when": "view == winspace.profiles && viewItem =~ /^profile/",
+          "when": "view == winspace.profiles && viewItem =~ /^(profile|base)-/",
           "group": "4_template@1"
         },
         {
@@ -406,12 +435,12 @@
         },
         {
           "command": "winspace.addModule",
-          "when": "view == winspace.profiles && viewItem =~ /^profile/",
+          "when": "view == winspace.profiles && viewItem =~ /^(profile|base)-/",
           "group": "3_file@1"
         },
         {
           "command": "winspace.checkUpdates",
-          "when": "view == winspace.profiles && viewItem =~ /^profile/",
+          "when": "view == winspace.profiles && viewItem =~ /^(profile|base)-/",
           "group": "3_file@2"
         },
         {
@@ -458,6 +487,36 @@
           "command": "winspace.deleteArchive",
           "when": "view == winspace.storage && viewItem == archive",
           "group": "1_archive@1"
+        },
+        {
+          "command": "winspace.duplicate",
+          "when": "view == winspace.profiles && viewItem =~ /^profile-/",
+          "group": "5_manage@1"
+        },
+        {
+          "command": "winspace.rename",
+          "when": "view == winspace.profiles && viewItem =~ /^profile-/",
+          "group": "5_manage@2"
+        },
+        {
+          "command": "winspace.delete",
+          "when": "view == winspace.profiles && viewItem =~ /^profile-/",
+          "group": "5_manage@3"
+        },
+        {
+          "command": "winspace.duplicate",
+          "when": "view == winspace.templates && viewItem == template",
+          "group": "5_manage@1"
+        },
+        {
+          "command": "winspace.rename",
+          "when": "view == winspace.templates && viewItem == template",
+          "group": "5_manage@2"
+        },
+        {
+          "command": "winspace.delete",
+          "when": "view == winspace.templates && viewItem == template",
+          "group": "5_manage@3"
         }
       ],
       "commandPalette": [
@@ -491,6 +550,18 @@
         },
         {
           "command": "winspace.deleteArchive",
+          "when": "false"
+        },
+        {
+          "command": "winspace.duplicate",
+          "when": "false"
+        },
+        {
+          "command": "winspace.rename",
+          "when": "false"
+        },
+        {
+          "command": "winspace.delete",
           "when": "false"
         }
       ]

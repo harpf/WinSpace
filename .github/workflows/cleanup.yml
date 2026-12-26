@@ -1,0 +1,38 @@
+name: Clean up
+# Rules are at the top of .github/scripts/cleanup.mjs
+on:
+  schedule:
+    - cron: "41 4 * * 0"
+  workflow_dispatch:
+  pull_request:
+    paths: [".github/workflows/cleanup.yml", ".github/scripts/cleanup.mjs"]
+permissions: {}
+concurrency:
+  group: cleanup
+jobs:
+  preview:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v7
+      - run: node .github/scripts/cleanup.mjs
+        env:
+          GH_TOKEN: ${{ github.token }}
+  delete:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      actions: write
+      contents: write
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v7
+      - run: node .github/scripts/cleanup.mjs --delete
+        env:
+          GH_TOKEN: ${{ github.token }}

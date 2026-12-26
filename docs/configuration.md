@@ -15,7 +15,7 @@ to your repository, together with `winspace.lock`. [Profiles](#profiles) add var
 - Entries: [version](#version) · [name](#name) · [space](#space) · [tools](#tools) ·
   [powershell](#powershell) · [clean](#clean) · [env](#env) · [setup](#setup) ·
   [tasks](#tasks)
-- [Tests with Pester](#tests-with-pester) · [Profiles](#profiles) · [View in the side bar](#view-in-the-side-bar) · [Managing modules](#managing-modules) · [Spaces and storage](#spaces-and-storage) · [Templates](#templates)
+- [Tests with Pester](#tests-with-pester) · [Profiles](#profiles) · [View in the side bar](#view-in-the-side-bar) · [Managing modules](#managing-modules) · [Spaces and storage](#spaces-and-storage) · [Managing profiles and templates](#managing-profiles-and-templates) · [Checking the system](#checking-the-system) · [Templates](#templates)
 - [Examples for typical projects](#examples-for-typical-projects)
 - [Settings in VS Code](#settings-in-vs-code)
 - [Error messages](#error-messages)
@@ -356,13 +356,30 @@ comments and the order of the file stay.
 - **Downloads** can be deleted one by one or all together. They are loaded again when needed.
 - The list is not updated by itself when something changes in another window; use "Refresh".
 
+### Managing profiles and templates
+
+The context menu of a profile or template offers **Duplicate**, **Rename** and **Delete**.
+
+- The lock file of a profile goes along. Existing files are never overwritten.
+- Renaming or deleting a profile ends its space first and closes its terminals.
+- Delete moves the files to the recycle bin. If there is none, for example on some servers,
+  nothing is deleted and a message says so.
+- `winspace.yaml` itself ("default") cannot be renamed or deleted here, because all
+  profiles build on it.
+
+### Checking the system
+
+**WinSpace: Check System** looks for reasons why spaces do not work on this computer and
+names a solution for each: Windows version, folder and disk space, Windows PowerShell 5.1,
+restrictions by administrators (language mode, execution policy), PowerShell Gallery and
+GitHub. It changes no settings. To try it out, it creates an empty space and deletes it.
+
 ### Templates
 
 "Save as Template" copies the file of a profile to `templates` in the folder of
 `winspace.root`. "Use Template in This Project" copies it into a project: as `winspace.yaml`
 if there is none, otherwise as a new profile. Existing files are never overwritten. Later
-changes of a template do not affect projects. To delete a template, open the folder with
-"Open Folder with Templates".
+changes of a template do not affect projects.
 
 ## Examples for typical projects
 
@@ -432,6 +449,7 @@ They belong to a computer, not to a project, so a project cannot change them.
 | WinSpace: Save as Template, Use Template in This Project, Edit Template, Open Folder with Templates | See [templates](#templates) | available |
 | WinSpace: Run Tests in Fresh Spaces | All Pester tests in all versions, see [tests](#tests-with-pester) | available |
 | WinSpace: Add PowerShell Module, Check for Newer Versions | See [managing modules](#managing-modules) | available |
+| WinSpace: Check System | See [checking the system](#checking-the-system) | available |
 | WinSpace: Clean Up Spaces of Closed Windows | See [storage](#spaces-and-storage) | available |
 | WinSpace: Delete Downloaded Archives | Frees disk space | available |
 
