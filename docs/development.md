@@ -10,7 +10,7 @@
 | `extension/test/integration/` | Test that runs in a real VS Code |
 | `extension/test/remote/` | Test in the VS Code server with a browser |
 | `schema/` | JSON schema for `winspace.yaml`, source for checks and completion |
-| `prototype/` | Old prototype, only a reference, removed at the end of M1 |
+| `examples/` | Sample projects; `Real sources` runs their tests in all profiles |
 
 | File in `src/core/` | Purpose |
 | --- | --- |
@@ -97,8 +97,7 @@ To try the package: Extensions, `...`, "Install from VSIX". Every run of the wor
 | Workflow | When | What |
 | --- | --- | --- |
 | `CI` | pull requests and `main`; a new commit cancels the checks of the old one | Types, lint and unit tests on Windows Server 2022, 2025 and Linux; on Windows also VS Code in the current version and 1.90, and the remote test |
-| `Real sources` | every night, pull requests that change `src/core/` | Real downloads on both servers |
-| `M0 prototype` | changes to the prototype, branches `m0/**` | Prototype with real PowerShell 5.1 and 7 |
+| `Real sources` | every night, pull requests that change `src/core/`, `scripts/` or `examples/` | Real downloads on both servers |
 | `Clean up` | every Sunday, or by hand | Deletes old runs, builds, caches and releases; a pull request that changes it only shows what would happen |
 
 Windows 11, real SSH connections and tunnels are not tested automatically. The remote test uses

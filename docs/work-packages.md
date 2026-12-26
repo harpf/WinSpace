@@ -13,11 +13,12 @@ package is about one pull request. "After" names packages that must be done firs
 | 0.4 | Manual test in VS Code on Windows 11 and on Windows Server: directly, Remote-SSH, Remote Tunnels | Terminal, renew, tests, close and a lost connection are checked in 5.1 and 7 | 0.2 |
 | 0.5 | Review | Decisions 2 and 12 are confirmed or changed | 0.3, 0.4 |
 
-The prototype keeps its German messages. It is removed at the end of M1.
+The prototype was removed in 1.20. Its [last state](https://github.com/harpf/WinSpace/tree/a8f7a26635ce8500bec2d2ca195e5f2ce74e2f2e/prototype) stays in the history of Git.
+The steps for 0.4 are in the [checklist](remote.md#checklist).
 
 ## M1 Core
 
-Done: 1.1 to 1.19 and 1.21 to 1.29. The project owner asked for profiles (1.21) before 1.11
+Done: 1.1 to 1.29. The project owner asked for profiles (1.21) before 1.11
 and for 1.22 to 1.29 before 1.13. The project owner agreed on 2026-12-25 to start them before M0 is
 finished. The results of 0.4 decide only whether tools are unpacked for every space.
 Until then decision 2 applies; a change affects one function in `space.ts`.

@@ -517,7 +517,7 @@ changes of a template do not affect projects.
 
 ## Examples for typical projects
 
-PowerShell module for both versions:
+PowerShell module for both versions, as in the complete [example](../examples/powershell-module/README.md):
 
 ```yaml
 version: 1

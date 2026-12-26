@@ -48,9 +48,6 @@ and what was decided. Read it before working on the affected part.
 | [P18](#p18-synced-project-copy-breaks-the-editor) | Synced project copy breaks the editor | solved | expected | |
 | [P19](#p19-git-distinguishes-upper-and-lower-case) | Git distinguishes upper and lower case | solved | confirmed | 1.3 |
 
-"Solved" for P14 to P17 means solved in the prototype or in a test. The new code in
-M1 must include the same solution.
-
 ## Open
 
 ### P01 New PowerShell processes see modules of the computer

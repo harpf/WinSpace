@@ -1,0 +1,13 @@
+# Development environment of this project. WinSpace creates it anew at every start.
+# All entries: https://github.com/harpf/WinSpace/blob/main/docs/configuration.md
+version: 1
+name: powershell-module
+
+tools:
+  powershell: ["5.1", "7.6.11"]
+
+powershell:
+  module: SettingsFile/SettingsFile.psd1
+  tests: tests
+  dependencies:
+    Pester: "6.3.0"
