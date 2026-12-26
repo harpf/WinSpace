@@ -283,8 +283,11 @@ list is allowed.
 
 How the list is enforced, tested on Windows Server 2022 and 2025 with 5.1 and 7:
 
-- The space contains a folder with one junction per listed module. `PSModulePath`
+- The space contains a folder with one junction per listed module of Windows. `PSModulePath`
   consists of this folder and the modules of the space.
+- Modules that belong to PowerShell 7 itself are not unpacked if the list does not name them.
+  So a second PowerShell 7 started from the space does not have them either. Only terminals
+  keep PSReadLine, because PowerShell 7 loads it for the command line.
 - 5.1 loads commands of system modules automatically even if they are not in
   `PSModulePath`. With a list, automatic loading is therefore switched off in 5.1
   and the listed modules and dependencies are loaded at the start. The project's
@@ -302,7 +305,8 @@ Checks, for both settings:
   about modules from outside the space and the system folders.
 
 This prevents accidents, not intent: a script can load a module by its full path,
-change `PSModulePath`, or start a new PowerShell 7 process, see section 8.
+change `PSModulePath`, or start a new PowerShell process, see section 8 and P28 in the
+[problem log](problems.md).
 
 ### Sources of PowerShell modules
 

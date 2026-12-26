@@ -28,7 +28,7 @@ function entry(from: Group, path: string[]): { found: boolean; value: unknown } 
 }
 
 /** Content of the form. Shows files with mistakes too, as far as they are readable. "base" is the text of winspace.yaml for a profile. */
-export function readForm(text: string, { file, base, sevens = [], manifests = [], rules = {} }: { rules?: Rules; file: string; base?: string; sevens?: string[]; manifests?: string[] }): FormState {
+export function readForm(text: string, { file, base, sevens = [], manifests = [], systemNames = [], rules = {} }: { systemNames?: string[]; rules?: Rules; file: string; base?: string; sevens?: string[]; manifests?: string[] }): FormState {
   const own = read(text);
   const below = base === undefined ? {} : read(base) ?? {};
   const all = own ?? {};
@@ -45,7 +45,7 @@ export function readForm(text: string, { file, base, sevens = [], manifests = []
   };
   const versions = (value: unknown) => (Array.isArray(value) ? value.map(textOf).filter(Boolean) : []);
   const shells = field(["tools", "powershell"], versions);
-  const known = new Set(["version", "name", "space.autostart", "tools.powershell", "powershell.module", "powershell.tests", "powershell.dependencies", "env"]);
+  const known = new Set(["version", "name", "space.autostart", "tools.powershell", "powershell.module", "powershell.tests", "powershell.systemModules", "powershell.dependencies", "env"]);
   const others = Object.entries(all).flatMap(([name, value]) => (["space", "tools", "powershell"].includes(name) ? Object.keys(group(value)).map((k) => `${name}.${k}`) : [name])).filter((n) => !known.has(n));
   const version = (value: unknown) => textOf(typeof value === "object" ? group(value).version : value);
   return {
@@ -58,6 +58,8 @@ export function readForm(text: string, { file, base, sevens = [], manifests = []
     sevens: [...new Set([...shells.value.filter((v) => v !== "5.1"), ...sevens])],
     module: field(["powershell", "module"], textOf),
     tests: field(["powershell", "tests"], textOf),
+    systemModules: field(["powershell", "systemModules"], (v) => (Array.isArray(v) ? versions(v) : "all" as const)),
+    systemNames,
     manifests,
     modules: names(["powershell", "dependencies"]).map((name) => {
       const path: FormPath = ["powershell", "dependencies", name];
@@ -76,7 +78,7 @@ export function readForm(text: string, { file, base, sevens = [], manifests = []
   };
 }
 
-const FIXED = ["name", "space.autostart", "tools.powershell", "powershell.module", "powershell.tests"];
+const FIXED = ["name", "space.autostart", "tools.powershell", "powershell.module", "powershell.tests", "powershell.systemModules"];
 
 /** Only entries that the form shows. Everything else is refused, whatever the form sends. */
 function check(change: FormChange): void {
@@ -101,6 +103,8 @@ export function applyForm(text: string, change: FormChange, base?: string, rules
     if (below?.found && isDeepStrictEqual(below.value, value)) after = removeEntry(text, path);
     else if (value === "" && path[0] === "powershell") after = remove();
     else if (path.length === 3 && typeof value === "string") after = setDependency(text, path[2] ?? "", value);
+    // "all" is the default and needs no entry
+    else if (value === "all" && path[1] === "systemModules" && !below?.found) after = removeEntry(text, path);
     // "true" is the default and needs no entry
     else if (value === true && !entry(read(text) ?? {}, path).found) after = text;
     else after = setEntry(text, path, value);

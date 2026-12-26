@@ -13,6 +13,7 @@ const sources: Sources = {
   },
   searchModules: (text) => Promise.resolve([{ name: "PSReadLine", version: "2.4.5", description: `for ${text}` }, { name: "Pester", version: "6.3.0", description: "" }]),
   manifests: () => Promise.resolve(["App/App.psd1"]),
+  systemModules: () => Promise.resolve(["Dism", "NetTCPIP"]),
 };
 /** "|" is the cursor. */
 function cursor(marked: string): { text: string; line: number; column: number } {
@@ -73,6 +74,8 @@ describe("suggestions", () => {
     assert.equal(await accept("powershell:\n  dependencies:\n    Pester: { version: \"|\", repository: PSGallery }", "6.2.0"), "    Pester: { version: \"6.2.0\", repository: PSGallery }");
     assert.deepEqual(await labels("space:\n  autostart: |"), ["true", "false"]);
     assert.deepEqual(await labels("powershell:\n  systemModules: |"), ["all"]);
+    assert.deepEqual(await labels("powershell:\n  systemModules: [D|]"), ["Dism", "NetTCPIP"]);
+    assert.deepEqual(await labels("powershell:\n  systemModules:\n    - |"), ["Dism", "NetTCPIP"]);
     assert.deepEqual(await labels("powershell:\n  module: |"), ["App/App.psd1"]);
     assert.deepEqual(await labels("powershell:\n  repositories:\n    company: x\n  dependencies:\n    A: { repository: | }"), ["PSGallery", "company"]);
     assert.deepEqual(await labels("env:\n  A: |"), []);

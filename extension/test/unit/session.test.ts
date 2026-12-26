@@ -168,7 +168,7 @@ describe("prepareSpace", () => {
     await write(`${yaml}setup:\n  - npm ci\n`);
     await assert.rejects(prepare(), code("NOT_SUPPORTED", /setup/));
     assert.deepEqual(unsupported(config()), []);
-    assert.deepEqual(unsupported(config(`${yaml}tools:\n  powershell: ["5.1"]\n  node: "24.1.0"\npowershell:\n  systemModules: [CimCmdlets]\n`)), ["tools.node", "a list under powershell.systemModules"]);
+    assert.deepEqual(unsupported(config(`${yaml}tools:\n  powershell: ["5.1"]\n  node: "24.1.0"\npowershell:\n  systemModules: [CimCmdlets]\n`)), ["tools.node"]);
   });
 
   it("does nothing after a cancel", async () => {

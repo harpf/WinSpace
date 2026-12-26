@@ -2,10 +2,11 @@ import { randomBytes } from "node:crypto";
 import * as fs from "node:fs/promises";
 import * as path from "node:path";
 import { deleteSpace, deleteUnfinishedDownloads, emptyTrash, isRunning, isSpaceName, realSubfolder } from "./delete.ts";
-import { buildEnvironment, type SpacePaths, type ToolEnvironment } from "./environment.ts";
+import { buildEnvironment, windowsModules, type SpacePaths, type ToolEnvironment } from "./environment.ts";
 import { WinSpaceError } from "./errors.ts";
 import { killTree } from "./processes.ts";
 import type { RetryOptions } from "./removeTree.ts";
+import { linkSystemModules } from "./systemModules.ts";
 import { unpack, type UnpackOptions } from "./unpack.ts";
 
 export interface ToolSetup {
@@ -23,6 +24,8 @@ export interface SpaceOptions {
   /** Shown in the list of spaces. */
   profile?: string;
   tools: ToolSetup[];
+  /** The only modules of Windows that the space offers. Default: all. */
+  systemModules?: string[];
   /** "env" from winspace.yaml. */
   env: Record<string, string>;
   host?: NodeJS.ProcessEnv;
@@ -36,17 +39,20 @@ export class Space {
   readonly project: string;
   readonly paths: SpacePaths;
   readonly env: Readonly<Record<string, string>>;
+  /** Folder with the modules of Windows that the space offers. */
+  readonly systemModules: string;
   readonly #root: string;
   readonly #processes = new Set<number>();
   #disposing: Promise<boolean> | undefined;
 
-  constructor(root: string, id: string, options: SpaceOptions, paths: SpacePaths, env: Record<string, string>) {
+  constructor(root: string, id: string, options: SpaceOptions, paths: SpacePaths, env: Record<string, string>, systemModules: string) {
     this.#root = root;
     this.id = id;
     this.kind = options.kind;
     this.project = options.project;
     this.paths = paths;
     this.env = Object.freeze(env);
+    this.systemModules = systemModules;
   }
 
   get disposed(): boolean {
@@ -119,9 +125,11 @@ export async function createSpace(root: string, options: SpaceOptions): Promise<
     await fs.writeFile(path.join(folder, "space.json"), `${JSON.stringify(info, null, 2)}\n`);
 
     const tools = await placeTools(options.tools, paths, signal);
-    const env = buildEnvironment({ host: options.host ?? process.env, paths, project: options.project, tools, configured: options.env });
+    const systemModules = options.systemModules ? path.join(folder, "system") : windowsModules(process.env.SystemRoot);
+    if (options.systemModules) await linkSystemModules(systemModules, options.systemModules);
+    const env = buildEnvironment({ host: options.host ?? process.env, paths, project: options.project, tools, configured: options.env, ...(options.systemModules && { systemModules }) });
     signal?.throwIfAborted();
-    return new Space(root, id, options, paths, env);
+    return new Space(root, id, options, paths, env, systemModules);
   } catch (e) {
     await deleteSpace(root, id).catch(() => undefined); // the first error is the interesting one
     throw e;

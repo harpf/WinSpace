@@ -4,9 +4,9 @@ A project is configured by one file: `winspace.yaml` in the project folder. Comm
 to your repository, together with `winspace.lock`. [Profiles](#profiles) add variants of it.
 
 > **State of development.** The current extension checks everything described here. It can
-> carry out `space`, `tools.powershell`, `env`, `powershell.module` and
+> carry out `space`, `tools.powershell`, `env`, `powershell.module`, `powershell.systemModules` and
 > `powershell.dependencies` from the PowerShell Gallery, and `powershell.tests`. `tasks` are ignored for now. With
-> any other entry (`node`, `python`, `git`, a list under `systemModules`, `path`,
+> any other entry (`node`, `python`, `git`, `path`,
 > `repositories`, `clean`, `setup`) the space does not start and the message names the
 > entry. Their effects described here are planned, see the [technical plan](technical-plan.md).
 
@@ -186,7 +186,21 @@ powershell:
 With a list, a module is available only if it is under `systemModules` or
 `dependencies`, or is the module of the project. This also applies to modules that
 another module needs: they must be named, otherwise the start stops and tells you which
-one is missing. `[]` allows no system module.
+one is missing (`MODULE_NOT_LISTED`). `[]` allows no system module.
+
+Good to know:
+
+- Names are found while writing, and in the form under "Modules of Windows and PowerShell".
+- A name that no configured PowerShell has stops the start with `MODULE_NOT_AVAILABLE`. If only
+  one version lacks it, the log says so. Which modules exist depends on Windows: servers have
+  others than Windows 11, and some come with a Windows feature.
+- In 5.1, listed modules and those under `dependencies` are loaded at the start, because 5.1
+  could otherwise not keep the others out. Tests must import the module of the project themselves.
+- PowerShell 7 terminals keep PSReadLine, which edits the command line. Tests do not get it.
+- Pester shows a warning about "OS Information" in PowerShell 7 if `CimCmdlets` is not listed.
+  Tests are not affected.
+- The list applies to terminals and test runs. If your code starts another PowerShell 5.1, that
+  one finds all modules of Windows again, but still none that was installed later.
 
 Three modules are always there, because PowerShell does not work without them:
 `Microsoft.PowerShell.Management`, `Microsoft.PowerShell.Utility` and
@@ -356,8 +370,8 @@ only adds versions and modules.
 You can change `winspace.yaml` and profiles in two views and switch at any time:
 
 - **Text** is the normal editor and opens by default.
-- **Form** shows fields for name, automatic start, PowerShell versions, module, tests, modules
-  and variables. Open it with the button at the top right of the editor, with "Open Form" in the
+- **Form** shows fields for name, automatic start, PowerShell versions, module, tests, system
+  modules, modules and variables. Open it with the button at the top right of the editor, with "Open Form" in the
   context menu of a profile, or with the command **WinSpace: Open Form**.
 
 Both show the same file. The form stores nothing itself and changes only the lines concerned, so

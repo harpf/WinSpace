@@ -33,6 +33,8 @@ and what was decided. Read it before working on the affected part.
 | [P25](#p25-closed-terminals-keep-running-on-a-server) | Closed terminals keep running on a server | solved | confirmed | 1.13 |
 | [P26](#p26-no-recycle-bin-through-a-connection) | No recycle bin through a connection | accepted | confirmed | 1.13 |
 | [P27](#p27-normal-terminal-after-reloading) | Normal terminal after reloading | open | confirmed | |
+| [P28](#p28-a-second-51-ignores-the-list-of-system-modules) | A second 5.1 ignores the list of system modules | accepted | confirmed | 1.14 |
+| [P29](#p29-pester-warns-without-cimcmdlets) | Pester warns without `CimCmdlets` | accepted | confirmed | 1.14 |
 | [P09](#p09-registry-programdata-and-gac-are-shared) | Registry, `ProgramData` and GAC are shared | accepted | expected | |
 | [P10](#p10-some-user-folders-stay-real) | Some user folders stay real | accepted | confirmed | |
 | [P11](#p11-other-extensions-run-outside-the-space) | Other extensions run outside the space | accepted | expected | 3.4 |
@@ -197,7 +199,7 @@ the next Windows release brings PowerShell 7 as the upgrade for 5.1; versions up
 - **Cause:** automatic loading in 5.1 also searches the Windows module folder when it
   is not in `PSModulePath`.
 - **Solution:** with a list, set `$PSModuleAutoLoadingPreference = 'None'` in 5.1 and
-  load the allowed modules at the start.
+  load the allowed modules at the start. Built into the extension in 1.14.
 
 ### P17 Checksum file of PowerShell has changing encoding
 
@@ -283,3 +285,20 @@ the next Windows release brings PowerShell 7 as the upgrade for 5.1; versions up
   server; not examined in a local window.
 - **Next step:** consider opening a terminal of the space instead. The name `Space ...` and the
   prompt show the difference.
+
+### P28 A second 5.1 ignores the list of system modules
+
+- **Effect:** with a list under `systemModules`, a PowerShell 5.1 that is started from a space, for
+  example by a script or `Start-Job`, still finds all modules of Windows. Modules that were
+  installed later stay invisible.
+- **Cause:** the same as in P16. Automatic loading can only be switched off inside a running
+  PowerShell, not through a variable of the environment.
+- **Seen:** on Server 2022 and 2025, started from 5.1 and from 7. A second PowerShell 7 keeps to the
+  list, except for the folder named in P01.
+
+### P29 Pester warns without `CimCmdlets`
+
+- **Effect:** in PowerShell 7, Pester 6.3.0 shows "OS Information retrieval is not possible" if the
+  list does not contain `CimCmdlets`. The results of tests are not affected.
+- **Cause:** Pester probably asks for the version of Windows with a command of that module.
+- **Solution:** none needed; listing `CimCmdlets` should avoid it, which was not tested.

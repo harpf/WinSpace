@@ -24,6 +24,8 @@ export interface EnvironmentInput {
   tools: ToolEnvironment[];
   /** "env" from winspace.yaml. */
   configured: Record<string, string>;
+  /** Folder with the allowed modules of Windows. Default: all of them. */
+  systemModules?: string;
   platform?: NodeJS.Platform;
 }
 
@@ -40,7 +42,7 @@ const FROM_WINDOWS = [
 const FROM_USER = ["ALL_PROXY", "HTTP_PROXY", "HTTPS_PROXY", "NO_PROXY"];
 
 /** Builds the variables of a space from scratch, see section 8 of the technical plan. */
-export function buildEnvironment({ host, paths, project, tools, configured, platform = process.platform }: EnvironmentInput): Record<string, string> {
+export function buildEnvironment({ host, paths, project, tools, configured, systemModules, platform = process.platform }: EnvironmentInput): Record<string, string> {
   const windows = platform === "win32";
   const p = windows ? path.win32 : path.posix;
   const env = new Variables(windows);
@@ -68,7 +70,7 @@ export function buildEnvironment({ host, paths, project, tools, configured, plat
   env.set("PIP_CACHE_DIR", p.join(paths.cache, "pip"));
   env.set("PSModuleAnalysisCachePath", p.join(paths.cache, "ModuleAnalysisCache"));
 
-  if (windows) env.set("PSModulePath", `${paths.modules};${windowsModules(env.get("SystemRoot"))}`);
+  if (windows) env.set("PSModulePath", `${paths.modules};${systemModules ?? windowsModules(env.get("SystemRoot"))}`);
   for (const tool of tools) for (const [name, value] of Object.entries(tool.variables)) env.set(name, value);
 
   const root = env.get("SystemRoot") ?? "C:\\Windows";

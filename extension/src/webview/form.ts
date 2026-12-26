@@ -84,6 +84,32 @@ function shells({ value, origin }: Field<string[]>, sevens: string[]): HTMLEleme
     h("div", { className: "row" }, h("label", { htmlFor: "seven" }, "PowerShell 7"), select, ...notes(path, origin)));
 }
 
+function systemModules({ value, origin }: Field<"all" | string[]>, names: string[]): HTMLElement {
+  const path: FormPath = ["powershell", "systemModules"];
+  const list = value === "all" ? [] : value;
+  const set = (wanted: "all" | string[]) => change({ op: "set", path, value: wanted });
+  const select = h("select", { id: "system" }, h("option", { value: "all" }, "All"), h("option", { value: "list" }, "Only these"));
+  select.value = value === "all" ? "all" : "list";
+  select.addEventListener("change", () => set(select.value === "all" ? "all" : []));
+  const name = h("input", { type: "text", id: "new-system", placeholder: "Name, for example Dism", spellcheck: false, attrs: { list: "system-names", "aria-label": "Name of the system module" } });
+  const add = () => {
+    const wanted = name.value.trim();
+    if (wanted === "" || list.some((n) => n.toLowerCase() === wanted.toLowerCase())) return;
+    name.value = "";
+    set([...list, wanted]);
+  };
+  name.addEventListener("keydown", (e) => {
+    if (e.key === "Enter") add();
+  });
+  return section("Modules of Windows and PowerShell",
+    h("div", { className: "row" }, h("label", { htmlFor: "system" }, "Available"), h("p", { className: "help" }, "With \"Only these\", every other module is missing in the space, except three that PowerShell needs. Modules that others need must be named too."), select, ...notes(path, origin === "base" && value === "all" ? undefined : origin)),
+    ...(value === "all" ? [] : [
+      ...list.map((n) => h("div", { className: "pair" }, h("span", { className: "name" }, n), button("Remove", `Remove ${n}`, () => set(list.filter((x) => x !== n)), `system-${n}-remove`))),
+      h("div", { className: "pair" }, name, button("Add", "Add system module", add, "add-system")),
+      h("datalist", { id: "system-names" }, ...names.filter((n) => !list.includes(n)).map((n) => h("option", { value: n }))),
+    ]));
+}
+
 function modules(list: FormState["modules"]): HTMLElement {
   return section("Modules",
     h("p", { className: "help" }, "Modules that every new space gets, in exactly these versions."),
@@ -160,6 +186,7 @@ function render(): void {
       section("Module of this project",
         row("Module", textInput(["powershell", "module"], s.module.value, { attrs: { list: "manifests" } }), ["powershell", "module"], "Path of the .psd1 or .psm1 file. Terminals load it. Empty: none.", shown(s.module)),
         row("Tests", textInput(["powershell", "tests"], s.tests.value), ["powershell", "tests"], "Folder with *.Tests.ps1 files. Empty: the whole project.", shown(s.tests)), list),
+      systemModules(s.systemModules, s.systemNames),
       modules(s.modules),
       variables(s.env),
       ...(s.others.length > 0 ? [h("p", { className: "help" }, `Only visible in the text: ${s.others.join(", ")}`)] : []),

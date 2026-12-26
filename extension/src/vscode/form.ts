@@ -3,6 +3,7 @@ import * as path from "node:path";
 import * as vscode from "vscode";
 import { WinSpaceError } from "../core/errors.ts";
 import { applyForm, readForm } from "../core/form.ts";
+import { systemModuleNames } from "../core/systemModules.ts";
 import type { FormChange, FormPath, ToExtension, ToForm } from "../core/formTypes.ts";
 import { findModules, newestVersions } from "../core/generator.ts";
 import type { HttpClient } from "../core/http.ts";
@@ -41,7 +42,7 @@ export class FormEditor implements vscode.CustomTextEditorProvider {
     webview.options = { enableScripts: true, localResourceRoots: [this.#media] };
     webview.html = this.#html(webview);
     const folder = path.dirname(document.uri.fsPath);
-    let choices: { sevens?: string[]; manifests?: string[] } = {};
+    let choices: { sevens?: string[]; manifests?: string[]; systemNames?: string[] } = {};
     const post = (message: ToForm) => void webview.postMessage(message);
     const show = async () => post({ type: "state", state: readForm(document.getText(), { file: path.basename(document.uri.fsPath), ...choices, rules: this.#rules.current, ...(await this.#base(document)) }) });
     const listeners = [
@@ -53,8 +54,8 @@ export class FormEditor implements vscode.CustomTextEditorProvider {
         if (message.op === "ready") {
           this.started++;
           await show();
-          const [versions, manifests] = await Promise.all([newestVersions(this.#http, this.#log), findModules(folder)]);
-          choices = { sevens: [versions.powershell], manifests: manifests.map((m) => m.manifest) };
+          const [versions, manifests, systemNames] = await Promise.all([newestVersions(this.#http, this.#log), findModules(folder), systemModuleNames()]);
+          choices = { sevens: [versions.powershell], manifests: manifests.map((m) => m.manifest), systemNames };
           await show();
           return;
         }

@@ -15,6 +15,8 @@ import { enterSpaceArguments, readManifest, resolvePowerShell, type Shell } from
 import { run } from "../../src/core/processes.ts";
 import type { Rules } from "../../src/core/rules.ts";
 import { createSpace, type Space } from "../../src/core/space.ts";
+import { removeTree } from "../../src/core/removeTree.ts";
+import { checkSystemModules, CORE_MODULES, linkSystemModules, skipUnlisted } from "../../src/core/systemModules.ts";
 import { code } from "./expect.ts";
 import { makeZip } from "./zip.ts";
 
@@ -86,9 +88,9 @@ afterEach(async () => {
 });
 
 const fakeShell: Shell = { edition: "7", version: "7.6.11", file: "", systemModules: [] };
-async function install(dependencies: Record<string, string>, { lock = emptyLock(), use = [fakeShell], module, rules = {} }: { lock?: Lock; use?: Shell[]; module?: string; rules?: Rules } = {}) {
+async function install(dependencies: Record<string, string>, { lock = emptyLock(), use = [fakeShell], module, rules = {}, system }: { system?: string[]; lock?: Lock; use?: Shell[]; module?: string; rules?: Rules } = {}) {
   const list = Object.entries(dependencies).map(([n, v]) => `    ${n}: "${v}"\n`).join("");
-  const { config, problems } = parseConfig(`version: 1\nname: x\ntools:\n  powershell: ["7.6.11"]\npowershell:\n${module ? `  module: ${module}\n` : ""}  dependencies:${list ? `\n${list}` : " {}\n"}`);
+  const { config, problems } = parseConfig(`version: 1\nname: x\ntools:\n  powershell: ["7.6.11"]\npowershell:\n${module ? `  module: ${module}\n` : ""}${system ? `  systemModules: [${system.join(", ")}]\n` : ""}  dependencies:${list ? `\n${list}` : " {}\n"}`);
   assert.deepEqual(problems, []);
   assert.ok(config);
   const entries = await installModules({ space, config, shells: use, scripts, http: new HttpClient({ allowHttpFor: ["127.0.0.1"] }), rules, lock, galleryAddress });
@@ -161,6 +163,43 @@ describe("installModules", () => {
     for (const f of [path.join(five, "Sys"), path.join(seven, "Sys"), path.join(seven, "OnlySeven")]) await fs.mkdir(f, { recursive: true });
     const use: Shell[] = [{ ...fakeShell, edition: "5.1", systemModules: [five] }, { ...fakeShell, systemModules: [seven] }];
     assert.deepEqual((await install({ A: "1.0" }, { use })).versions, { A: "1.0", OnlySeven: "1.0" });
+  });
+});
+
+describe("a list of system modules", () => {
+  it("adds nothing that is not named", async () => {
+    gallery = { A: { "1.0": [["B", "1.0"], ["Sys", ""]] }, B: { "1.0": [] } };
+    await fs.mkdir(path.join(tmp, "7", "Sys"), { recursive: true });
+    const use: Shell[] = [{ ...fakeShell, systemModules: [path.join(tmp, "7")] }];
+    await assert.rejects(install({ A: "1.0" }, { use, system: ["Sys"] }), code("MODULE_NOT_LISTED", /A 1\.0 needs B \(at least 1\.0\)/));
+    assert.deepEqual(requests, ["A 1.0"]);
+    assert.deepEqual((await install({ A: "1.0", B: "1.0" }, { use, system: ["Sys"] })).versions, { A: "1.0", B: "1.0" });
+  });
+
+  it("links only named modules and the three that PowerShell needs", async () => {
+    const source = path.join(tmp, "windows");
+    for (const name of [...CORE_MODULES, "Dism", "Storage"]) await fs.mkdir(path.join(source, name), { recursive: true });
+    await linkSystemModules(path.join(tmp, "system"), ["dism"], source);
+    assert.deepEqual((await fs.readdir(path.join(tmp, "system"))).sort(), ["Dism", ...CORE_MODULES]);
+    await removeTree(path.join(tmp, "system"));
+    assert.equal((await fs.readdir(source)).length, 5);
+  });
+
+  it("leaves unnamed modules out of PowerShell 7", () => {
+    const names = ["pwsh.exe", "Modules/README", "Modules/ThreadJob/x.psd1", "Modules/PSReadLine/x.dll", "Modules/cimcmdlets/a/b", "Modules/Microsoft.PowerShell.Utility/x.psd1"];
+    assert.deepEqual(names.filter(skipUnlisted(["CimCmdlets"], true)), ["Modules/ThreadJob/x.psd1"]);
+    assert.deepEqual(names.filter(skipUnlisted([], false)), ["Modules/ThreadJob/x.psd1", "Modules/PSReadLine/x.dll", "Modules/cimcmdlets/a/b"]);
+  });
+
+  it("stops for names that no PowerShell has", async () => {
+    for (const f of ["5/Old", "7/New"]) await fs.mkdir(path.join(tmp, f), { recursive: true });
+    const use: Shell[] = [{ ...fakeShell, version: "5.1", systemModules: [path.join(tmp, "5")] }, { ...fakeShell, systemModules: [path.join(tmp, "7")] }];
+    const log: string[] = [];
+    await checkSystemModules(["old", "New"], use, true, (t) => log.push(t));
+    assert.deepEqual(log, ["The system module old does not exist in PowerShell 7.6.11", "The system module New does not exist in PowerShell 5.1"]);
+    await assert.rejects(checkSystemModules(["Typo"], use, true), code("MODULE_NOT_AVAILABLE", /Typo .*5\.1 or 7\.6\.11/));
+    // A test in 5.1 does not contain 7, which can have the module
+    await checkSystemModules(["New"], use.slice(0, 1), false);
   });
 });
 

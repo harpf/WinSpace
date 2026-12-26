@@ -5,10 +5,11 @@
 param(
     [Parameter(Mandatory)] $WinSpaceRequest,
     [Parameter(Mandatory)][string] $Modules,
-    [Parameter(Mandatory)][string] $SystemModules
+    [Parameter(Mandatory)][string] $SystemModules,
+    [string] $Load
 )
-& ([IO.Path]::Combine($PSScriptRoot, 'Enter-Space.ps1')) -Modules $Modules -SystemModules $SystemModules
-Remove-Variable Modules, SystemModules
+& ([IO.Path]::Combine($PSScriptRoot, 'Enter-Space.ps1')) -Modules $Modules -SystemModules $SystemModules -Load $Load
+Remove-Variable Modules, SystemModules, Load
 
 $WinSpaceRequest = & {
     param($File)

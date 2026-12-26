@@ -86,6 +86,8 @@ class Resolver {
   readonly #loaded = new Map<string, Promise<Package>>();
   readonly #fixed: Map<string, { name: string; version: string }>;
   readonly #system: string[][];
+  /** With a list of system modules, nothing is added without being named. */
+  readonly #listed: Set<string> | undefined;
 
   constructor(options: ModuleOptions) {
     this.#options = options;
@@ -98,6 +100,8 @@ class Resolver {
       return [d.name.toLowerCase(), { name: d.name, version: d.version }];
     }));
     this.#system = options.shells.map((s) => s.systemModules);
+    const { systemModules } = options.config.powershell;
+    this.#listed = systemModules === "all" ? undefined : new Set(systemModules.map((n) => n.toLowerCase()));
   }
 
   async resolve(first: Demand[]): Promise<Package[]> {
@@ -128,6 +132,7 @@ class Resolver {
         const all = demanded.get(key);
         if (all) all.push(demand);
         else if (this.#fixed.has(key) || !(await this.#isSystemModule(demand.name))) {
+          if (!this.#fixed.has(key) && this.#listed) throw notListed(demand);
           demanded.set(key, [demand]);
           news.push(demand);
         }
@@ -159,6 +164,8 @@ class Resolver {
   /** True if every PowerShell of the space brings the module along. */
   async #isSystemModule(name: string): Promise<boolean> {
     if (/[\\/:*?"<>|]/.test(name)) return false;
+    // If only one PowerShell has it, the log says so already
+    if (this.#listed?.has(name.toLowerCase())) return true;
     const has = async (folders: string[]) => (await Promise.all(folders.map((f) => fs.stat(path.join(f, name)).then((s) => s.isDirectory(), () => false)))).includes(true);
     return (await Promise.all(this.#system.map(has))).every(Boolean);
   }
@@ -200,6 +207,10 @@ class Resolver {
     const entry = version === undefined ? { ...result.entry, version: info.version, url: `${url}/${info.version}` } : result.entry;
     return { entry, file: result.file, info };
   }
+}
+
+function notListed({ name, range, by }: Demand): WinSpaceError {
+  return new WinSpaceError("MODULE_NOT_LISTED", `${by} needs ${name} (${describeRange(range)}). With a list under "powershell.systemModules", every module must be named: add ${name} there if it belongs to Windows or PowerShell, otherwise with its version under "powershell.dependencies".`);
 }
 
 /** Lowest version that all demands allow, if it can be read from them. */

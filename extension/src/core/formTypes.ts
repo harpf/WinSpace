@@ -21,6 +21,9 @@ export interface FormState {
   sevens: string[];
   module: Field<string>;
   tests: Field<string>;
+  systemModules: Field<"all" | string[]>;
+  /** System modules to choose from. */
+  systemNames: string[];
   manifests: string[];
   modules: { name: string; version: string; source: string; origin: Origin; before?: string }[];
   env: { name: string; value: string; origin: Origin }[];
