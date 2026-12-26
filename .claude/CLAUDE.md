@@ -14,7 +14,7 @@ the start with `NOT_SUPPORTED`; remove them from `unsupported` in `prepare.ts` w
 built. `prototype/` holds the old PS Space prototype
 (JavaScript, German messages) as a reference; do not develop it further.
 
-Done: 0.1 to 0.3, 1.1 to 1.12, 1.21 to 1.26. Next: 1.27 to 1.29, then 1.13.
+Done: 0.1 to 0.3, 1.1 to 1.12, 1.21 to 1.27. Next: 1.28 and 1.29, then 1.13.
 Open: 0.4, a manual test by the project owner, see
 `docs/m0-manual-test.md`. Its result can change decision 2, so tools are
 unpacked only in `placeTools` in `space.ts`. Work on packages one at a time and in order.
@@ -70,6 +70,7 @@ changed decisions there. In short:
   Gallery on WinSpace's own initiative.
 - Entries that are not built yet have `x-planned` in the schema. Remove it together with the
   entry in `unsupported`.
+- Text is the default view of `winspace.yaml`, the form is an option. Both must always work.
 - Views and dialogs only edit `winspace.yaml` and profiles, through `edit.ts`. They store no
   settings of their own.
 - A window never ends processes or deletes spaces of another running window.

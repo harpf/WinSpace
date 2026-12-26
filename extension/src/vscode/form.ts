@@ -1,0 +1,140 @@
+import { randomBytes } from "node:crypto";
+import * as path from "node:path";
+import * as vscode from "vscode";
+import { WinSpaceError } from "../core/errors.ts";
+import { applyForm, readForm } from "../core/form.ts";
+import type { FormChange, FormPath, ToExtension, ToForm } from "../core/formTypes.ts";
+import { findModules, newestVersions } from "../core/generator.ts";
+import type { HttpClient } from "../core/http.ts";
+import { BASE, profileOf } from "../core/profiles.ts";
+import { baseText, profileOfFile } from "./diagnostics.ts";
+import type { ModuleManager } from "./modules.ts";
+
+export const FORM = "winspace.form";
+
+/**
+ * Shows winspace.yaml or a profile as a form. VS Code keeps the text; the form only sends
+ * changes to it. So saving, undo and an open text editor work as usual.
+ */
+export class FormEditor implements vscode.CustomTextEditorProvider {
+  readonly #media: vscode.Uri;
+  readonly #http: HttpClient;
+  readonly #modules: ModuleManager;
+  readonly #log: (text: string) => void;
+  /** Forms whose page has started, for the integration test. */
+  started = 0;
+  /** Changes one after the other, each on the text that the one before has left. */
+  #queue: Promise<unknown> = Promise.resolve();
+
+  constructor(extension: vscode.Uri, http: HttpClient, modules: ModuleManager, log: (text: string) => void) {
+    this.#media = vscode.Uri.joinPath(extension, "dist");
+    this.#http = http;
+    this.#modules = modules;
+    this.#log = log;
+  }
+
+  resolveCustomTextEditor(document: vscode.TextDocument, panel: vscode.WebviewPanel): void {
+    const { webview } = panel;
+    webview.options = { enableScripts: true, localResourceRoots: [this.#media] };
+    webview.html = this.#html(webview);
+    const folder = path.dirname(document.uri.fsPath);
+    let choices: { sevens?: string[]; manifests?: string[] } = {};
+    const post = (message: ToForm) => void webview.postMessage(message);
+    const show = async () => post({ type: "state", state: readForm(document.getText(), { file: path.basename(document.uri.fsPath), ...choices, ...(await this.#base(document)) }) });
+    const listeners = [
+      vscode.workspace.onDidChangeTextDocument((e) => {
+        // A profile also shows values of winspace.yaml
+        if (e.document === document || path.relative(folder, path.dirname(e.document.uri.fsPath)) === "" && profileOf(path.basename(e.document.uri.fsPath)) === BASE) void show();
+      }),
+      webview.onDidReceiveMessage(async (message: ToExtension) => {
+        if (message.op === "ready") {
+          this.started++;
+          await show();
+          const [versions, manifests] = await Promise.all([newestVersions(this.#http, this.#log), findModules(folder)]);
+          choices = { sevens: [versions.powershell], manifests: manifests.map((m) => m.manifest) };
+          await show();
+          return;
+        }
+        if (message.op === "openText") {
+          await openAs(document.uri, "default");
+          return;
+        }
+        let at: FormPath = "path" in message ? message.path : ["powershell", "dependencies", "name" in message ? message.name : ""];
+        try {
+          const change = await this.#toChange(document, message);
+          if (!change) return;
+          at = change.path;
+          await this.apply(document, change);
+          // Also if the text stays the same, because the form already looks different
+          await show();
+        } catch (e) {
+          if (message.op === "addModule" || !(e instanceof WinSpaceError)) void vscode.window.showErrorMessage(`WinSpace: ${e instanceof Error ? e.message : String(e)}`);
+          post({ type: "rejected", path: at, message: e instanceof Error ? e.message : String(e) });
+        }
+      }),
+    ];
+    panel.onDidDispose(() => {
+      for (const l of listeners) l.dispose();
+    });
+  }
+
+  /** Changes the text, but does not save it. */
+  apply(document: vscode.TextDocument, change: FormChange): Promise<void> {
+    const next = this.#queue.then(async () => {
+      const before = document.getText();
+      const after = applyForm(before, change, (await this.#base(document)).base);
+      if (after === before) return;
+      const edit = new vscode.WorkspaceEdit();
+      edit.replace(document.uri, new vscode.Range(document.positionAt(0), document.positionAt(before.length)), after);
+      if (!(await vscode.workspace.applyEdit(edit))) throw new WinSpaceError("CONFIG_INVALID", "The file could not be changed.");
+    });
+    this.#queue = next.catch(() => undefined);
+    return next;
+  }
+
+  async #base(document: vscode.TextDocument): Promise<{ base?: string }> {
+    return (profileOfFile(document.uri) ?? BASE) === BASE ? {} : { base: await baseText(document.uri) };
+  }
+
+  /** Modules are chosen in the same lists as everywhere else. */
+  async #toChange(document: vscode.TextDocument, message: Exclude<ToExtension, { op: "ready" } | { op: "openText" }>): Promise<FormChange | undefined> {
+    if (message.op !== "addModule" && message.op !== "changeModule") return message;
+    const name = message.op === "addModule" ? (await this.#modules.pickModule())?.name : message.name;
+    if (name === undefined) return undefined;
+    const { modules } = readForm(document.getText(), { file: "", ...(await this.#base(document)) });
+    const value = await this.#modules.pickVersion(name, modules.find((m) => m.name.toLowerCase() === name.toLowerCase())?.version);
+    return value === undefined ? undefined : { op: "set", path: ["powershell", "dependencies", name], value };
+  }
+
+  #html(webview: vscode.Webview): string {
+    const nonce = randomBytes(16).toString("base64");
+    const uri = (name: string) => webview.asWebviewUri(vscode.Uri.joinPath(this.#media, name)).toString();
+    return `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src ${webview.cspSource}; script-src 'nonce-${nonce}';">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<link rel="stylesheet" href="${uri("form.css")}">
+<title>WinSpace</title>
+</head>
+<body>
+<main id="form"></main>
+<div id="live" class="sr" aria-live="polite"></div>
+<script nonce="${nonce}" src="${uri("form.js")}"></script>
+</body>
+</html>`;
+  }
+}
+
+/** Changes between form and text in the same place. */
+export async function openAs(uri: vscode.Uri, view: typeof FORM | "default"): Promise<void> {
+  await vscode.commands.executeCommand("vscode.openWith", uri, view, vscode.window.tabGroups.activeTabGroup.viewColumn);
+}
+
+/** File of the active editor, as text or as form. */
+export function activeFile(): vscode.Uri | undefined {
+  const input = vscode.window.tabGroups.activeTabGroup.activeTab?.input;
+  const uri = input instanceof vscode.TabInputText || input instanceof vscode.TabInputCustom ? input.uri : undefined;
+  return uri && profileOfFile(uri) !== undefined ? uri : undefined;
+}

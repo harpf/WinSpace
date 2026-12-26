@@ -11,44 +11,59 @@ import { WinSpaceError } from "./errors.ts";
 
 const DEPENDENCIES = ["powershell", "dependencies"];
 
-/** Adds a module or changes its version. Null marks it as removed, for profiles. */
-export function setDependency(text: string, name: string, version: string | null): string {
+export type EntryValue = string | boolean | string[] | null;
+
+/** Adds an entry or replaces its value, for example ["env", "MODE"]. Null marks it as removed, for profiles. */
+export function setEntry(text: string, path: [string, ...string[]], value: EntryValue): string {
   const doc = parse(text);
-  const pair = findPair(groupAt(doc, DEPENDENCIES), name);
-  const key = pair ? keyOf(pair) : name;
-  const value = pair?.value;
-  if (version !== null && isMap(value)) {
-    return change(doc, (d) => d.setIn([...DEPENDENCIES, key, "version"], version), () => replaceNode(text, value.get("version", true), quote(version)));
-  }
-  return change(doc, (d) => setIn(d, [...DEPENDENCIES, key], version), () => {
-    if (pair) return replaceValue(text, pair, version === null ? "" : quote(version));
-    const line = version === null ? `${name}:` : `${name}: ${quote(version)}`;
-    const dependencies = groupAt(doc, DEPENDENCIES);
-    if (dependencies) return addLine(text, dependencies, [line]);
-    const powershell = groupAt(doc, ["powershell"]);
-    if (powershell) return addLine(text, powershell, ["dependencies:", `  ${line}`]);
-    return [text.trimEnd(), "", "powershell:", "  dependencies:", `    ${line}`, ""].join(eolOf(text));
+  const name = path.at(-1) ?? "";
+  const parents = path.slice(0, -1);
+  const groupOf = (length: number) => (length === 0 ? topOf(doc) : groupAt(doc, path.slice(0, length)));
+  const pair = findPair(groupOf(parents.length), name);
+  const written = write(value);
+  return change(doc, (d) => setIn(d, [...parents, pair ? keyOf(pair) : name], value), () => {
+    if (pair) return replaceValue(text, pair, written);
+    let depth = parents.length;
+    while (depth > 0 && !groupOf(depth)) depth--;
+    const missing = path.slice(depth);
+    const lines = missing.map((key, i) => `${"  ".repeat(i)}${key}:${i === missing.length - 1 && written !== "" ? ` ${written}` : ""}`);
+    const group = groupOf(depth);
+    if (depth > 0 && group) return addLine(text, group, lines);
+    return [text.trimEnd(), "", ...lines, ""].join(eolOf(text));
   });
 }
 
-/** Takes a module out of the file. Groups that become empty are removed too, because they are not valid. */
-export function removeDependency(text: string, name: string): string {
+/** Takes an entry out of the file. Groups that become empty are removed too, because they are not valid. */
+export function removeEntry(text: string, path: [string, ...string[]]): string {
   const doc = parse(text);
-  const pair = findPair(groupAt(doc, DEPENDENCIES), name);
+  const groupOf = (length: number) => (length === 0 ? topOf(doc) : groupAt(doc, path.slice(0, length)));
+  let depth = path.length - 1;
+  let pair = findPair(groupOf(depth), path[depth] ?? "");
   if (!pair) return text;
-  let path = [...DEPENDENCIES, keyOf(pair)];
-  let last = pair;
-  while (path.length > 1 && groupAt(doc, path.slice(0, -1))?.items.length === 1) {
-    path = path.slice(0, -1);
-    const parent = findPair(path.length === 1 ? topOf(doc) : groupAt(doc, path.slice(0, -1)), path.at(-1) ?? "");
+  while (depth > 0 && groupOf(depth)?.items.length === 1) {
+    const parent = findPair(groupOf(depth - 1), path[depth - 1] ?? "");
     if (!parent) break;
-    last = parent;
+    [pair, depth] = [parent, depth - 1];
   }
-  return change(doc, (d) => d.deleteIn(path), () => {
+  const last = pair;
+  return change(doc, (d) => d.deleteIn([...path.slice(0, depth), keyOf(last)]), () => {
     const start = lineStart(text, startOf(last.key as Node));
     return text.slice(0, start) + text.slice(lineEnd(text, endOf(text, last)) + 1);
   });
 }
+
+/** Adds a module or changes its version; its source stays. Null marks it as removed, for profiles. */
+export function setDependency(text: string, name: string, version: string | null): string {
+  const doc = parse(text);
+  const pair = findPair(groupAt(doc, DEPENDENCIES), name);
+  const value = pair?.value;
+  if (version !== null && pair && isMap(value)) {
+    return change(doc, (d) => d.setIn([...DEPENDENCIES, keyOf(pair), "version"], version), () => replaceNode(text, value.get("version", true), quote(version)));
+  }
+  return setEntry(text, ["powershell", "dependencies", name], version);
+}
+
+export const removeDependency = (text: string, name: string): string => removeEntry(text, ["powershell", "dependencies", name]);
 
 /** Replaces one version under "tools.powershell". */
 export function setPowerShell(text: string, old: string, version: string): string {
@@ -115,6 +130,14 @@ const findPair = (map: YAMLMap | undefined, name: string): Pair | undefined => m
 const eolOf = (text: string) => (text.includes("\r\n") ? "\r\n" : "\n");
 const quote = (version: string) => JSON.stringify(version);
 
+function write(value: EntryValue): string {
+  if (value === null) return "";
+  if (typeof value === "boolean") return String(value);
+  if (typeof value !== "string") return `[${value.map(quote).join(", ")}]`;
+  // Without quotation marks only what no version of YAML understands as something else
+  return /^[A-Za-z_][A-Za-z0-9_./-]*$/.test(value) && !/^(true|false|yes|no|on|off|null|y|n)$/i.test(value) ? value : quote(value);
+}
+
 const startOf = (node: Node) => node.range?.[0] ?? 0;
 const lineStart = (text: string, at: number) => text.lastIndexOf("\n", at - 1) + 1;
 const lineEnd = (text: string, at: number) => {
@@ -138,7 +161,7 @@ function replaceValue(text: string, pair: Pair, value: string): string | undefin
   const keyEnd = (pair.key as Node).range?.[1];
   if (keyEnd === undefined) return undefined;
   const colon = text.indexOf(":", keyEnd);
-  const end = Math.max(colon + 1, (pair.value as Node | null)?.range?.[1] ?? 0);
+  const end = Math.max(colon + 1, endOf(text, pair));
   return text.slice(0, colon + 1) + (value === "" ? "" : ` ${value}`) + text.slice(end);
 }
 

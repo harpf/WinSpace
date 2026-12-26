@@ -20,9 +20,9 @@ export class ModuleManager {
   }
 
   async add(project: Project, profile: string): Promise<void> {
-    const module = await this.#search();
+    const module = await this.pickModule();
     if (!module) return;
-    const version = await this.#pickVersion(module.name);
+    const version = await this.pickVersion(module.name);
     if (version !== undefined) await this.set(project, profile, module.name, version);
   }
 
@@ -33,7 +33,7 @@ export class ModuleManager {
       void vscode.window.showInformationMessage(`WinSpace: ${name} does not come from the PowerShell Gallery. Change its version in ${profileFile(profile)}.`);
       return;
     }
-    const version = await this.#pickVersion(name, current?.version);
+    const version = await this.pickVersion(name, current?.version);
     if (version !== undefined && version !== current?.version) await this.set(project, profile, name, version);
   }
 
@@ -91,7 +91,7 @@ export class ModuleManager {
   }
 
   /** Searches while the user types. */
-  #search(): Promise<GalleryModule | undefined> {
+  pickModule(): Promise<GalleryModule | undefined> {
     const pick = vscode.window.createQuickPick<vscode.QuickPickItem & { module?: GalleryModule }>();
     pick.placeholder = "Search a module in the PowerShell Gallery";
     pick.ignoreFocusOut = true;
@@ -137,7 +137,7 @@ export class ModuleManager {
     });
   }
 
-  async #pickVersion(name: string, current?: string): Promise<string | undefined> {
+  async pickVersion(name: string, current?: string): Promise<string | undefined> {
     const versions = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: `WinSpace: asking for versions of ${name}` }, () => moduleVersions(this.#http, name));
     if (versions.length === 0) throw new WinSpaceError("VERSION_NOT_FOUND", `The PowerShell Gallery has no version of ${name} that WinSpace supports.`);
     const items = versions.map((label, i): vscode.QuickPickItem => ({ label, description: [i === 0 ? "newest" : "", label === current ? "current" : ""].filter(Boolean).join(" · ") }));

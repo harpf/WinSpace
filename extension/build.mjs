@@ -11,6 +11,8 @@ const common = {
 await rm("dist", { recursive: true, force: true });
 await mkdir("dist", { recursive: true });
 await build({ ...common, entryPoints: ["src/vscode/extension.ts"], outfile: "dist/extension.cjs" });
+await build({ ...common, platform: "browser", format: "iife", external: [], entryPoints: ["src/webview/form.ts"], outfile: "dist/form.js" });
+await copyFile("src/webview/form.css", "dist/form.css");
 await copyFile("../schema/winspace.schema.json", "dist/winspace.schema.json");
 const schema = JSON.parse(await readFile("../schema/winspace.schema.json", "utf8"));
 await writeFile("dist/winspace-profile.schema.json", JSON.stringify(profileSchema(schema, { removals: true }), null, 2));
