@@ -64,6 +64,16 @@ export class Space {
   }
 
   /**
+   * For a process that should end soon. Until it really has ended, it still ends with the
+   * space: a VS Code server reports closed terminals whose process it keeps.
+   */
+  untrackWhenEnded(pid: number, intervalMs = 500): void {
+    if (!this.#processes.has(pid)) return;
+    if (!isRunning(pid)) return this.untrack(pid);
+    setTimeout(() => this.untrackWhenEnded(pid, intervalMs), intervalMs).unref();
+  }
+
+  /**
    * Ends all processes and deletes the space. Returns false if files are still in use;
    * cleanLeftovers then deletes the rest later.
    */

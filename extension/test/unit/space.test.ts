@@ -169,6 +169,20 @@ describe("processes in a space", () => {
   });
 });
 
+describe("a closed terminal", () => {
+  it("still ends with the space while its process runs", async () => {
+    const space = await create();
+    const child = spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)"], { stdio: "ignore", detached: !windows });
+    const pid = child.pid ?? 0;
+    space.track(pid);
+    space.untrackWhenEnded(pid, 20);
+    await new Promise((r) => setTimeout(r, 100));
+    assert.equal(isRunning(pid), true);
+    assert.equal(await space.dispose(), true);
+    await until("process has ended", () => !isRunning(pid));
+  });
+});
+
 describe("cleanLeftovers", () => {
   it("removes spaces of ended processes only", async () => {
     const mine = await create();

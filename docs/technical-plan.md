@@ -40,7 +40,7 @@ x64 only.
 | Windows Server 2025 and 2022, Desktop Experience | yes | on every pull request |
 | Windows Server 2019 | may work, no promise | no; GitHub offers no runner for it |
 | Windows Server 2016 | no | Microsoft ends support on 2027-01-12 |
-| Server Core | may work through SSH or a tunnel, examined in M1 | no |
+| Server Core | expected to work through SSH or a tunnel, no promise | once by hand in M1, in the Server Core images for 2022 and 2025 with the VS Code server; not on a complete machine |
 | Nano Server | no | no |
 
 On a server WinSpace supports three ways of working:
@@ -552,7 +552,8 @@ applies. All sources can be redirected to internal mirrors by a machine setting.
 - **Remote-SSH and Remote Tunnels:** the extension declares `extensionKind: ["workspace"]` and therefore
   runs on the server. Paths, archives and settings belong to the server. A lost
   connection must not delete the space while VS Code can still reconnect. Nothing
-  may need a window on the server, because the client can be a browser.
+  may need a window on the server, because the client can be a browser. VS Code gives up
+  a connection after 3 hours; then the space ends too. See [Working on a server](remote.md).
 - **Virtual and untrusted workspaces:** not supported, declared in `package.json`.
 - **Several folders in one window:** each folder with a `winspace.yaml` has its own
   session.
@@ -630,6 +631,7 @@ contains values of `env` or of proxy variables, or credentials.
 | Component | Store and spaces with a local server and small archives | Server 2022 and 2025 |
 | Tool | Real downloads and real PowerShell 5.1, 7, Node, Python | Server 2022 and 2025, nightly and before a release |
 | Integration | Extension in a real VS Code: start, renew, terminal, tests, close | Server 2022 and 2025 |
+| Remote | VS Code server with a browser and a connection that can be cut: reconnect, reload, close, connection that never comes back, crash | Server 2022 and 2025 |
 | Manual | Fresh Windows 11; Server 2022 and 2025 directly, through SSH and through a tunnel; checklist | before a release |
 
 Workflows name `windows-2022` and `windows-2025` instead of `windows-latest`, so a

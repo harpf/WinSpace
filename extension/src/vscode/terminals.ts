@@ -1,11 +1,14 @@
 import * as path from "node:path";
 import * as vscode from "vscode";
+import { isSpaceName } from "../core/delete.ts";
 import type { Prepared } from "../core/prepare.ts";
 import { enterSpaceArguments, type ScriptFolder, type Shell } from "../core/powershell.ts";
 import type { Space } from "../core/space.ts";
 
 /** "cmd" or a version of PowerShell from winspace.yaml. */
 export type ShellChoice = string;
+
+const spaceOf = (terminal: vscode.Terminal) => (terminal.creationOptions as vscode.TerminalOptions).env?.WINSPACE ?? undefined;
 
 /** Opens terminals in spaces and closes them together with their space. */
 export class Terminals implements vscode.Disposable {
@@ -18,14 +21,25 @@ export class Terminals implements vscode.Disposable {
   constructor(scripts: ScriptFolder) {
     this.#scripts = scripts;
     this.#disposables = [vscode.window.onDidOpenTerminal((terminal) => {
-      const { env } = terminal.creationOptions as vscode.TerminalOptions;
-      const entry = this.#expected.get(env?.WINSPACE ?? "");
+      const folder = spaceOf(terminal) ?? "";
+      // The second case is a terminal that the user has split
+      const entry = this.#expected.get(folder) ?? [...this.#open.values()].find((e) => e.space.paths.root === folder);
       if (entry && !this.#open.has(terminal)) this.#adopt(terminal, entry.space, entry.choice);
     }), vscode.window.onDidCloseTerminal((terminal) => {
       const entry = this.#open.get(terminal);
-      if (entry?.pid !== undefined) entry.space.untrack(entry.pid);
+      if (entry?.pid !== undefined) entry.space.untrackWhenEnded(entry.pid);
       this.#open.delete(terminal);
     })];
+  }
+
+  /**
+   * After a crash of the extension, VS Code keeps its terminals. They belong to a space that
+   * nobody manages any more, and keep its files in use. Only sees terminals of this window.
+   */
+  closeForeign(): number {
+    const foreign = vscode.window.terminals.filter((t) => !this.#open.has(t) && isSpaceName(path.basename(spaceOf(t) ?? "")));
+    for (const t of foreign) t.dispose();
+    return foreign.length;
   }
 
   choices(prepared: Prepared): ShellChoice[] {

@@ -1,0 +1,11 @@
+{
+  "name": "winspace-probe",
+  "publisher": "harpf",
+  "version": "0.0.1",
+  "private": true,
+  "engines": { "vscode": "^1.90.0" },
+  "extensionKind": ["workspace"],
+  "main": "./probe.js",
+  "activationEvents": ["onStartupFinished"],
+  "contributes": { "commands": [{ "command": "probe.run", "title": "Run Probe", "category": "WinSpace Test" }] }
+}

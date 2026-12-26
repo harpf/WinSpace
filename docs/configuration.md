@@ -404,7 +404,8 @@ The context menu of a profile or template offers **Duplicate**, **Rename** and *
 - The lock file of a profile goes along. Existing files are never overwritten.
 - Renaming or deleting a profile ends its space first and closes its terminals.
 - Delete moves the files to the recycle bin. If there is none, for example on some servers,
-  nothing is deleted and a message says so.
+  nothing is deleted and a message says so. Through Remote-SSH, a tunnel or in a browser there is
+  never one, see [Working on a server](remote.md).
 - `winspace.yaml` itself ("default") cannot be renamed or deleted here, because all
   profiles build on it.
 

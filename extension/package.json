@@ -2,7 +2,7 @@
   "name": "winspace",
   "displayName": "WinSpace",
   "description": "Fresh, disposable development environments for Windows, defined in YAML. No WSL, no Docker, no admin rights.",
-  "version": "0.11.0",
+  "version": "0.12.0",
   "publisher": "harpf",
   "license": "MIT",
   "repository": {
@@ -622,6 +622,7 @@
     "test:tools": "node --test \"test/tools/**/*.test.ts\"",
     "build": "node build.mjs",
     "test:integration": "node build.mjs --tests && node test/integration/launch.mjs",
+    "test:remote": "npm run package && node test/remote/launch.mjs",
     "vscode:prepublish": "node build.mjs --production",
     "package": "vsce package --no-dependencies --out winspace.vsix"
   },

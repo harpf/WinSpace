@@ -14,9 +14,9 @@ the start with `NOT_SUPPORTED`; remove them from `unsupported` in `prepare.ts` w
 built. `prototype/` holds the old PS Space prototype
 (JavaScript, German messages) as a reference; do not develop it further.
 
-Done: 0.1 to 0.3, 1.1 to 1.12, 1.21 to 1.29. Next: 1.13.
+Done: 0.1 to 0.3, 1.1 to 1.13, 1.21 to 1.29. Next: 1.14.
 Open: 0.4, a manual test by the project owner, see
-`docs/m0-manual-test.md`. Its result can change decision 2, so tools are
+`docs/remote.md` (checklist). Its result can change decision 2, so tools are
 unpacked only in `placeTools` in `space.ts`. Work on packages one at a time and in order.
 
 Commands, in `extension/`:
@@ -24,6 +24,7 @@ Commands, in `extension/`:
 - `npm ci --ignore-scripts`, `npm run check`, `npm run lint`, `npm test`
 - `npm run test:tools` downloads real tools
 - `npm run test:integration` starts a real VS Code
+- `npm run test:remote` starts the VS Code server and a browser
 - `npm run package` builds the VSIX
 
 The workflow `CI` runs them on both Windows servers for pull requests and `main`, `Real
@@ -73,6 +74,7 @@ changed decisions there. In short:
 - Text is the default view of `winspace.yaml`, the form is an option. Both must always work.
 - Views and dialogs only edit `winspace.yaml` and profiles, through `edit.ts`. They store no
   settings of their own.
+- Remote windows have no recycle bin and no file explorer: check `vscode.env.remoteName`.
 - A window never ends processes or deletes spaces of another running window.
 - Rules of a company (`rules.ts`) hold for every way to load something. New sources need an
   entry in `sources.ts`, a mirror and a check. Unreadable rules stop every start.
