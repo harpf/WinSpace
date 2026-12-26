@@ -136,9 +136,9 @@ interface Schema {
   $ref?: string;
   type?: string | string[];
   description?: string;
-  const?: unknown;
-  enum?: unknown[];
-  default?: unknown;
+  const?: string | number | boolean;
+  enum?: (string | number | boolean)[];
+  default?: string | number | boolean;
   properties?: Record<string, Schema>;
   additionalProperties?: Schema | boolean;
   items?: Schema;

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
-import { describe as group, it } from "node:test";
-import { describe, explain, keysOf, placeAt, suggest, type Sources } from "../../src/core/assist.ts";
+import { describe, it } from "node:test";
+import { describe as describeEntry, explain, keysOf, placeAt, suggest, type Sources } from "../../src/core/assist.ts";
 import { parseConfig } from "../../src/core/config.ts";
 import { unsupported } from "../../src/core/prepare.ts";
 
@@ -31,7 +31,7 @@ async function accept(marked: string, label: string, base?: string): Promise<str
 }
 const head = "version: 1\nname: x\n";
 
-group("position in unfinished text", () => {
+describe("position in unfinished text", () => {
   const at = (marked: string) => {
     const c = cursor(marked);
     const p = placeAt(c.text, c.line, c.column);
@@ -56,7 +56,7 @@ group("position in unfinished text", () => {
   it("lists the names in a group", () => assert.deepEqual(keysOf("powershell:\n  repositories:\n    a: x\n    # no: x\n    b: y\nenv:\n  c: z\n", ["powershell", "repositories"]), ["a", "b"]));
 });
 
-group("suggestions", () => {
+describe("suggestions", () => {
   it("offers missing entries, available ones first", async () => {
     assert.deepEqual(await labels(`${head}|`), ["space", "tools", "powershell", "env", "clean", "setup", "tasks"]);
     assert.deepEqual(await labels(`${head}tools:\n  node: "22.1.0"\n  |`), ["powershell", "python", "git"]);
@@ -91,7 +91,7 @@ group("suggestions", () => {
   });
 });
 
-group("explanations", () => {
+describe("explanations", () => {
   it("describes entries and names the newest version", async () => {
     const text = async (marked: string) => (await explain(cursor(marked), sources))?.text ?? "";
     assert.match(await text("cle|an: []"), /removed at every start[^]*Not available/);
@@ -110,7 +110,7 @@ group("explanations", () => {
     assert.ok(all);
     const refused = ["tools.node", "tools.python", "tools.git", "powershell.dependencies.A.path", "powershell.repositories", "clean", "setup"];
     assert.equal(unsupported(all).length, refused.length);
-    for (const path of refused) assert.match(describe(path.split("."), false) ?? "", /Not available/, path);
-    for (const path of ["tools.powershell", "powershell.module", "env", "space.autostart"]) assert.doesNotMatch(describe(path.split("."), false) ?? "", /Not available/, path);
+    for (const path of refused) assert.match(describeEntry(path.split("."), false) ?? "", /Not available/, path);
+    for (const path of ["tools.powershell", "powershell.module", "env", "space.autostart"]) assert.doesNotMatch(describeEntry(path.split("."), false) ?? "", /Not available/, path);
   });
 });
