@@ -50,7 +50,7 @@ Until then decision 2 applies; a change affects one function in `space.ts`.
 | 1.25 | System check | Names each problem with its solution; changes nothing itself | 1.22 |
 | 1.26 | Help while writing `winspace.yaml`: completion, descriptions, versions | Works without other extensions | 1.23 |
 | 1.27 | Form for `winspace.yaml` | Form and text show the same; comments stay | 1.23, 1.26 |
-| 1.28 | Rules for companies: concept | Place, format and effect of the rules are decided with the project owner | 1.25 |
+| 1.28 | Rules for companies: concept, see the [proposal](company-rules.md) | Place, format and effect of the rules are decided with the project owner | 1.25 |
 | 1.29 | Rules for companies: implementation | As decided in 1.28 | 1.28 |
 | 1.20 | Remove `prototype/`, add `examples/powershell-module` | Only the new code remains | 1.11 to 1.19 |
 
