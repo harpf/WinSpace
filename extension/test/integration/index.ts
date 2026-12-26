@@ -5,6 +5,7 @@ import * as path from "node:path";
 import * as vscode from "vscode";
 import type { Api } from "../../src/vscode/extension.ts";
 import { listProjects } from "../../src/core/profiles.ts";
+import type { FormEditor } from "../../src/vscode/form.ts";
 import type { Browser, Entry } from "../../src/vscode/browser.ts";
 import type { CheckResult } from "../../src/core/systemCheck.ts";
 import { requestEnd } from "../../src/core/inventory.ts";
@@ -57,6 +58,7 @@ export async function run(): Promise<void> {
   step("log opens");
 
   await assist(document, step);
+  await formAndText(document, (extension.exports as Api).form, step);
   const { projects, browser, tests, modules } = extension.exports as Api;
   const project = await until("project is found", () => projects.all[0]);
   const session = project.session();
@@ -397,4 +399,24 @@ async function assist(document: vscode.TextDocument, step: (text: string) => voi
   const hovers = await vscode.commands.executeCommand<vscode.Hover[]>("vscode.executeHoverProvider", document.uri, at("  modul"));
   assert.match(hovers.flatMap((h) => h.contents.map((c) => (typeof c === "string" ? c : c.value))).join(), /Module of this project/);
   step("suggestions and explanations in winspace.yaml");
+}
+
+/** Form and text show the same document. Nothing is saved, so that the space does not notice. */
+async function formAndText(document: vscode.TextDocument, form: FormEditor, step: (text: string) => void): Promise<void> {
+  const input = () => vscode.window.tabGroups.activeTabGroup.activeTab?.input;
+  const before = document.getText();
+  assert.ok(input() instanceof vscode.TabInputText, "the text must stay the normal view");
+  await vscode.commands.executeCommand("winspace.openForm");
+  await until("the form opens", () => input() instanceof vscode.TabInputCustom);
+  await until("the page of the form starts", () => form.started === 1);
+  await form.apply(document, { op: "set", path: ["name"], value: "changed" });
+  assert.equal(document.getText(), before.replace("name: integration", "name: changed"));
+  assert.equal(document.isDirty, true);
+  await assert.rejects(form.apply(document, { op: "set", path: ["name"], value: "a b" }));
+  await form.apply(document, { op: "set", path: ["name"], value: "integration" });
+  assert.equal(document.getText(), before);
+  await vscode.commands.executeCommand("winspace.openText");
+  await until("the text is back", () => input() instanceof vscode.TabInputText);
+  await document.save();
+  step("form and text change the same file");
 }

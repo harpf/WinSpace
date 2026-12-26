@@ -2,7 +2,7 @@
   "name": "winspace",
   "displayName": "WinSpace",
   "description": "Fresh, disposable development environments for Windows, defined in YAML. No WSL, no Docker, no admin rights.",
-  "version": "0.9.0",
+  "version": "0.10.0",
   "publisher": "harpf",
   "license": "MIT",
   "repository": {
@@ -208,6 +208,18 @@
         "title": "Check System",
         "category": "WinSpace",
         "icon": "$(pulse)"
+      },
+      {
+        "command": "winspace.openForm",
+        "title": "Open Form",
+        "category": "WinSpace",
+        "icon": "$(preview)"
+      },
+      {
+        "command": "winspace.openText",
+        "title": "Open as Text",
+        "category": "WinSpace",
+        "icon": "$(go-to-file)"
       }
     ],
     "yamlValidation": [
@@ -517,6 +529,11 @@
           "command": "winspace.delete",
           "when": "view == winspace.templates && viewItem == template",
           "group": "5_manage@3"
+        },
+        {
+          "command": "winspace.openForm",
+          "when": "view == winspace.profiles && viewItem =~ /^(profile|base)-/",
+          "group": "3_file@0"
         }
       ],
       "commandPalette": [
@@ -563,12 +580,43 @@
         {
           "command": "winspace.delete",
           "when": "false"
+        },
+        {
+          "command": "winspace.openText",
+          "when": "activeCustomEditorId == 'winspace.form'"
+        }
+      ],
+      "editor/title": [
+        {
+          "command": "winspace.openForm",
+          "when": "resourceFilename =~ /^winspace(\\.[A-Za-z0-9_-]+)?\\.yaml$/ && activeCustomEditorId != 'winspace.form'",
+          "group": "navigation"
+        },
+        {
+          "command": "winspace.openText",
+          "when": "activeCustomEditorId == 'winspace.form'",
+          "group": "navigation"
         }
       ]
-    }
+    },
+    "customEditors": [
+      {
+        "viewType": "winspace.form",
+        "displayName": "WinSpace Form",
+        "selector": [
+          {
+            "filenamePattern": "winspace.yaml"
+          },
+          {
+            "filenamePattern": "winspace.*.yaml"
+          }
+        ],
+        "priority": "option"
+      }
+    ]
   },
   "scripts": {
-    "check": "tsc",
+    "check": "tsc && tsc -p src/webview",
     "lint": "eslint . --max-warnings 0",
     "test": "node --test \"test/unit/**/*.test.ts\"",
     "test:tools": "node --test \"test/tools/**/*.test.ts\"",

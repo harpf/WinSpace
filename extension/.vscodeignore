@@ -1,5 +1,7 @@
 **
 !dist/extension.cjs
+!dist/form.js
+!dist/form.css
 !dist/winspace.schema.json
 !dist/winspace-profile.schema.json
 !package.json

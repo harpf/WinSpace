@@ -29,6 +29,7 @@
 | `generator.ts` | Proposes `winspace.yaml`, creates a new module; built-in versions to raise with releases |
 | `inventory.ts` | Lists spaces and downloads, asks other windows to end a space |
 | `assist.ts` | Finds suggestions and explanations for a position in unfinished YAML |
+| `form.ts`, `formTypes.ts` | Content of the form and its changes to the text |
 | `edit.ts` | Changes single entries of a YAML file and keeps the rest |
 | `gallery.ts` | Searches the PowerShell Gallery |
 | `updates.ts` | Compares versions with the newest ones |
@@ -48,6 +49,7 @@
 | `extension.ts` | Commands, status bar, settings |
 | `projects.ts` | Folders with a `winspace.yaml`, one session per profile, messages |
 | `assist.ts` | Suggestions and explanations in the editor |
+| `form.ts` | Opens the form as an editor |
 | `files.ts` | Duplicates, renames and deletes profiles and templates |
 | `modules.ts` | Dialogs to add, change and remove modules |
 | `create.ts` | Dialog of "Create winspace.yaml" |
@@ -55,6 +57,9 @@
 | `browser.ts` | View with profiles, projects and templates |
 | `terminals.ts` | Terminals in spaces |
 | `diagnostics.ts` | Marks errors in `winspace.yaml` |
+
+`extension/src/webview/` holds the page of the form. It runs in a browser without Node and has
+its own `tsconfig.json`. It imports only types.
 
 `extension/scripts/` holds the PowerShell scripts that run in a space. They contain ASCII
 characters only, because 5.1 reads other files wrongly.

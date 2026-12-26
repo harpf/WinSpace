@@ -14,6 +14,7 @@ import { Browser, type Entry } from "./browser.ts";
 import { createProject } from "./create.ts";
 import { registerDiagnostics } from "./diagnostics.ts";
 import * as files from "./files.ts";
+import { activeFile, FORM, FormEditor, openAs } from "./form.ts";
 import { ModuleManager } from "./modules.ts";
 import { describeState, profileLabel, Projects, type Project, type ProjectContext } from "./projects.ts";
 import { Terminals } from "./terminals.ts";
@@ -30,6 +31,7 @@ export interface Api {
   browser: Browser;
   tests: TestExplorer;
   modules: ModuleManager;
+  form: FormEditor;
 }
 
 export function activate(context: vscode.ExtensionContext): Api {
@@ -57,6 +59,7 @@ export function activate(context: vscode.ExtensionContext): Api {
   }));
 
   const modules = new ModuleManager(shared.http, (text) => log.info(text));
+  const form = new FormEditor(context.extensionUri, shared.http, modules, (text) => log.info(text));
   /** The clicked entry of the view, otherwise the active profile. */
   const target = async (entry?: Entry): Promise<{ project: Project; profile: string } | undefined> => {
     if (entry && (entry.kind === "profile" || entry.kind === "detail")) return entry;
@@ -182,6 +185,16 @@ export function activate(context: vscode.ExtensionContext): Api {
       await forgetProject(root, entry.known.path);
       browser.refresh();
     },
+    openForm: async (entry) => {
+      const file = entry ? undefined : activeFile();
+      const t = file ? undefined : await target(entry);
+      const uri = file ?? t?.project.file(t.profile);
+      if (uri) await openAs(uri, FORM);
+    },
+    openText: async () => {
+      const uri = activeFile();
+      if (uri) await openAs(uri, "default");
+    },
     addModule: async (entry) => {
       const t = await target(entry);
       if (t) await modules.add(t.project, t.profile);
@@ -233,6 +246,7 @@ export function activate(context: vscode.ExtensionContext): Api {
         { label: "$(beaker) Run Tests in Fresh Spaces", command: "runTests" },
         { label: "$(refresh) Renew Space", description: "Replaces it with an empty one", command: "renew" },
         { label: "$(stop-circle) End Space", command: "stop" },
+        { label: "$(preview) Open Form", description: "Change winspace.yaml or the active profile in fields", command: "openForm" },
         { label: "$(pulse) Check System", description: "Why does something not work?", command: "checkSystem" },
         { label: "$(output) Show Log", command: "showLog" },
       ], { placeHolder: "WinSpace" });
@@ -241,10 +255,12 @@ export function activate(context: vscode.ExtensionContext): Api {
   };
   context.subscriptions.push(
     log, status, terminals, current, browser, explorer, registerDiagnostics(),
+    vscode.window.registerCustomEditorProvider(FORM, form),
     registerAssist(shared.http, (text) => log.info(text)),
-    ...Object.entries(commands).map(([name, action]) => vscode.commands.registerCommand(`winspace.${name}`, async (entry?: Entry) => {
+    ...Object.entries(commands).map(([name, action]) => vscode.commands.registerCommand(`winspace.${name}`, async (entry?: Entry | vscode.Uri) => {
       try {
-        return await action(entry);
+        // Buttons of an editor send its file; the commands look at the active editor themselves
+        return await action(entry instanceof vscode.Uri ? undefined : entry);
       } catch (e) {
         if (!(e instanceof WinSpaceError)) throw e;
         log.error(`${e.code}: ${e.message}`);
@@ -268,7 +284,7 @@ export function activate(context: vscode.ExtensionContext): Api {
     (e: unknown) => log.warn(`Leftovers could not be removed: ${String(e)}`),
   );
   void current.refresh();
-  return { projects: current, browser, tests: explorer, modules };
+  return { projects: current, browser, tests: explorer, modules, form };
 }
 
 /** VS Code waits only a few seconds. What is not finished then is removed at the next start. */

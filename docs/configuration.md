@@ -15,7 +15,7 @@ to your repository, together with `winspace.lock`. [Profiles](#profiles) add var
 - Entries: [version](#version) · [name](#name) · [space](#space) · [tools](#tools) ·
   [powershell](#powershell) · [clean](#clean) · [env](#env) · [setup](#setup) ·
   [tasks](#tasks)
-- [Tests with Pester](#tests-with-pester) · [Profiles](#profiles) · [View in the side bar](#view-in-the-side-bar) · [Help while writing](#help-while-writing) · [Managing modules](#managing-modules) · [Spaces and storage](#spaces-and-storage) · [Managing profiles and templates](#managing-profiles-and-templates) · [Checking the system](#checking-the-system) · [Templates](#templates)
+- [Tests with Pester](#tests-with-pester) · [Profiles](#profiles) · [View in the side bar](#view-in-the-side-bar) · [Help while writing](#help-while-writing) · [Form or text](#form-or-text) · [Managing modules](#managing-modules) · [Spaces and storage](#spaces-and-storage) · [Managing profiles and templates](#managing-profiles-and-templates) · [Checking the system](#checking-the-system) · [Templates](#templates)
 - [Examples for typical projects](#examples-for-typical-projects)
 - [Settings in VS Code](#settings-in-vs-code)
 - [Error messages](#error-messages)
@@ -351,6 +351,24 @@ modules with `path` or another `repository`, WinSpace does not ask the Gallery f
 If the extension "YAML" by Red Hat is installed, it shows the general entries and WinSpace
 only adds versions and modules.
 
+### Form or text
+
+You can change `winspace.yaml` and profiles in two views and switch at any time:
+
+- **Text** is the normal editor and opens by default.
+- **Form** shows fields for name, automatic start, PowerShell versions, module, tests, modules
+  and variables. Open it with the button at the top right of the editor, with "Open Form" in the
+  context menu of a profile, or with the command **WinSpace: Open Form**.
+
+Both show the same file. The form stores nothing itself and changes only the lines concerned, so
+comments stay. As in the text, nothing is saved until you press `Ctrl+S`, and `Ctrl+Z` undoes
+a change. Input that would make the file invalid is not taken over; the reason appears below
+the field.
+
+In a profile, the form shows for every value whether it comes from `winspace.yaml` or differs.
+"Reset" takes back the difference. Entries without a field, such as `setup`, are named at the
+end of the form and can only be changed in the text.
+
 ### Managing modules
 
 You can edit the file by hand or use the view. Both lead to the same `winspace.yaml`;
@@ -472,6 +490,7 @@ They belong to a computer, not to a project, so a project cannot change them.
 | WinSpace: Save as Template, Use Template in This Project, Edit Template, Open Folder with Templates | See [templates](#templates) | available |
 | WinSpace: Run Tests in Fresh Spaces | All Pester tests in all versions, see [tests](#tests-with-pester) | available |
 | WinSpace: Add PowerShell Module, Check for Newer Versions | See [managing modules](#managing-modules) | available |
+| WinSpace: Open Form, Open as Text | See [form or text](#form-or-text) | available |
 | WinSpace: Check System | See [checking the system](#checking-the-system) | available |
 | WinSpace: Clean Up Spaces of Closed Windows | See [storage](#spaces-and-storage) | available |
 | WinSpace: Delete Downloaded Archives | Frees disk space | available |
