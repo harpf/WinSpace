@@ -14,7 +14,7 @@ the start with `NOT_SUPPORTED`; remove them from `unsupported` in `prepare.ts` w
 built. `prototype/` holds the old PS Space prototype
 (JavaScript, German messages) as a reference; do not develop it further.
 
-Done: 0.1 to 0.3, 1.1 to 1.14, 1.21 to 1.29. Next: 1.15.
+Done: 0.1 to 0.3, 1.1 to 1.15, 1.21 to 1.29. Next: 1.16.
 Open: 0.4, a manual test by the project owner, see
 `docs/remote.md` (checklist). Its result can change decision 2, so tools are
 unpacked only in `placeTools` in `space.ts`. Work on packages one at a time and in order.
@@ -71,6 +71,8 @@ changed decisions there. In short:
   Gallery on WinSpace's own initiative.
 - Entries that are not built yet have `x-planned` in the schema. Remove it together with the
   entry in `unsupported`.
+- `Install-Module` and similar commands are blocked through the lookup of commands in
+  `Enter-Space.ps1`. `Install-SpaceModule` only asks; the extension loads the module.
 - Text is the default view of `winspace.yaml`, the form is an option. Both must always work.
 - Views and dialogs only edit `winspace.yaml` and profiles, through `edit.ts`. They store no
   settings of their own.

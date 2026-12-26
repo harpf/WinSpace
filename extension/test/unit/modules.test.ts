@@ -360,13 +360,14 @@ for (const shell of shells) {
         "$null = New-Module { function Get-Inner { Install-Module X } }", attempt("Get-Inner"),
         "function Get-Mocked { 'mocked' }; Set-Alias Install-Module Get-Mocked; Install-Module X; Remove-Item alias:Install-Module",
         "function Install-Module { 'own' }; Install-Module X",
+        "Remove-Item function:Install-Module; $ExecutionContext.InvokeCommand.GetCommand('Install-Module', 'All').ModuleName; [bool]$ExecutionContext.InvokeCommand.GetCommand('Install-Script', 'All')",
         "Set-StrictMode -Version Latest; (Get-Item .).Name",
       ].join("; "));
       const lines = output.split(/\r?\n/);
       assert.match(lines[0] ?? "", /^Install-Script is blocked in a space.* Name the module under/, output);
       assert.equal(lines[1], "found");
       for (const i of [2, 3, 4, 5]) assert.match(lines[i] ?? "", /^Install-Module is blocked/, output);
-      assert.deepEqual(lines.slice(6), ["mocked", "own", "my project"], output);
+      assert.deepEqual(lines.slice(6), ["mocked", "own", "PowerShellGet", shell.edition === "7" ? "True" : "False", "my project"], output);
       assert.match((await call(attempt("Install-PSResource X"), undefined, true)).output, /Install-SpaceModule <name>/);
       const slow = "$s = [Diagnostics.Stopwatch]::StartNew(); function f { }; for ($i = 0; $i -lt 20000; $i++) { f }; $s.ElapsedMilliseconds";
       console.log(`::notice title=${process.env.ImageOS ?? ""} 20000 commands in ${shell.edition}::${(await call(slow)).output} ms`);

@@ -401,6 +401,30 @@ comments and the order of the file stay.
 - If the file has unsaved changes, the new entry is added but not saved.
 - An existing space keeps its state until you renew it.
 
+### Trying a module in a terminal
+
+In a PowerShell terminal of a space, this loads a module from the PowerShell Gallery at once:
+
+```powershell
+Install-SpaceModule InvokeBuild          # newest version
+Install-SpaceModule InvokeBuild 5.14.0   # exact version
+```
+
+- It is there for all terminals of this space until the space ends. The lock file does not change, and
+  the log says that the module is not configured. To keep it, add it to `winspace.yaml`.
+- Modules that it needs come along. If it needs another version of a module that is already in the
+  space, nothing is loaded and the message says why.
+- With a list under `systemModules`, modules that it needs must be named there or under
+  `dependencies`.
+- Rules of the company count here too.
+
+`Install-Module`, `Install-PSResource`, `Install-Script`, `Install-Package` and the matching `Update-` and
+`Uninstall-` commands are **blocked in terminals and tests**, because they would change
+modules of the computer. The message names the way that works instead. Tests can still replace them
+with `Mock Install-Module`; in 5.1 that needs `PowerShellGet` under `dependencies`, because
+Windows does not count it among its system modules. The block prevents accidents. It does not
+apply to another PowerShell that your code starts.
+
 ### Spaces and storage
 
 - **Spaces** from all windows of your user are listed with project, profile and size. "End This
@@ -518,6 +542,7 @@ passes its schema on to it. The checks also work without it.
 
 | Message | What to do |
 | --- | --- |
+| `Install-Module is blocked in a space ...` | See [trying a module in a terminal](#trying-a-module-in-a-terminal) |
 | `WinSpace supports only Pester 6 ...` | Enter a version 6, for example `"6.3.0"`, and adapt the tests if necessary |
 | `Tests need Pester. Add it to ...` | Add `Pester: "6.3.0"` under `powershell.dependencies` |
 | `PowerShell ... ended without a result` | A test probably called `exit`; look at the output of the run |

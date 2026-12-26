@@ -18,7 +18,7 @@ and what was decided. Read it before working on the affected part.
 | No. | Problem | Status | Sure | Package |
 | --- | --- | --- | --- | --- |
 | [P01](#p01-new-powershell-processes-see-modules-of-the-computer) | New PowerShell processes see modules of the computer | accepted | confirmed | 1.8 |
-| [P02](#p02-install-module-in-tests-writes-to-the-user-profile) | `Install-Module` in tests writes to the user profile | open | expected | 1.15 |
+| [P02](#p02-install-module-in-tests-writes-to-the-user-profile) | `Install-Module` in tests writes to the user profile | solved | confirmed | 1.15 |
 | [P03](#p03-first-unknown-command-is-slow) | First unknown command is slow | accepted | confirmed | 1.10 |
 | [P04](#p04-start-time-with-active-defender-is-unknown) | Start time with active Defender is unknown | open | confirmed | 0.4 |
 | [P05](#p05-windows-11-and-real-remote-connections-are-untested) | Windows 11 and real remote connections are untested | open | confirmed | 0.4 |
@@ -70,12 +70,20 @@ Solved in M1 except for one folder.
 
 ### P02 `Install-Module` in tests writes to the user profile
 
-- **Effect:** a test could install a module outside of the space's module folder.
-- **Cause:** the prototype blocks the command only in terminals.
-- **New in M1:** the documents folder of a space is inside the space, see P10. The module
-  would therefore normally land there and disappear with the space. With `-Scope AllUsers`
-  or a redirected documents folder it would still change the computer.
-- **Next step:** block it in tests too.
+- **Effect:** a test could install a module outside of the space's module folder. The documents
+  folder of a space is inside the space, see P10, so this mostly concerned `-Scope AllUsers` and
+  redirected documents folders.
+- **Cause:** the prototype blocked the command only in terminals, with a function of the same
+  name. Loading PowerShellGet overwrites such a function.
+- **Solution (1.15):** WinSpace blocks the commands in the lookup of commands
+  (`PostCommandLookupAction`), in terminals and tests. This covers calls from modules, aliases and
+  `PowerShellGet\Install-Module`. It costs a few microseconds for each command.
+- **Found on the way:** the lookup is also used to only ask for a command. Pester does that for
+  `Mock Install-Module`, got the blocked version and defined the mock in the wrong place. WinSpace
+  therefore looks at the calling .NET method and lets such questions through.
+- **Limits:** a mock whose `-ParameterFilter` does not fit calls the real command, which is not
+  blocked then. Another PowerShell or runspace that a script starts does not have the block. A script
+  can also set its own action. This prevents accidents, not intent.
 
 ### P03 First unknown command is slow
 

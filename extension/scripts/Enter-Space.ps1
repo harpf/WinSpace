@@ -33,18 +33,20 @@ param(
     $hint = 'is blocked in a space, because it would change modules of the computer. '
     if ($Label) { $hint += 'Use Install-SpaceModule <name> [version] for this space only, or name' } else { $hint += 'Name' }
     $hint += ' the module under powershell.dependencies in winspace.yaml.'
+    # Pester only asks for the command to mock it. It must get the real one then.
+    $isQuestion = { [Environment]::StackTrace -match 'CommandInvocationIntrinsics\.GetCommand' }
     $ExecutionContext.InvokeCommand.PostCommandLookupAction = {
         [Diagnostics.DebuggerHidden()] param($Name, $Lookup)
         $found = $Lookup.Command
         if ($found.CommandType -eq 'Alias') { $found = $found.ResolvedCommand }
-        if ($found -and $names.Contains($found.Name) -and $sources -contains $found.ModuleName) {
+        if ($found -and $names.Contains($found.Name) -and $sources -contains $found.ModuleName -and -not (& $isQuestion)) {
             $Lookup.CommandScriptBlock = [scriptblock]::Create("throw '$($found.Name) $hint'")
         }
     }.GetNewClosure()
     # 5.1 does not have the commands at all, because their module is not part of the space
     $ExecutionContext.InvokeCommand.CommandNotFoundAction = {
         [Diagnostics.DebuggerHidden()] param($Name, $Lookup)
-        if ($names.Contains($Name)) { $Lookup.CommandScriptBlock = [scriptblock]::Create("throw '$Name $hint'") }
+        if ($names.Contains($Name) -and -not (& $isQuestion)) { $Lookup.CommandScriptBlock = [scriptblock]::Create("throw '$Name $hint'") }
     }.GetNewClosure()
     if ($Load) {
         # 5.1 would find the commands of every module of Windows, also of those that are not in

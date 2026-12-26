@@ -162,7 +162,7 @@ async function spaces(project: Project, uri: vscode.Uri, step: (text: string) =>
   is("ready");
   await assert.rejects(fs.access(first.paths.root), "the old space still exists");
   const ours = () => vscode.window.terminals.filter((t) => t.name.startsWith("Space "));
-  await until("terminals are open again", () => ours().length === 3);
+  await until("terminals are open again", () => ours().length === 5);
   assert.ok(ours().every((t) => (t.creationOptions as vscode.TerminalOptions).env?.WINSPACE === second.paths.root));
   step("renew replaces space and terminals");
 
