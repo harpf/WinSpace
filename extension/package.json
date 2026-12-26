@@ -2,7 +2,7 @@
   "name": "winspace",
   "displayName": "WinSpace",
   "description": "Fresh, disposable development environments for Windows, defined in YAML. No WSL, no Docker, no admin rights.",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "publisher": "harpf",
   "license": "MIT",
   "repository": {

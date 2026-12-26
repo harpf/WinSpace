@@ -9,6 +9,7 @@ import { requestEnd } from "../core/inventory.ts";
 import { BASE, createFile, forgetProject, isProfileName, listTemplates, newProfileText, profileFile, saveTemplate, templateFolder, useTemplate } from "../core/profiles.ts";
 import { cleanLeftovers } from "../core/space.ts";
 import { checkSystem, describeChecks } from "../core/systemCheck.ts";
+import { registerAssist } from "./assist.ts";
 import { Browser, type Entry } from "./browser.ts";
 import { createProject } from "./create.ts";
 import { registerDiagnostics } from "./diagnostics.ts";
@@ -240,6 +241,7 @@ export function activate(context: vscode.ExtensionContext): Api {
   };
   context.subscriptions.push(
     log, status, terminals, current, browser, explorer, registerDiagnostics(),
+    registerAssist(shared.http, (text) => log.info(text)),
     ...Object.entries(commands).map(([name, action]) => vscode.commands.registerCommand(`winspace.${name}`, async (entry?: Entry) => {
       try {
         return await action(entry);

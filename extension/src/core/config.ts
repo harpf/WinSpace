@@ -68,7 +68,7 @@ type Path = (string | number)[];
 /** "key" marks the name of an entry, "value" its content. */
 type Report = (path: Path, message: string, target?: "key" | "value") => void;
 
-const ajv = new Ajv({ allErrors: true, allowUnionTypes: true, verbose: true, keywords: ["x-expected"] });
+const ajv = new Ajv({ allErrors: true, allowUnionTypes: true, verbose: true, keywords: ["x-expected", "x-planned"] });
 const validate = ajv.compile<RawConfig>(schema);
 /** A profile has no name of its own; the file name is its name. */
 type RawProfile = Omit<RawConfig, "name" | "space">;

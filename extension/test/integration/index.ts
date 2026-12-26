@@ -56,6 +56,7 @@ export async function run(): Promise<void> {
   await vscode.commands.executeCommand("winspace.showLog");
   step("log opens");
 
+  await assist(document, step);
   const { projects, browser, tests, modules } = extension.exports as Api;
   const project = await until("project is found", () => projects.all[0]);
   const session = project.session();
@@ -381,4 +382,19 @@ async function manage(project: Project, browser: Browser, step: (text: string) =
   assert.deepEqual(results.map((r) => r.name), ["Windows", "Folder for spaces", "Creating a space", "Free disk space", "Windows PowerShell 5.1", "Language mode", "Execution policy", "PowerShell Gallery", "GitHub"]);
   await until("the result is shown", () => vscode.window.tabGroups.all.some((g) => g.tabs.some((t) => t.label.includes("system check"))));
   step("the system check finds no problem here");
+}
+
+/** Suggestions as VS Code gets them. Only entries of the schema are needed, so it works without a network. */
+async function assist(document: vscode.TextDocument, step: (text: string) => void): Promise<void> {
+  const at = (needle: string) => document.positionAt(document.getText().indexOf(needle) + needle.length);
+  const offered = async (position: vscode.Position) => {
+    const list = await vscode.commands.executeCommand<vscode.CompletionList>("vscode.executeCompletionItemProvider", document.uri, position);
+    return list.items.map((i) => (typeof i.label === "string" ? i.label : i.label.label));
+  };
+  const keys = await offered(new vscode.Position(document.getText().split("\n").findIndex((l) => l.startsWith("tools:")), 0));
+  assert.ok(keys.includes("space") && keys.includes("env") && !keys.includes("powershell"), keys.join());
+  assert.ok((await offered(at("  powershell: ["))).includes("5.1"));
+  const hovers = await vscode.commands.executeCommand<vscode.Hover[]>("vscode.executeHoverProvider", document.uri, at("  modul"));
+  assert.match(hovers.flatMap((h) => h.contents.map((c) => (typeof c === "string" ? c : c.value))).join(), /Module of this project/);
+  step("suggestions and explanations in winspace.yaml");
 }

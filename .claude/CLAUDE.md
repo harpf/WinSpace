@@ -14,7 +14,7 @@ the start with `NOT_SUPPORTED`; remove them from `unsupported` in `prepare.ts` w
 built. `prototype/` holds the old PS Space prototype
 (JavaScript, German messages) as a reference; do not develop it further.
 
-Done: 0.1 to 0.3, 1.1 to 1.12, 1.21 to 1.25. Next: 1.26 to 1.29, then 1.13.
+Done: 0.1 to 0.3, 1.1 to 1.12, 1.21 to 1.26. Next: 1.27 to 1.29, then 1.13.
 Open: 0.4, a manual test by the project owner, see
 `docs/m0-manual-test.md`. Its result can change decision 2, so tools are
 unpacked only in `placeTools` in `space.ts`. Work on packages one at a time and in order.
@@ -66,6 +66,10 @@ changed decisions there. In short:
 - PowerShell modules come from the Gallery, other repositories (NuGet v2, v3, folder)
   or a path. Never fall back from a named source to the Gallery. Credentials only
   in VS Code secret storage.
+- Names of modules with `path` or an own `repository` are internal: never send them to the
+  Gallery on WinSpace's own initiative.
+- Entries that are not built yet have `x-planned` in the schema. Remove it together with the
+  entry in `unsupported`.
 - Views and dialogs only edit `winspace.yaml` and profiles, through `edit.ts`. They store no
   settings of their own.
 - A window never ends processes or deletes spaces of another running window.
