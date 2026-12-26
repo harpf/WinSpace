@@ -369,8 +369,9 @@ for (const shell of shells) {
       for (const i of [2, 3, 4, 5]) assert.match(lines[i] ?? "", /^Install-Module is blocked/, output);
       assert.deepEqual(lines.slice(6), ["mocked", "own", "PowerShellGet", shell.edition === "7" ? "True" : "False", "my project"], output);
       assert.match((await call(attempt("Install-PSResource X"), undefined, true)).output, /Install-SpaceModule <name>/);
-      const slow = "$s = [Diagnostics.Stopwatch]::StartNew(); function f { }; for ($i = 0; $i -lt 20000; $i++) { f }; $s.ElapsedMilliseconds";
-      console.log(`::notice title=${process.env.ImageOS ?? ""} 20000 commands in ${shell.edition}::${(await call(slow)).output} ms`);
+      const bench = "function f { }; function Measure-Calls { $s = [Diagnostics.Stopwatch]::StartNew(); for ($i = 0; $i -lt 20000; $i++) { f }; $s.ElapsedMilliseconds }; $null = Measure-Calls";
+      const times = await call(`${bench}; $with = Measure-Calls; $ExecutionContext.InvokeCommand.PostCommandLookupAction = $null; "$with ms with the block, $(Measure-Calls) ms without"`);
+      console.log(`::notice title=${process.env.ImageOS ?? ""} 20000 commands in ${shell.edition}::${times.output}`);
     });
 
     it("Install-SpaceModule loads a module into the running space", async () => {
