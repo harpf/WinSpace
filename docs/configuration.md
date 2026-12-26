@@ -15,7 +15,7 @@ to your repository, together with `winspace.lock`. [Profiles](#profiles) add var
 - Entries: [version](#version) · [name](#name) · [space](#space) · [tools](#tools) ·
   [powershell](#powershell) · [clean](#clean) · [env](#env) · [setup](#setup) ·
   [tasks](#tasks)
-- [Tests with Pester](#tests-with-pester) · [Profiles](#profiles) · [View in the side bar](#view-in-the-side-bar) · [Managing modules](#managing-modules) · [Spaces and storage](#spaces-and-storage) · [Managing profiles and templates](#managing-profiles-and-templates) · [Checking the system](#checking-the-system) · [Templates](#templates)
+- [Tests with Pester](#tests-with-pester) · [Profiles](#profiles) · [View in the side bar](#view-in-the-side-bar) · [Help while writing](#help-while-writing) · [Managing modules](#managing-modules) · [Spaces and storage](#spaces-and-storage) · [Managing profiles and templates](#managing-profiles-and-templates) · [Checking the system](#checking-the-system) · [Templates](#templates)
 - [Examples for typical projects](#examples-for-typical-projects)
 - [Settings in VS Code](#settings-in-vs-code)
 - [Error messages](#error-messages)
@@ -327,6 +327,29 @@ The WinSpace icon in the activity bar opens these lists:
 
 The list of projects is a file on your computer, `projects.json` in the folder of
 `winspace.root`. "Remove from List" does not touch the project.
+
+### Help while writing
+
+In `winspace.yaml` and in profiles, `Ctrl+Space` shows what fits at the cursor. Other
+extensions are not needed.
+
+| Where | Suggestions |
+| --- | --- |
+| Beginning of a line | Entries that are still missing, with an explanation |
+| `tools.powershell` | `"5.1"` and the newest LTS version of PowerShell 7 |
+| Name of a module | Matches from the PowerShell Gallery after two letters, added with the newest version |
+| Version of a module | All finished versions, newest first |
+| `powershell.module` | Module manifests of the project |
+| `repository` | Names from `repositories` |
+| Module in a profile | Modules of `winspace.yaml`, to change the version or to remove them |
+
+Move the mouse over an entry to see its explanation, or over a module to see its newest
+version. Entries that this version of WinSpace does not support yet are marked.
+
+What you type as the name of a module is sent to the PowerShell Gallery as a search. For
+modules with `path` or another `repository`, WinSpace does not ask the Gallery for versions.
+If the extension "YAML" by Red Hat is installed, it shows the general entries and WinSpace
+only adds versions and modules.
 
 ### Managing modules
 

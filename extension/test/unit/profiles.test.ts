@@ -86,7 +86,7 @@ describe("profile", () => {
 
   it("has a schema for the editor that accepts what WinSpace accepts", () => {
     const schema = JSON.parse(readFileSync(new URL("../../../schema/winspace.schema.json", import.meta.url), "utf8")) as Record<string, unknown>;
-    const valid = new Ajv({ allowUnionTypes: true, keywords: ["x-expected"] }).compile(profileSchema(schema, { removals: true }));
+    const valid = new Ajv({ allowUnionTypes: true, keywords: ["x-expected", "x-planned"] }).compile(profileSchema(schema, { removals: true }));
     const accepts = (text: string) => valid(parse(text));
     assert.ok(accepts("version: 1\ntools:\n  node:\n  powershell: [\"5.1\"]\npowershell:\n  module:\n  dependencies:\n    Pester:\n    A: \"1.0\"\nenv:\n  X:\n"));
     for (const wrong of ["{}", "version: 1\nname: x", "version: 1\nenv:", "version: 1\ntools:\n  node: 22"]) assert.equal(accepts(wrong), false, wrong);

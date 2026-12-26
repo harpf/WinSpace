@@ -28,6 +28,7 @@
 | `profileSchema.ts` | Derives the schema of profiles |
 | `generator.ts` | Proposes `winspace.yaml`, creates a new module; built-in versions to raise with releases |
 | `inventory.ts` | Lists spaces and downloads, asks other windows to end a space |
+| `assist.ts` | Finds suggestions and explanations for a position in unfinished YAML |
 | `edit.ts` | Changes single entries of a YAML file and keeps the rest |
 | `gallery.ts` | Searches the PowerShell Gallery |
 | `updates.ts` | Compares versions with the newest ones |
@@ -46,6 +47,7 @@
 | --- | --- |
 | `extension.ts` | Commands, status bar, settings |
 | `projects.ts` | Folders with a `winspace.yaml`, one session per profile, messages |
+| `assist.ts` | Suggestions and explanations in the editor |
 | `files.ts` | Duplicates, renames and deletes profiles and templates |
 | `modules.ts` | Dialogs to add, change and remove modules |
 | `create.ts` | Dialog of "Create winspace.yaml" |

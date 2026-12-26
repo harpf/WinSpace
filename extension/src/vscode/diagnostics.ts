@@ -5,22 +5,23 @@ import { CONFIG_FILE, parseConfig, parseProfile } from "../core/config.ts";
 import { BASE, profileOf } from "../core/profiles.ts";
 
 /** Only files in the project folder count, not those in a subfolder. */
-function profileOfFile(uri: vscode.Uri): string | undefined {
+export function profileOfFile(uri: vscode.Uri): string | undefined {
   const folder = vscode.workspace.getWorkspaceFolder(uri);
   if (uri.scheme !== "file" || !folder) return undefined;
   const relative = path.relative(folder.uri.fsPath, uri.fsPath);
   return relative === path.basename(relative) ? profileOf(relative) : undefined;
 }
 
+/** Text of winspace.yaml for a profile. The text in the editor counts, also if it is not saved yet. */
+export async function baseText(profile: vscode.Uri): Promise<string> {
+  const file = path.join(path.dirname(profile.fsPath), CONFIG_FILE);
+  const open = vscode.workspace.textDocuments.find((d) => d.uri.scheme === "file" && path.relative(file, d.uri.fsPath) === "");
+  return open ? open.getText() : fs.readFile(file, "utf8").catch(() => "");
+}
+
 /** Shows the problems of winspace.yaml and of profiles in the editor while they are open. */
 export function registerDiagnostics(): vscode.Disposable {
   const collection = vscode.languages.createDiagnosticCollection("winspace");
-  /** The text in the editor counts, also if it is not saved yet. */
-  const baseText = async (profile: vscode.Uri): Promise<string> => {
-    const file = path.join(path.dirname(profile.fsPath), CONFIG_FILE);
-    const open = vscode.workspace.textDocuments.find((d) => d.uri.scheme === "file" && path.relative(file, d.uri.fsPath) === "");
-    return open ? open.getText() : fs.readFile(file, "utf8").catch(() => "");
-  };
   const check = async (document: vscode.TextDocument, profile: string) => {
     const version = document.version;
     const { problems } = profile === BASE ? parseConfig(document.getText()) : parseProfile(document.getText(), await baseText(document.uri));

@@ -9,6 +9,7 @@
     "version": { "const": 1, "description": "Format version of this file." },
     "name": { "$ref": "#/definitions/name", "description": "Name of the project. Letters, digits, dot, underscore and hyphen." },
     "space": {
+      "description": "How the space starts.",
       "type": "object",
       "additionalProperties": false,
       "properties": {
@@ -27,12 +28,13 @@
           "items": { "type": "string", "pattern": "^(5\\.1|7\\.\\d+\\.\\d+)$", "x-expected": "\"5.1\" or an exact version such as \"7.6.11\"" },
           "description": "\"5.1\" and at most one exact 7.x version."
         },
-        "node": { "$ref": "#/definitions/toolVersion" },
-        "python": { "$ref": "#/definitions/toolVersion" },
-        "git": { "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+(\\.windows\\.\\d+)?$", "x-expected": "an exact version such as \"2.47.1\"" }
+        "node": { "$ref": "#/definitions/toolVersion", "description": "Exact version of Node.js.", "x-planned": true },
+        "python": { "$ref": "#/definitions/toolVersion", "description": "Exact version of Python.", "x-planned": true },
+        "git": { "description": "Exact version of Git.", "x-planned": true, "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+(\\.windows\\.\\d+)?$", "x-expected": "an exact version such as \"2.47.1\"" }
       }
     },
     "powershell": {
+      "description": "Settings for PowerShell: the module of this project, its tests and other modules.",
       "type": "object",
       "additionalProperties": false,
       "properties": {
@@ -47,6 +49,7 @@
           "else": { "items": { "$ref": "#/definitions/moduleName" }, "uniqueItems": true }
         },
         "repositories": {
+          "x-planned": true,
           "type": "object",
           "description": "Further PowerShell repositories: a web address, a folder or a network share.",
           "propertyNames": { "$ref": "#/definitions/name" },
@@ -64,9 +67,9 @@
               "additionalProperties": false,
               "required": ["version"],
               "properties": {
-                "version": { "$ref": "#/definitions/moduleVersion" },
+                "version": { "$ref": "#/definitions/moduleVersion", "description": "Exact version of the module." },
                 "repository": { "$ref": "#/definitions/name", "description": "Name from \"repositories\"." },
-                "path": { "$ref": "#/definitions/text", "description": "Folder of the module: relative, absolute or a network share." }
+                "path": { "x-planned": true, "$ref": "#/definitions/text", "description": "Folder of the module: relative, absolute or a network share." }
               }
             }
           }
@@ -74,6 +77,7 @@
       }
     },
     "clean": {
+      "x-planned": true,
       "type": "array",
       "uniqueItems": true,
       "items": { "$ref": "#/definitions/text" },
@@ -85,8 +89,10 @@
       "propertyNames": { "pattern": "^[A-Za-z_][A-Za-z0-9_]*$", "x-expected": "letters, digits and underscore" },
       "additionalProperties": { "type": "string" }
     },
-    "setup": { "type": "array", "items": { "$ref": "#/definitions/text" }, "description": "Commands that prepare a new space, run in order." },
+    "setup": {
+      "x-planned": true, "type": "array", "items": { "$ref": "#/definitions/text" }, "description": "Commands that prepare a new space, run in order." },
     "tasks": {
+      "x-planned": true,
       "type": "object",
       "description": "Commands offered as tasks.",
       "propertyNames": { "$ref": "#/definitions/name" },
