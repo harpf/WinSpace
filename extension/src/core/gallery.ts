@@ -1,6 +1,6 @@
 import { PESTER_MAJOR } from "./config.ts";
 import { WinSpaceError } from "./errors.ts";
-import type { HttpClient } from "./http.ts";
+import type { Authorize, HttpClient } from "./http.ts";
 import { GALLERY_ADDRESS } from "./sources.ts";
 import { decode } from "./nuspec.ts";
 import { compareVersions } from "./versions.ts";
@@ -36,12 +36,12 @@ export function isStable(name: string, version: string): boolean {
 }
 
 /** All versions of a package in a repository of NuGet version 2, without withdrawn ones. */
-export async function feedPackages(http: HttpClient, repository: string, name: string, signal?: AbortSignal): Promise<{ version: string; url: string }[]> {
+export async function feedPackages(http: HttpClient, repository: string, name: string, signal?: AbortSignal, authorize?: Authorize): Promise<{ version: string; url: string }[]> {
   const found: { version: string; url: string }[] = [];
   let address: string | undefined = `${repository}/FindPackagesById()?id=${quoted(name)}`;
   // Each page has 100 entries
   for (let page = 0; address !== undefined && page < 30; page++) {
-    const xml: string = await http.getText(address, signal);
+    const xml: string = await http.getText(address, signal, authorize);
     if (!/<(feed|entry|link)[\s>]/.test(xml) || /<html[\s>]/i.test(xml)) throw new WinSpaceError("DOWNLOAD_FAILED", `${repository} does not answer like a NuGet repository of version 2.`);
     for (const [, entry = ""] of xml.matchAll(ENTRY)) {
       const e = property(entry);

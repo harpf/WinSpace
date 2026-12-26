@@ -6,13 +6,15 @@ import { Transform, type Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { deleteArchive } from "./delete.ts";
 import { WinSpaceError } from "./errors.ts";
-import { failure, TemporaryError, type HttpClient } from "./http.ts";
+import { failure, TemporaryError, type HttpClient, type HttpResponse } from "./http.ts";
 import { kindOf, whileBusy } from "./removeTree.ts";
 
 export interface Artifact {
   url: string;
   /** File that is copied instead of loading "url". */
   source?: string;
+  /** Loads "url" in another way than without a login. */
+  open?: (url: string, signal?: AbortSignal) => Promise<HttpResponse>;
   /** SHA-256 from the lock file or the publisher. */
   sha256?: string;
 }
@@ -93,10 +95,10 @@ export class Store {
     }
   }
 
-  async #download(folder: string, { url, source }: Artifact, expected: string | undefined, { signal, onProgress }: DownloadOptions): Promise<StoredArchive> {
+  async #download(folder: string, { url, source, open }: Artifact, expected: string | undefined, { signal, onProgress }: DownloadOptions): Promise<StoredArchive> {
     const part = `${process.pid}-${randomBytes(4).toString("hex")}.part`;
     try {
-      const { body, size } = source === undefined ? await this.#http.get(url, signal) : await openFile(source);
+      const { body, size } = source !== undefined ? await openFile(source) : open ? await open(url, signal) : await this.#http.get(url, signal);
       const hash = createHash("sha256");
       let received = 0;
       const count = new Transform({

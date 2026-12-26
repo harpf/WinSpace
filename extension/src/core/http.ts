@@ -1,6 +1,7 @@
 import * as http from "node:http";
 import * as https from "node:https";
 import { WinSpaceError } from "./errors.ts";
+import type { Logins } from "./logins.ts";
 
 export interface HttpOptions {
   /** Hosts that may be reached without HTTPS, from the setting "winspace.allowHttpFor". */
@@ -14,6 +15,9 @@ export interface HttpResponse {
   /** Size in bytes, if the server names it. */
   size: number | undefined;
 }
+
+/** Value of the header "Authorization" for an address. Undefined: none. */
+export type Authorize = (url: URL) => string | undefined;
 
 /** Failure that may be gone at the next attempt, for example a lost connection. */
 export class TemporaryError extends WinSpaceError {}
@@ -43,14 +47,17 @@ export class HttpClient {
     this.#idleTimeoutMs = idleTimeoutMs;
   }
 
+  /** Asks for logins of repositories. Without it, a repository with a login cannot be used. */
+  logins: Logins | undefined;
+
   /** Follows redirects. Resolves when the content starts; the caller reads "body". */
-  async get(original: string, signal?: AbortSignal): Promise<HttpResponse> {
+  async get(original: string, signal?: AbortSignal, authorize?: Authorize): Promise<HttpResponse> {
     const forbidden = this.forbidden.find((f) => original === f.address || original.startsWith(`${f.address}/`));
     if (forbidden) throw new WinSpaceError("BLOCKED_BY_COMPANY", forbidden.message);
     const address = this.#replace(original, "from", "to");
     let url = this.#check(address, address);
     for (let i = 0; i <= MAX_REDIRECTS; i++) {
-      const body = await this.#request(url, signal);
+      const body = await this.#request(url, i === 0 ? url.href : withoutQuery(url), signal, authorize?.(url));
       const status = body.statusCode ?? 0;
       if (status === 200) {
         const size = Number(body.headers["content-length"]);
@@ -61,15 +68,16 @@ export class HttpClient {
         url = this.#check(new URL(body.headers.location, url).href, address);
         continue;
       }
-      if (status === 401) throw new LoginError("REPOSITORY_LOGIN", `${address} asks for a login. This version of WinSpace cannot log in yet.`);
+      // 403 comes from some repositories if the login is missing or not sufficient, but also from proxies
+      if (status === 401 || (status === 403 && authorize?.(url) !== undefined)) throw new LoginError("REPOSITORY_LOGIN", `${address} ${authorize?.(url) === undefined ? "asks for a login" : "has refused the login"}.`);
       const Type = status === 408 || status === 429 || status >= 500 ? TemporaryError : status === 404 ? NotFoundError : WinSpaceError;
       throw new Type("DOWNLOAD_FAILED", `${address} answered with HTTP ${status}${body.statusMessage ? ` ${body.statusMessage}` : ""}.`);
     }
     throw new WinSpaceError("DOWNLOAD_FAILED", `${address} redirects too often.`);
   }
 
-  async getText(address: string, signal?: AbortSignal): Promise<string> {
-    const { body } = await this.get(address, signal);
+  async getText(address: string, signal?: AbortSignal, authorize?: Authorize): Promise<string> {
+    const { body } = await this.get(address, signal, authorize);
     const chunks: Buffer[] = [];
     try {
       for await (const chunk of body) chunks.push(chunk as Buffer);
@@ -94,18 +102,21 @@ export class HttpClient {
     const url = new URL(address);
     if (url.protocol === "https:" || (url.protocol === "http:" && this.#allowHttp.has(url.hostname.toLowerCase()))) return url;
     const via = address === origin ? "" : ` (redirected from ${origin})`;
-    throw new WinSpaceError("DOWNLOAD_FAILED", `${address}${via} does not use HTTPS. Hosts without HTTPS must be allowed in the setting "winspace.allowHttpFor".`);
+    throw new WinSpaceError("DOWNLOAD_FAILED", `${address === origin ? address : withoutQuery(url)}${via} does not use HTTPS. Hosts without HTTPS must be allowed in the setting "winspace.allowHttpFor".`);
   }
 
-  #request(url: URL, signal?: AbortSignal): Promise<http.IncomingMessage> {
+  #request(url: URL, shown: string, signal?: AbortSignal, authorization?: string): Promise<http.IncomingMessage> {
     return new Promise((resolve, reject) => {
       signal?.throwIfAborted();
-      const request = (url.protocol === "http:" ? http : https).get(url, { headers: { "user-agent": "WinSpace" }, ...(signal && { signal }) }, resolve);
+      const request = (url.protocol === "http:" ? http : https).get(url, { headers: { "user-agent": "WinSpace", ...(authorization !== undefined && { authorization }) }, ...(signal && { signal }) }, resolve);
       request.setTimeout(this.#idleTimeoutMs, () => request.destroy(new Error(`no data for ${this.#idleTimeoutMs / 1000} s`)));
-      request.on("error", (e) => reject(failure(url.href, e, signal)));
+      request.on("error", (e) => reject(failure(shown, e, signal)));
     });
   }
 }
+
+/** Places of redirects often contain a signature that gives access for some time. It must not reach the log. */
+const withoutQuery = (url: URL): string => url.origin + url.pathname;
 
 /** Turns an error of the connection into one for the user. A cancel stays a cancel. */
 export function failure(address: string, cause: unknown, signal?: AbortSignal): Error {

@@ -17,6 +17,7 @@ import { registerDiagnostics } from "./diagnostics.ts";
 import * as files from "./files.ts";
 import { activeFile, FORM, FormEditor, openAs } from "./form.ts";
 import { ModuleManager } from "./modules.ts";
+import { LoginStorage } from "./logins.ts";
 import { describeState, profileLabel, Projects, type Project, type ProjectContext } from "./projects.ts";
 import { Terminals } from "./terminals.ts";
 import { TestExplorer } from "./tests.ts";
@@ -35,7 +36,7 @@ export interface Api {
   form: FormEditor;
 }
 
-export function activate(context: vscode.ExtensionContext): Api {
+export function activate(context: vscode.ExtensionContext): Api | undefined {
   const log = vscode.window.createOutputChannel("WinSpace", { log: true });
   const settings = vscode.workspace.getConfiguration("winspace");
   const root = settings.get<string>("root") || path.join(process.env.LOCALAPPDATA ?? path.join(homedir(), ".local", "share"), "winspace");
@@ -48,6 +49,8 @@ export function activate(context: vscode.ExtensionContext): Api {
   const terminals = new Terminals(scripts);
   const browser: Browser = new Browser(root, () => current);
   const http = new HttpClient({ allowHttpFor: settings.get<string[]>("allowHttpFor") ?? [] });
+  const logins = new LoginStorage(context);
+  http.logins = logins.logins;
   const rules = new CompanyRules(http);
   const shared: ProjectContext = { root, terminals, log, scripts, memory: context.workspaceState, http, rules };
   const explorer: TestExplorer = (tests = new TestExplorer(shared, () => current));
@@ -243,6 +246,7 @@ export function activate(context: vscode.ExtensionContext): Api {
       await deleteArchive(root, entry.archive.id);
       browser.refresh();
     },
+    deleteLogin: () => logins.deleteChosen(),
     deleteArchives: async () => {
       const { deleted, left } = await deleteAllArchives(root);
       browser.refresh();
@@ -297,7 +301,8 @@ export function activate(context: vscode.ExtensionContext): Api {
   // For the editor and the search; every start reads the rules itself
   rules.read().then((r) => log.info(`Rules of the company: ${describeRules(r)}`), (e: unknown) => log.error(String(e)));
   void current.refresh();
-  return { projects: current, browser, tests: explorer, modules, form };
+  // Every other extension can read this. An installed WinSpace shows nothing, because logins are within reach of it
+  return context.extensionMode === vscode.ExtensionMode.Production ? undefined : { projects: current, browser, tests: explorer, modules, form };
 }
 
 /** VS Code waits only a few seconds. What is not finished then is removed at the next start. */

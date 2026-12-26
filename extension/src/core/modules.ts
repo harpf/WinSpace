@@ -251,7 +251,7 @@ class Resolver {
         if (!place) throw missing();
         // The checksum counts even if the package has moved
         return { url: place.url, ...(fits && { sha256: old.sha256 }) };
-      }, { fileOf: (url) => repository.fileOf(url), ...(signal && { signal }) });
+      }, { fileOf: (url) => repository.fileOf(url), open: (url, s) => repository.open(url, s), ...(signal && { signal }) });
     } catch (e) {
       throw e instanceof NotFoundError ? missing(e) : e;
     }

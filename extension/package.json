@@ -2,7 +2,7 @@
   "name": "winspace",
   "displayName": "WinSpace",
   "description": "Fresh, disposable development environments for Windows, defined in YAML. No WSL, no Docker, no admin rights.",
-  "version": "0.17.0",
+  "version": "0.18.0",
   "publisher": "harpf",
   "license": "MIT",
   "repository": {
@@ -76,6 +76,11 @@
       {
         "command": "winspace.showLog",
         "title": "Show Log",
+        "category": "WinSpace"
+      },
+      {
+        "command": "winspace.deleteLogin",
+        "title": "Delete Stored Login",
         "category": "WinSpace"
       },
       {
