@@ -11,7 +11,8 @@ import { windowsModules } from "../../src/core/environment.ts";
 import { HttpClient } from "../../src/core/http.ts";
 import { emptyLock, type Lock } from "../../src/core/lock.ts";
 import { moduleHandler, serveModuleRequests, type Handler } from "../../src/core/moduleRequests.ts";
-import { checkModules, installModules } from "../../src/core/modules.ts";
+import { hashFolder } from "../../src/core/folderModules.ts";
+import { addModule, checkModules, installModules } from "../../src/core/modules.ts";
 import type { Prepared } from "../../src/core/prepare.ts";
 import { enterSpaceArguments, readManifest, resolvePowerShell, type Shell } from "../../src/core/powershell.ts";
 import { run } from "../../src/core/processes.ts";
@@ -320,6 +321,63 @@ for (const shell of shells) {
       assert.deepEqual(modulePath?.split(path.delimiter), [space.paths.modules, ...shell.systemModules]);
       // Without the early loading of the core modules, 5.1 needs more than 10 seconds
       assert.ok(Date.now() - start < 10_000, `start took ${Date.now() - start} ms`);
+    });
+
+    it("loads modules from folders and leaves the folders alone", async () => {
+      gallery = { Dep: { "1.0.0": [] }, Internal: { "1.0": [] }, Extra: { "1.0": [["Common", ""]] } };
+      const common = path.join(tmp, "Common");
+      const versioned = path.join(tmp, "Versioned", "2.0.0");
+      await fs.mkdir(path.join(common, "sub"), { recursive: true });
+      await fs.mkdir(versioned, { recursive: true });
+      const write = (folder: string, name: string, version: string, more = "") => fs.writeFile(path.join(folder, `${name}.psd1`), `@{ RootModule = '${name}.psm1'; ModuleVersion = '${version}'; GUID = '${crypto.randomUUID()}'; FunctionsToExport = '*'; ${more} }`);
+      await write(common, "Common", "1.4.0", "RequiredModules = @('Dep', 'Microsoft.PowerShell.Utility')");
+      await fs.writeFile(path.join(common, "Common.psm1"), "function Get-Common { \"common $(Get-Dep)\" }");
+      await write(versioned, "Versioned", "2.0.0", "PrivateData = @{ PSData = @{ Prerelease = 'beta1' } }");
+      await fs.writeFile(path.join(versioned, "Versioned.psm1"), "function Get-Versioned { 'versioned' }");
+      await fs.writeFile(path.join(common, "sub", "readonly.txt"), "x");
+      await fs.chmod(path.join(common, "sub", "readonly.txt"), 0o444);
+      const checksum = await hashFolder(common);
+
+      const load = (dependencies: string, lock = emptyLock(), log: string[] = []) => {
+        const { config, problems } = parseConfig(`version: 1\nname: x\ntools:\n  powershell: ["7.6.11"]\npowershell:\n  dependencies:\n${dependencies}`);
+        assert.ok(config, JSON.stringify(problems));
+        return installModules({ space, config, shells: [shell], scripts, http: new HttpClient({ allowHttpFor: ["127.0.0.1"] }), rules: {}, lock, galleryAddress, log: (t) => log.push(t) });
+      };
+      const fresh = async () => {
+        await space.dispose();
+        space = await createSpace(path.join(tmp, "root"), { kind: "session", project, tools: [], env: {} });
+      };
+      const [c, v, d] = ["    common: { version: \"1.4.0\", path: ../Common }\n", `    Versioned: { version: "2.0.0-beta1", path: ${JSON.stringify(path.dirname(versioned))} }\n`, "    Dep: \"1.0.0\"\n"];
+      const entries = await load(c + v + d);
+      assert.deepEqual({ ...entries.Common }, { version: "1.4.0", path: "../Common", sha256: checksum });
+      assert.deepEqual(Object.keys(entries), ["Common", "Dep", "Versioned"]);
+      assert.deepEqual(requests, ["Dep 1.0.0"]);
+      assert.equal((await call("Get-Common; Get-Versioned")).output.replace(/\r/g, ""), "common Dep 1.0.0\nversioned");
+      assert.equal(await hashFolder(common), checksum);
+
+      // A module added later may need one that came from a folder
+      const { config } = parseConfig(`version: 1\nname: x\ntools:\n  powershell: ["7.6.11"]\npowershell:\n  dependencies:\n${c + v + d}`);
+      assert.ok(config);
+      const added = await addModule({ space, config, shells: [shell], scripts, http: new HttpClient({ allowHttpFor: ["127.0.0.1"] }), rules: {}, lock: { tools: {}, powershellModules: entries }, galleryAddress }, "Extra", "1.0");
+      assert.deepEqual(Object.keys(added), ["Extra"]);
+
+      // The name of something that an internal module needs is never sent to the Gallery
+      await fresh();
+      requests = [];
+      await assert.rejects(load(c), code("MODULE_NOT_LISTED", /Common 1\.4\.0 comes from a folder and needs Dep/));
+      assert.deepEqual(requests, []);
+      await fresh();
+      await assert.rejects(load(c.replace("1.4.0", "1.5.0") + d), code("MODULE_VERSION_MISMATCH", /has version 1\.4\.0, but winspace\.yaml names 1\.5\.0/));
+
+      await fresh();
+      await fs.writeFile(path.join(common, "sub", "new.txt"), "x");
+      const log: string[] = [];
+      assert.ok(entries.Common);
+      // Without Dep: the Gallery of this test builds a different package each time
+      const lock = { tools: {}, powershellModules: { Common: entries.Common } };
+      const again = await load(c + d, lock, log);
+      assert.match(log.join("\n"), /Warning: the content of Common .* has changed/);
+      assert.notEqual(again.Common?.sha256, checksum);
     });
 
     it("keeps the modules of the computer out of child processes", { skip: !windows }, async () => {

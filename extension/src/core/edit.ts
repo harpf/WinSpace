@@ -11,7 +11,8 @@ import { WinSpaceError } from "./errors.ts";
 
 const DEPENDENCIES = ["powershell", "dependencies"];
 
-export type EntryValue = string | boolean | string[] | null;
+/** An object is a module with its source. */
+export type EntryValue = string | boolean | string[] | { version: string; path: string } | null;
 
 /** Adds an entry or replaces its value, for example ["env", "MODE"]. Null marks it as removed, for profiles. */
 export function setEntry(text: string, path: [string, ...string[]], value: EntryValue): string {
@@ -61,6 +62,12 @@ export function setDependency(text: string, name: string, version: string | null
     return change(doc, (d) => d.setIn([...DEPENDENCIES, keyOf(pair), "version"], version), () => replaceNode(text, value.get("version", true), quote(version)));
   }
   return setEntry(text, ["powershell", "dependencies", name], version);
+}
+
+/** Adds a module from a folder. If the file names it with the same folder already, only the version changes. */
+export function setFolderModule(text: string, name: string, version: string, path: string): string {
+  const value = findPair(groupAt(parse(text), DEPENDENCIES), name)?.value;
+  return isMap(value) && value.get("path") === path ? setDependency(text, name, version) : setEntry(text, ["powershell", "dependencies", name], { version, path });
 }
 
 export const removeDependency = (text: string, name: string): string => removeEntry(text, ["powershell", "dependencies", name]);
@@ -115,7 +122,7 @@ function change(before: Document.Parsed, apply: (doc: Document) => void, edit: (
 /** Like doc.setIn, but also replaces a group that has no value yet. */
 function setIn(doc: Document, path: string[], value: unknown): void {
   for (let i = 1; i < path.length; i++) if (!isMap(doc.getIn(path.slice(0, i)))) doc.setIn(path.slice(0, i), doc.createNode({}));
-  doc.setIn(path, value);
+  doc.setIn(path, doc.createNode(value));
 }
 
 const topOf = (doc: Document): YAMLMap | undefined => (isMap(doc.contents) ? doc.contents : undefined);
@@ -133,6 +140,7 @@ const quote = (version: string) => JSON.stringify(version);
 function write(value: EntryValue): string {
   if (value === null) return "";
   if (typeof value === "boolean") return String(value);
+  if (typeof value === "object" && !Array.isArray(value)) return `{ version: ${quote(value.version)}, path: ${write(value.path)} }`;
   if (typeof value !== "string") return `[${value.map(quote).join(", ")}]`;
   // Without quotation marks only what no version of YAML understands as something else
   return /^[A-Za-z_][A-Za-z0-9_./-]*$/.test(value) && !/^(true|false|yes|no|on|off|null|y|n)$/i.test(value) ? value : quote(value);

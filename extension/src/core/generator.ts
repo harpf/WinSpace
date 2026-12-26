@@ -71,7 +71,7 @@ export async function findModules(project: string): Promise<FoundModule[]> {
 }
 
 /** New-ModuleManifest of 5.1 writes UTF-16. */
-function decodeManifest(data: Buffer): string {
+export function decodeManifest(data: Buffer): string {
   return data[0] === 0xff && data[1] === 0xfe ? data.toString("utf16le") : data.toString("utf8");
 }
 

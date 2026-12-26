@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto";
 import * as path from "node:path";
 import * as vscode from "vscode";
 import { WinSpaceError } from "../core/errors.ts";
+import { proposeFolderModule } from "../core/folderModules.ts";
 import { applyForm, readForm } from "../core/form.ts";
 import { systemModuleNames } from "../core/systemModules.ts";
 import type { FormChange, FormPath, ToExtension, ToForm } from "../core/formTypes.ts";
@@ -72,7 +73,7 @@ export class FormEditor implements vscode.CustomTextEditorProvider {
           // Also if the text stays the same, because the form already looks different
           await show();
         } catch (e) {
-          if (message.op === "addModule" || !(e instanceof WinSpaceError)) void vscode.window.showErrorMessage(`WinSpace: ${e instanceof Error ? e.message : String(e)}`);
+          if (message.op === "addModule" || message.op === "addFolder" || !(e instanceof WinSpaceError)) void vscode.window.showErrorMessage(`WinSpace: ${e instanceof Error ? e.message : String(e)}`);
           post({ type: "rejected", path: at, message: e instanceof Error ? e.message : String(e) });
         }
       }),
@@ -102,11 +103,21 @@ export class FormEditor implements vscode.CustomTextEditorProvider {
 
   /** Modules are chosen in the same lists as everywhere else. */
   async #toChange(document: vscode.TextDocument, message: Exclude<ToExtension, { op: "ready" } | { op: "openText" }>): Promise<FormChange | undefined> {
+    const project = path.dirname(document.uri.fsPath);
+    if (message.op === "addFolder") {
+      const found = await this.#modules.pickFolder(project);
+      return found && { op: "set", path: ["powershell", "dependencies", found.name], value: { version: found.version, path: found.path } };
+    }
     if (message.op !== "addModule" && message.op !== "changeModule") return message;
     const name = message.op === "addModule" ? (await this.#modules.pickModule())?.name : message.name;
     if (name === undefined) return undefined;
     const { modules } = readForm(document.getText(), { file: "", ...(await this.#base(document)) });
-    const value = await this.#modules.pickVersion(name, modules.find((m) => m.name.toLowerCase() === name.toLowerCase())?.version);
+    const old = modules.find((m) => m.name.toLowerCase() === name.toLowerCase());
+    if (message.op === "changeModule" && old?.folder) {
+      const { version } = await proposeFolderModule(project, old.source, name);
+      return { op: "set", path: ["powershell", "dependencies", name], value: { version, path: old.source } };
+    }
+    const value = await this.#modules.pickVersion(name, old?.version);
     return value === undefined ? undefined : { op: "set", path: ["powershell", "dependencies", name], value };
   }
 

@@ -1,7 +1,7 @@
 import { isDeepStrictEqual } from "node:util";
 import { isMap, parseDocument } from "yaml";
 import { GALLERY } from "./config.ts";
-import { removeEntry, setDependency, setEntry } from "./edit.ts";
+import { removeEntry, setDependency, setEntry, setFolderModule } from "./edit.ts";
 import { WinSpaceError } from "./errors.ts";
 import { problemsOf, type Rules } from "./rules.ts";
 import type { FormChange, FormPath, FormState, Origin } from "./formTypes.ts";
@@ -68,7 +68,7 @@ export function readForm(text: string, { file, base, sevens = [], manifests = []
       const shown = origin === "removed" ? old.value : value;
       const { path: folder, repository } = group(shown);
       const before = origin === "own" && old.found ? version(old.value) : "";
-      return { name, version: version(shown), origin, source: textOf(folder) || (textOf(repository).toLowerCase() === GALLERY.toLowerCase() ? "" : textOf(repository)), ...(before !== "" && before !== version(shown) && { before }) };
+      return { name, version: version(shown), origin, folder: textOf(folder) !== "", source: textOf(folder) || (textOf(repository).toLowerCase() === GALLERY.toLowerCase() ? "" : textOf(repository)), ...(before !== "" && before !== version(shown) && { before }) };
     }),
     env: names(["env"]).map((name) => {
       const { value, origin } = field(["env", name], textOf);
@@ -102,6 +102,7 @@ export function applyForm(text: string, change: FormChange, base?: string, rules
     // A profile contains only differences
     if (below?.found && isDeepStrictEqual(below.value, value)) after = removeEntry(text, path);
     else if (value === "" && path[0] === "powershell") after = remove();
+    else if (path.length === 3 && typeof value === "object" && !Array.isArray(value)) after = setFolderModule(text, path[2] ?? "", value.version, value.path);
     else if (path.length === 3 && typeof value === "string") after = setDependency(text, path[2] ?? "", value);
     // "all" is the default and needs no entry
     else if (value === "all" && path[1] === "systemModules" && !below?.found) after = removeEntry(text, path);

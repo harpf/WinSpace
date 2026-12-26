@@ -4,6 +4,7 @@ import * as fs from "node:fs/promises";
 import * as path from "node:path";
 import * as vscode from "vscode";
 import type { Api } from "../../src/vscode/extension.ts";
+import { proposeFolderModule } from "../../src/core/folderModules.ts";
 import { listProjects } from "../../src/core/profiles.ts";
 import type { FormEditor } from "../../src/vscode/form.ts";
 import type { Browser, Entry } from "../../src/vscode/browser.ts";
@@ -353,6 +354,24 @@ async function administration(project: Project, browser: Browser, modules: Modul
   assert.equal(await fs.readFile(file, "utf8"), before);
   assert.equal(session.state.kind, "ready");
   step("modules are added and removed without other changes to the file");
+
+  // Beside the project: the form in which modules under development usually lie
+  const inner = path.join(path.dirname(path.dirname(file)), "Inner Module");
+  const manifest = (version: string) => fs.writeFile(path.join(inner, "Inner.psd1"), `@{\n  ModuleVersion = '${version}'\n}`);
+  await fs.mkdir(inner);
+  try {
+    await manifest("1.0.0");
+    await modules.setFolder(project, "", await proposeFolderModule(path.dirname(file), inner));
+    assert.equal(await fs.readFile(file, "utf8"), before.replace(/( *Pester: "6.3.0")(\r?\n)/, '$1$2    Inner: { version: "1.0.0", path: "../Inner Module" }$2'));
+    await manifest("1.1.0");
+    await modules.changeVersion(project, "", "inner");
+    assert.match(await fs.readFile(file, "utf8"), /Inner: \{ version: "1\.1\.0", path: "\.\.\/Inner Module" \}/);
+    await modules.remove(project, "", "Inner");
+    assert.equal(await fs.readFile(file, "utf8"), before);
+  } finally {
+    await fs.rm(inner, { recursive: true, force: true });
+  }
+  step("a module from a folder is added, updated and removed");
 
   await modules.remove(project, "old", "Pester");
   assert.match(await fs.readFile(project.file("old").fsPath, "utf8"), /^    Pester:\s*$/m);

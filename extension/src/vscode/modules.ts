@@ -1,7 +1,9 @@
 import * as fs from "node:fs/promises";
+import * as path from "node:path";
 import * as vscode from "vscode";
-import { ownVersions, removeDependency, setDependency, setPowerShell } from "../core/edit.ts";
+import { ownVersions, removeDependency, setDependency, setFolderModule, setPowerShell } from "../core/edit.ts";
 import { WinSpaceError } from "../core/errors.ts";
+import { proposeFolderModule, type FolderProposal } from "../core/folderModules.ts";
 import { moduleVersions, searchModules, type GalleryModule } from "../core/gallery.ts";
 import type { HttpClient } from "../core/http.ts";
 import { BASE, profileFile } from "../core/profiles.ts";
@@ -28,9 +30,30 @@ export class ModuleManager {
     if (version !== undefined) await this.set(project, profile, module.name, version);
   }
 
+  async addFromFolder(project: Project, profile: string): Promise<void> {
+    const found = await this.pickFolder(project.folder.uri.fsPath);
+    if (found) await this.setFolder(project, profile, found);
+  }
+
+  /** Name and version come from the manifest in the folder. */
+  async pickFolder(project: string): Promise<FolderProposal | undefined> {
+    const [picked] = (await vscode.window.showOpenDialog({ canSelectFiles: false, canSelectFolders: true, defaultUri: vscode.Uri.file(path.dirname(project)), title: "Folder of the module", openLabel: "Use Module" })) ?? [];
+    return picked && proposeFolderModule(project, picked.fsPath);
+  }
+
+  setFolder(project: Project, profile: string, { name, version, path: folder }: FolderProposal): Promise<void> {
+    return this.#edit(project, profile, (text) => setFolderModule(text, name, version, folder));
+  }
+
   async changeVersion(project: Project, profile: string, name: string): Promise<void> {
     const { config } = await project.config(profile);
     const current = config?.powershell.dependencies.find((d) => d.name.toLowerCase() === name.toLowerCase());
+    if (current?.source.kind === "path") {
+      const { version } = await proposeFolderModule(project.folder.uri.fsPath, current.source.path, name);
+      if (version === current.version) void vscode.window.showInformationMessage(`WinSpace: ${name} still has version ${version} in its folder.`);
+      else await this.setFolder(project, profile, { name: current.name, version, path: current.source.path });
+      return;
+    }
     if (current && (current.source.kind !== "repository" || current.source.repository !== "PSGallery")) {
       void vscode.window.showInformationMessage(`WinSpace: ${name} does not come from the PowerShell Gallery. Change its version in ${profileFile(profile)}.`);
       return;

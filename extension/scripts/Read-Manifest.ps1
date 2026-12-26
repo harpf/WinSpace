@@ -16,7 +16,11 @@ try {
             if ($r -is [string]) { @{ name = $r; min = $null; max = $null; exact = $null } }
             else { @{ name = "$($r.ModuleName)"; min = "$($r.ModuleVersion)"; max = "$($r.MaximumVersion)"; exact = "$($r.RequiredVersion)" } }
         })
-    [IO.File]::WriteAllText($Result, (ConvertTo-Json @{ version = "$($data.ModuleVersion)"; required = $required } -Depth 4))
+    $version = "$($data.ModuleVersion)"
+    if ($data.PrivateData -is [hashtable] -and $data.PrivateData.PSData -is [hashtable] -and $data.PrivateData.PSData.Prerelease) {
+        $version += '-' + "$($data.PrivateData.PSData.Prerelease)".TrimStart('-')
+    }
+    [IO.File]::WriteAllText($Result, (ConvertTo-Json @{ version = $version; required = $required } -Depth 4))
 }
 catch {
     [Console]::Error.WriteLine($_.Exception.Message)

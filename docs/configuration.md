@@ -5,8 +5,8 @@ to your repository, together with `winspace.lock`. [Profiles](#profiles) add var
 
 > **State of development.** The current extension checks everything described here. It can
 > carry out `space`, `tools.powershell`, `env`, `powershell.module`, `powershell.systemModules` and
-> `powershell.dependencies` from the PowerShell Gallery, and `powershell.tests`. `tasks` are ignored for now. With
-> any other entry (`node`, `python`, `git`, `path`,
+> `powershell.dependencies` from the PowerShell Gallery or a folder, and `powershell.tests`. `tasks` are ignored for now. With
+> any other entry (`node`, `python`, `git`,
 > `repositories`, `clean`, `setup`) the space does not start and the message names the
 > entry. Their effects described here are planned, see the [technical plan](technical-plan.md).
 
@@ -219,10 +219,29 @@ Three modules are always there, because PowerShell does not work without them:
 - A module comes only from the named source. If it is missing there, the start stops. The
   PowerShell Gallery is not tried instead, because a public package could have the same
   name.
-- `path` can be relative, absolute or a network share. The folder contains the module or
-  a subfolder named after the version. The version in the manifest must match. The folder
-  is only read.
 - Names that differ only in upper and lower case count as the same module.
+
+**Modules from a folder** (`path`)
+
+```yaml
+powershell:
+  dependencies:
+    Company.Common: { version: "1.4.0", path: ../Company.Common }
+    Company.Tools: { version: "2.0.0", path: '\\server\modules\Company.Tools' }
+```
+
+- `path` can be relative to the project, absolute or a network share. Better use the address
+  of a share than a drive letter, because the letter does not exist in every session.
+- The folder contains `<name>.psd1` or a subfolder named after the version with this file. A module
+  without a manifest is not possible.
+- `version` must match the manifest, otherwise the start stops with `MODULE_VERSION_MISMATCH`.
+- WinSpace copies the folder into every new space and only reads the original. Links and the folders
+  `.git`, `.vs`, `.vscode`, `.venv` and `node_modules` are left out. After a change in the folder,
+  renew the space.
+- If the content has changed since the last start but the version has not, the log contains a
+  warning. The space starts anyway, because such modules are often under development.
+- What the module needs must be listed too, unless it belongs to Windows or PowerShell. WinSpace
+  stops with `MODULE_NOT_LISTED` instead of searching the Gallery, because the name could be internal.
 
 ### `repositories`
 
@@ -396,7 +415,8 @@ comments and the order of the file stay.
 | Action | Where | Effect |
 | --- | --- | --- |
 | Add PowerShell Module | context menu of a profile | Searches the PowerShell Gallery, asks for the version, adds it |
-| Change Version | module | Lists all finished versions, newest first |
+| Add PowerShell Module from Folder | context menu of a profile, or "Add from folder" in the form | Asks for the folder and takes name and version from the manifest |
+| Change Version | module | Lists all finished versions, newest first. For a module from a folder, it takes the version that is there now |
 | Remove Module | module | Removes it. In a profile, a module from `winspace.yaml` is only marked as removed. |
 | Check for Newer Versions | context menu of a profile | Shows newer modules and the newest LTS version of PowerShell 7; you choose which ones to raise |
 
@@ -533,7 +553,7 @@ They belong to a computer, not to a project, so a project cannot change them.
 | WinSpace: Create Profile | Creates `winspace.<name>.yaml` | available |
 | WinSpace: Save as Template, Use Template in This Project, Edit Template, Open Folder with Templates | See [templates](#templates) | available |
 | WinSpace: Run Tests in Fresh Spaces | All Pester tests in all versions, see [tests](#tests-with-pester) | available |
-| WinSpace: Add PowerShell Module, Check for Newer Versions | See [managing modules](#managing-modules) | available |
+| WinSpace: Add PowerShell Module, Add PowerShell Module from Folder, Check for Newer Versions | See [managing modules](#managing-modules) | available |
 | WinSpace: Open Form, Open as Text | See [form or text](#form-or-text) | available |
 | WinSpace: Check System | See [checking the system](#checking-the-system) | available |
 | WinSpace: Clean Up Spaces of Closed Windows | See [storage](#spaces-and-storage) | available |
@@ -548,7 +568,10 @@ passes its schema on to it. The checks also work without it.
 | Message | What to do |
 | --- | --- |
 | `Install-Module is blocked in a space ...` | See [trying a module in a terminal](#trying-a-module-in-a-terminal) |
-| `WinSpace supports only Pester 6 ...` | Enter a version 6, for example `"6.3.0"`, and adapt the tests if necessary |
+| `... comes from a folder and needs ...` | Add the named module under `powershell.dependencies`, with `path` if it is internal |
+| `... has version ..., but winspace.yaml names ...` | Correct the version, or use "Update" in the form |
+| `The folder ... does not exist` | Check `path`; it is relative to the project. For shares see [working on a server](remote.md) |
+| `WinSpace supports only Pester 6 | Enter a version 6, for example `"6.3.0"`, and adapt the tests if necessary |
 | `Tests need Pester. Add it to ...` | Add `Pester: "6.3.0"` under `powershell.dependencies` |
 | `Tests loaded modules of this computer that do not belong to the space` | Something loads a module by its full path. Add it under `powershell.dependencies` and load it by its name |
 | `PowerShell ... ended without a result` | A test probably called `exit`; look at the output of the run |

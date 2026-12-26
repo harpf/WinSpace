@@ -21,7 +21,7 @@ powershell:
 env:
   MODE: dev   # keep
 `;
-const set = (path: FormPath, value: string | boolean | string[]): FormChange => ({ op: "set", path, value });
+const set = (path: FormPath, value: string | boolean | string[] | { version: string; path: string }): FormChange => ({ op: "set", path, value });
 const diff = (before: string, after: string) => {
   const [a, b] = [before.split("\n"), after.split("\n")];
   return [...a.filter((l) => !b.includes(l)).map((l) => `-${l}`), ...b.filter((l) => !a.includes(l)).map((l) => `+${l}`)];
@@ -31,7 +31,7 @@ describe("form for winspace.yaml", () => {
   it("shows the content and names what only the text shows", () => {
     const s = readForm(`${base}setup:\n  - x\n`, { file: "winspace.yaml", sevens: ["7.6.11"], manifests: ["a"] });
     assert.deepEqual([s.isProfile, s.name, s.autostart, s.shells.value, s.sevens, s.module.value, s.tests.value], [false, "demo", true, ["5.1", "7.6.0"], ["7.6.0", "7.6.11"], "App/App.psd1", ""]);
-    assert.deepEqual(s.modules, [{ name: "Pester", version: "6.0.0", origin: "own", source: "" }, { name: "Inner", version: "1.0", origin: "own", source: "../Inner" }]);
+    assert.deepEqual(s.modules, [{ name: "Pester", version: "6.0.0", origin: "own", source: "", folder: false }, { name: "Inner", version: "1.0", origin: "own", source: "../Inner", folder: true }]);
     assert.deepEqual(s.env, [{ name: "MODE", value: "dev", origin: "own" }]);
     assert.deepEqual(s.others, ["setup"]);
     assert.deepEqual(s.problems, []);
@@ -91,6 +91,17 @@ describe("form for winspace.yaml", () => {
     for (const path of [["setup"], ["version"], ["powershell", "repositories"], ["env"], ["powershell", "dependencies", "A", "path"], ["__proto__", "x"], ["env", ""]] as FormPath[]) {
       assert.throws(() => applyForm(base, set(path, "x")), code("CONFIG_INVALID", /cannot be changed/), path.join("."));
     }
+  });
+});
+
+describe("modules from a folder in the form", () => {
+  const path: FormPath = ["powershell", "dependencies", "Inner"];
+  it("get a new version without losing their folder", () => {
+    assert.deepEqual(diff(base, applyForm(base, set(path, { version: "1.1", path: "../Inner" }))), ["-    Inner: { version: \"1.0\", path: ../Inner }", "+    Inner: { version: \"1.1\", path: ../Inner }"]);
+    // A profile must name the folder again, otherwise the module would come from the Gallery
+    const profile = applyForm("version: 1\n", set(path, { version: "1.1", path: "../Inner" }), base);
+    assert.deepEqual(parseProfile(profile, base).config?.powershell.dependencies.at(-1), { name: "Inner", version: "1.1", source: { kind: "path", path: "../Inner" } });
+    assert.equal(applyForm("version: 1\n", set(path, { version: "1.0", path: "../Inner" }), base), "version: 1\n");
   });
 });
 

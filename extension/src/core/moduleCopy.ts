@@ -17,6 +17,14 @@ export async function copyModule(space: Space, module: string, { signal, log }: 
   const target = path.join(space.paths.modules, name);
   if ((await kindOf(source)) !== "file") throw new WinSpaceError("MODULE_INVALID", `${source} does not exist.`);
   if ((await kindOf(target)) !== "missing") throw new WinSpaceError("MODULE_CONFLICT", `${name} is the module of this project, but another module needs a package with the same name.`);
+  await copyFolder(path.dirname(source), target, { ...(signal && { signal }), ...(log && { log }) });
+  return target;
+}
+
+export async function copyFolder(source: string, target: string, { signal, log }: { signal?: AbortSignal; log?: (text: string) => void } = {}): Promise<void> {
+  // The copy would contain itself without end
+  const inside = path.relative(await fs.realpath(source), await fs.realpath(path.dirname(target)));
+  if (inside === "" || (!path.isAbsolute(inside) && inside.split(path.sep)[0] !== "..")) throw new WinSpaceError("MODULE_INVALID", `${source} contains the folder of the spaces and cannot be copied into one. Choose the folder of the module itself.`);
   const copy = async (from: string, to: string): Promise<void> => {
     await fs.mkdir(to);
     for (const entry of await fs.readdir(from, { withFileTypes: true })) {
@@ -27,6 +35,5 @@ export async function copyModule(space: Space, module: string, { signal, log }: 
       else if (entry.isDirectory() && !SKIPPED.has(entry.name.toLowerCase())) await copy(a, b);
     }
   };
-  await copy(path.dirname(source), target);
-  return target;
+  await copy(source, target);
 }

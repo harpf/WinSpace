@@ -25,7 +25,7 @@ export interface FormState {
   /** System modules to choose from. */
   systemNames: string[];
   manifests: string[];
-  modules: { name: string; version: string; source: string; origin: Origin; before?: string }[];
+  modules: { name: string; version: string; source: string; folder: boolean; origin: Origin; before?: string }[];
   env: { name: string; value: string; origin: Origin }[];
   /** Entries that only the text shows. */
   others: string[];
@@ -34,11 +34,11 @@ export interface FormState {
 export type FormPath = [string, ...string[]];
 
 export type FormChange =
-  | { op: "set"; path: FormPath; value: string | boolean | string[] }
+  | { op: "set"; path: FormPath; value: string | boolean | string[] | { version: string; path: string } }
   /** Takes the entry away; in a profile also one of winspace.yaml. */
   | { op: "remove"; path: FormPath }
   /** Back to the value of winspace.yaml. */
   | { op: "reset"; path: FormPath };
 
-export type ToExtension = FormChange | { op: "ready" } | { op: "addModule" } | { op: "changeModule"; name: string } | { op: "openText" };
+export type ToExtension = FormChange | { op: "ready" } | { op: "addModule" } | { op: "addFolder" } | { op: "changeModule"; name: string } | { op: "openText" };
 export type ToForm = { type: "state"; state: FormState } | { type: "rejected"; path: FormPath; message: string };

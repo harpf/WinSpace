@@ -204,6 +204,10 @@ export function activate(context: vscode.ExtensionContext): Api {
       const t = await target(entry);
       if (t) await modules.add(t.project, t.profile);
     },
+    addFolderModule: async (entry) => {
+      const t = await target(entry);
+      if (t) await modules.addFromFolder(t.project, t.profile);
+    },
     changeModule: async (entry) => {
       if (entry?.kind === "detail") await modules.changeVersion(entry.project, entry.profile, entry.label);
     },

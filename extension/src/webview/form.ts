@@ -123,11 +123,12 @@ function modules(list: FormState["modules"]): HTMLElement {
           h("td", {}, h("span", { className: "name" }, m.name), where !== "" && h("p", { className: "hint" }, where), error && h("p", { className: "error" }, error.message)),
           h("td", {}, m.version),
           h("td", { className: "actions" },
-            m.origin !== "removed" && m.source === "" && button("Change", `Change the version of ${m.name}`, () => send({ op: "changeModule", name: m.name }), `${key}-change`),
+            m.origin !== "removed" && (m.source === "" || m.folder) && button(m.folder ? "Update" : "Change", m.folder ? `Take the version of ${m.name} from its folder` : `Change the version of ${m.name}`, () => send({ op: "changeModule", name: m.name }), `${key}-change`),
             state?.isProfile && (m.origin === "removed" || m.before !== undefined) ? button("Reset", `Use ${m.name} as in winspace.yaml`, () => change({ op: "reset", path }), `${key}-reset`)
               : button("Remove", `Remove ${m.name}`, () => change({ op: "remove", path }), `${key}-remove`)));
       }))),
-    button("Add module", "Add module", () => send({ op: "addModule" }), "add-module"));
+    button("Add module", "Add module", () => send({ op: "addModule" }), "add-module"), " ",
+    button("Add from folder", "Add module from a folder", () => send({ op: "addFolder" }), "add-folder"));
 }
 
 function variables(list: FormState["env"]): HTMLElement {

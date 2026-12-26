@@ -38,7 +38,9 @@ and end the space under "Spaces and Storage".
   its normal terminal if the panel was visible. It works outside of the space.
 - **Form in the browser:** VS Code loads the frame of such pages from the internet
   (`vscode-cdn.net`). If that is blocked, use the text view.
-- **Shares:** see P06 in the [problem log](problems.md).
+- **Shares:** a module on a network share can be missing through SSH or a tunnel although it works
+  at the server itself, because Windows does not pass every login on. Copy the module to the server
+  in this case. See P06 in the [problem log](problems.md).
 
 ## Server Core
 
@@ -65,7 +67,8 @@ Preparation: install `winspace.vsix` as described above, open an empty folder, t
 | 5 | In the terminal `$x = 1`. Only remote: interrupt the network for one minute, reconnect, then `$x` | `1` |
 | 6 | "Developer: Reload Window", then look at `%LOCALAPPDATA%\winspace\spaces` on the machine | Exactly one folder, with a new name |
 | 7 | Close the window, wait 10 seconds, look again | Empty |
-| 8 | Open the project, end VS Code in the Task Manager (remote: on the client), open it again | A space starts; remote, the old one may stay for up to 3 hours |
+| 8 | Only if you use modules from a network share: add one with "WinSpace: Add PowerShell Module from Folder" or with `path` in the text and renew the space | The space starts; if not, note the message |
+| 9 | Open the project, end VS Code in the Task Manager (remote: on the client), open it again | A space starts; remote, the old one may stay for up to 3 hours |
 
 | Way | Windows version | Defender active | Seconds: space / 5.1 / 7 | Failed steps |
 | --- | --- | --- | --- | --- |
