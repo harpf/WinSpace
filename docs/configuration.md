@@ -224,9 +224,10 @@ Three modules are always there, because PowerShell does not work without them:
 **Modules from a folder** (`path`)
 
 ```yaml
-dependencies:
-  Company.Common: { version: "1.4.0", path: ../Company.Common }
-  Company.Tools: { version: "2.0.0", path: '\\server\modules\Company.Tools' }
+powershell:
+  dependencies:
+    Company.Common: { version: "1.4.0", path: ../Company.Common }
+    Company.Tools: { version: "2.0.0", path: '\\server\modules\Company.Tools' }
 ```
 
 - `path` can be relative to the project, absolute or a network share. Better use the address
