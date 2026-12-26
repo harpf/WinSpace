@@ -1,0 +1,6 @@
+# Profile that shows whether the module needs more of Windows than expected: of all system
+# modules, only the three core modules and CimCmdlets are there. Pester uses CimCmdlets.
+version: 1
+
+powershell:
+  systemModules: [CimCmdlets]

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 import { parseConfig, parseProfile } from "../../src/core/config.ts";
 
@@ -35,6 +35,16 @@ describe("valid configuration", () => {
         assert.deepEqual(parseProfile(block, all).problems, [], block);
       }
       for (const block of blocks.filter((b) => !b.startsWith("# winspace."))) assert.deepEqual(problems(block.startsWith("version:") ? block : base + tools + block), [], block);
+    }
+  });
+
+  it("reads the sample projects with their profiles", () => {
+    const examples = new URL("../../../examples/", import.meta.url);
+    for (const name of readdirSync(examples)) {
+      const read = (file: string) => readFileSync(new URL(`${name}/${file}`, examples), "utf8");
+      const base = read("winspace.yaml");
+      assert.deepEqual(problems(base), [], name);
+      for (const file of readdirSync(new URL(name, examples)).filter((f) => /^winspace\..+\.yaml$/.test(f))) assert.deepEqual(parseProfile(read(file), base).problems, [], file);
     }
   });
 

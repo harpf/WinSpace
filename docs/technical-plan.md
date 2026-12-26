@@ -694,7 +694,7 @@ extension/
   scripts/           PowerShell scripts that run in a space
   test/
 schema/winspace.schema.json
-examples/            powershell-module, node-app, python-app
+examples/            powershell-module; node-app and python-app follow in M2
 docs/
 .github/workflows/   ci.yml, nightly.yml, cleanup.yml, release.yml
 ```

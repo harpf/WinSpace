@@ -23,5 +23,5 @@ paths:
 - Do not use `Install-Module` in a space: it writes to the real user profile.
 - Enable TLS 1.2 before downloading in 5.1.
 - Keep paths short. 5.1 can fail beyond 260 characters.
-- Tests use Pester 5. Do not leak helper variables or preference variables into
+- Tests use Pester 6. Do not leak helper variables or preference variables into
   the scope the tests run in.

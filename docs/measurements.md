@@ -1,8 +1,8 @@
 # Measurements
 
-Work package 0.3, measured on 2026-12-25 with the prototype on GitHub-hosted
+Work package 0.3, measured on 2026-12-25 with the [prototype](https://github.com/harpf/WinSpace/tree/a8f7a26635ce8500bec2d2ca195e5f2ce74e2f2e/prototype) on GitHub-hosted
 runners (4 CPUs, x64), PowerShell 7.6.11. Values are from
-[run on commit `106eca9`](https://github.com/harpf/WinSpace/actions/workflows/m0-prototype.yml)
+a run on commit `106eca9`
 unless stated otherwise.
 
 **Limit:** Defender real-time protection is off on these runners. Machines with
