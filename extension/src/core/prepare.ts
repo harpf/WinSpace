@@ -1,3 +1,4 @@
+import * as fs from "node:fs/promises";
 import type { Config } from "./config.ts";
 import { WinSpaceError } from "./errors.ts";
 import type { HttpClient } from "./http.ts";
@@ -8,6 +9,7 @@ import { powerShellSetup, resolvePowerShell, shellsOf, type ScriptFolder, type S
 import { loadConfig, profileFile } from "./profiles.ts";
 import { checkRules, type Rules } from "./rules.ts";
 import { createSpace, type Space, type ToolSetup } from "./space.ts";
+import { CORE_MODULES, checkSystemModules, skipUnlisted } from "./systemModules.ts";
 import { Store } from "./store.ts";
 
 export interface PrepareInput {
@@ -45,7 +47,6 @@ export function unsupported(config: Config): string[] {
   const { tools, powershell } = config;
   return [
     ...(["node", "python", "git"] as const).filter((t) => tools[t] !== undefined).map((t) => `tools.${t}`),
-    ...(powershell.systemModules === "all" ? [] : ["a list under powershell.systemModules"]),
     ...powershell.dependencies.filter((d) => d.source.kind === "path").map((d) => `"path" of ${d.name}`),
     ...(Object.keys(powershell.repositories).length > 0 ? ["powershell.repositories"] : []),
     ...(config.clean.length > 0 ? ["clean"] : []),
@@ -73,6 +74,7 @@ export async function prepareSpace({ project, profile, root, scripts, http, read
   // spaces should contain the same ones as a session
   const versions = test === "5.1" ? ["5.1"] : config.tools.powershell;
 
+  const listed = config.powershell.systemModules === "all" ? undefined : config.powershell.systemModules;
   const store = new Store(root, http);
   const next: Lock = { tools: {}, powershellModules: {} };
   const tools: ToolSetup[] = [];
@@ -80,13 +82,20 @@ export async function prepareSpace({ project, profile, root, scripts, http, read
   if (seven !== undefined) {
     const { entry, file } = await step(`Loading PowerShell ${seven}`, () => loadLocked(store, lock.tools.powershell, { version: seven }, () => resolvePowerShell(seven, http, signal), { signal }));
     next.tools.powershell = entry;
-    tools.push(powerShellSetup(file));
+    tools.push(powerShellSetup(file, listed && skipUnlisted(listed, test === undefined)));
   }
-  const space = await step("Creating the space", () => createSpace(root, { kind: test === undefined ? "session" : "test", project, profile, tools, env: config.env, signal }));
+  const space = await step("Creating the space", () => createSpace(root, { kind: test === undefined ? "session" : "test", project, profile, tools, env: config.env, signal, ...(listed && { systemModules: listed }) }));
   try {
     const shells = await shellsOf(space, versions);
+    if (listed) await checkSystemModules(listed, shells, versions.length === config.tools.powershell.length, log);
     if (config.powershell.module !== undefined || config.powershell.dependencies.length > 0) {
       next.powershellModules = await step("Loading PowerShell modules", () => installModules({ space, config, shells, scripts, http, rules, lock, signal, log }));
+    }
+    if (listed) {
+      const names = await fs.readdir(space.systemModules);
+      const load = [...names.filter((n) => !CORE_MODULES.includes(n)), ...Object.keys(next.powershellModules)];
+      // The script itself loads the other two core modules before anything else
+      for (const shell of shells) if (shell.edition === "5.1") shell.load = ["Microsoft.PowerShell.Security", ...load];
     }
     const { module } = config.powershell;
     if (test !== undefined && module !== undefined) await step("Copying the module", () => copyModule(space, module, { signal, log }));

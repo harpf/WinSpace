@@ -37,6 +37,23 @@ describe("form for winspace.yaml", () => {
     assert.deepEqual(s.problems, []);
   });
 
+  it("changes the system modules", () => {
+    const path: FormPath = ["powershell", "systemModules"];
+    const show = (text: string, below?: string) => readForm(text, { file: "x", ...(below !== undefined && { base: below }) }).systemModules;
+    assert.deepEqual(show(base), { value: "all", origin: "own" });
+    assert.equal(applyForm(base, set(path, "all")), base);
+    const none = applyForm(base, set(path, []));
+    assert.deepEqual(diff(base, none), ["+  systemModules: []"]);
+    const listed = applyForm(none, set(path, ["Dism"]));
+    assert.deepEqual(show(listed).value, ["Dism"]);
+    assert.equal(applyForm(listed, set(path, "all")), base);
+    assert.throws(() => applyForm(none, set(path, ["not a name"])), code("CONFIG_INVALID"));
+    // A profile must name "all" if winspace.yaml has a list
+    const profile = applyForm("version: 1\n", set(path, "all"), listed);
+    assert.deepEqual(show(profile, listed), { value: "all", origin: "own" });
+    assert.deepEqual(show("version: 1\n", listed), { value: ["Dism"], origin: "base" });
+  });
+
   it("changes only the lines concerned", () => {
     const changed = (change: FormChange) => diff(base, applyForm(base, change));
     assert.deepEqual(changed(set(["name"], " new-name ")), ["-name: demo", "+name: new-name"]);

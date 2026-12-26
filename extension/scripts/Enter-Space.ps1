@@ -3,12 +3,14 @@
 param(
     [Parameter(Mandatory)][string] $Modules,
     [Parameter(Mandatory)][string] $SystemModules,
+    # Only in 5.1 with a list of system modules: names of all other modules, separated by |
+    [string] $Load,
     [string] $Module,
     # Only in terminals: text for the prompt
     [string] $Label
 )
 & {
-    param($Modules, $SystemModules, $Module, $Label)
+    param($Modules, $SystemModules, $Load, $Module, $Label)
     $ErrorActionPreference = 'Stop'
     if ($PSVersionTable.PSVersion.Major -eq 5) {
         # Before any other command: with an empty cache 5.1 searches all Windows modules, which
@@ -22,6 +24,12 @@ param(
     }
     # PowerShell has added the module folders of the computer by now. Only this removes them.
     $env:PSModulePath = $Modules + [IO.Path]::PathSeparator + $SystemModules
+    if ($Load) {
+        # 5.1 would find the commands of every module of Windows, also of those that are not in
+        # PSModulePath. Without automatic loading only what is loaded here exists. See P16.
+        $global:PSModuleAutoLoadingPreference = 'None'
+        foreach ($name in $Load.Split('|')) { Import-Module $name -Global }
+    }
     if ($Label) {
         if ($PSVersionTable.PSVersion.Major -eq 5) {
             # Editing, colors and history of the command line. It comes with Windows, but not in the
@@ -33,4 +41,4 @@ param(
         ${function:global:prompt} = [scriptblock]::Create("'[Space $Label] ' + `$PWD.ProviderPath + '> '")
     }
     if ($Module) { Import-Module $Module -Global -Force }
-} $Modules $SystemModules $Module $Label
+} $Modules $SystemModules $Load $Module $Label

@@ -1,6 +1,5 @@
 import * as fs from "node:fs/promises";
 import * as path from "node:path";
-import { windowsModules } from "./environment.ts";
 import { WinSpaceError } from "./errors.ts";
 import { NotFoundError, type HttpClient } from "./http.ts";
 import { run, type ProcessIO } from "./processes.ts";
@@ -20,6 +19,8 @@ export interface Shell {
   file: string;
   /** Folders with the modules that belong to it. */
   systemModules: string[];
+  /** Only with a list of system modules in 5.1, which cannot load them when needed: loaded at the start. */
+  load?: string[];
 }
 
 /** Finds PowerShell 7 and its published checksum on GitHub. */
@@ -40,10 +41,10 @@ export async function resolvePowerShell(version: string, http: HttpClient, signa
 }
 
 /** Puts PowerShell 7 into a space. 5.1 needs nothing, it is part of Windows. */
-export function powerShellSetup(archive: string): ToolSetup {
+export function powerShellSetup(archive: string, skip?: (name: string) => boolean): ToolSetup {
   return {
     id: TOOL_ID,
-    archive: { file: archive },
+    archive: { file: archive, ...(skip && { options: { skip } }) },
     environment: (folder = "") => ({
       path: [folder],
       variables: { POWERSHELL_TELEMETRY_OPTOUT: "1", POWERSHELL_UPDATECHECK: "Off" },
@@ -54,9 +55,9 @@ export function powerShellSetup(archive: string): ToolSetup {
 export async function shellsOf(space: Space, versions: string[]): Promise<Shell[]> {
   const system = path.join(process.env.SystemRoot ?? "C:\\Windows", "System32", "WindowsPowerShell", "v1.0");
   const shells = versions.map((version): Shell => {
-    if (version === "5.1") return { edition: "5.1", version, file: path.join(system, "powershell.exe"), systemModules: [windowsModules(process.env.SystemRoot)] };
+    if (version === "5.1") return { edition: "5.1", version, file: path.join(system, "powershell.exe"), systemModules: [space.systemModules] };
     const folder = path.join(space.paths.tools, TOOL_ID);
-    return { edition: "7", version, file: path.join(folder, "pwsh.exe"), systemModules: [path.join(folder, "Modules"), windowsModules(process.env.SystemRoot)] };
+    return { edition: "7", version, file: path.join(folder, "pwsh.exe"), systemModules: [path.join(folder, "Modules"), space.systemModules] };
   });
   for (const shell of shells) {
     if (await fs.stat(shell.file).then((s) => s.isFile(), () => false)) continue;
@@ -83,6 +84,7 @@ export function enterSpaceArguments(space: Space, shell: Shell, scripts: ScriptF
     ...scriptArguments(scripts, "Enter-Space.ps1", {
       Modules: space.paths.modules,
       SystemModules: shell.systemModules.join(path.delimiter),
+      Load: shell.load?.join("|"),
       Module: options.module,
       Label: options.interactive ? `${options.label ? `${options.label} ` : ""}PS ${shell.version}` : undefined,
     }),
@@ -93,7 +95,7 @@ export function enterSpaceArguments(space: Space, shell: Shell, scripts: ScriptF
 export function testArguments(space: Space, shell: Shell, scripts: ScriptFolder, request: string): string[] {
   return [
     "-NoLogo", "-NoProfile", "-NonInteractive",
-    ...scriptArguments(scripts, "Invoke-Tests.ps1", { WinSpaceRequest: request, Modules: space.paths.modules, SystemModules: shell.systemModules.join(path.delimiter) }),
+    ...scriptArguments(scripts, "Invoke-Tests.ps1", { WinSpaceRequest: request, Modules: space.paths.modules, SystemModules: shell.systemModules.join(path.delimiter), Load: shell.load?.join("|") }),
   ];
 }
 

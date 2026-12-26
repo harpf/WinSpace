@@ -194,6 +194,8 @@ export interface Sources {
   searchModules: (text: string) => Promise<{ name: string; version: string; description: string }[]>;
   /** Manifests of the project. */
   manifests: () => Promise<string[]>;
+  /** Modules of Windows and PowerShell. */
+  systemModules: () => Promise<string[]>;
 }
 
 export interface AssistInput {
@@ -267,6 +269,7 @@ async function values(place: Place, text: string, line: number, base: string | u
     return [];
   }
   if (key === "powershell.module") return list(await sources.manifests());
+  if (key === "powershell.systemModules" && item) return list(await sources.systemModules());
   const s = schemaAt(path, base !== undefined)?.found;
   if (!s || item) return [];
   const fixed = s.const !== undefined ? [s.const] : s.type === "boolean" ? [true, false] : s.enum ?? s.then?.enum ?? [];
