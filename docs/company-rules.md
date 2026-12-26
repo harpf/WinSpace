@@ -82,6 +82,8 @@ approved versions and the internal repository.
   could. Whoever may write there decides what new projects of all users load.
 - The rule is a share or a complete path. Drive letters of network drives often do not exist
   through SSH or a tunnel, so prefer `\\server\folder`.
+- **The server must be allowed in VS Code,** see [servers for shares](configuration.md#servers-for-shares). This is a
+  setting of each user; WinSpace cannot take it over.
 - **Without the folder** everything else works. The list and "Check System" name the reason. WinSpace waits
   at most 10 seconds, and never while a space starts.
 - The list is read when the view opens and with "Refresh Templates".

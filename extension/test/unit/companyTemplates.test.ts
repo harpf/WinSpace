@@ -6,6 +6,7 @@ import * as path from "node:path";
 import { afterEach, beforeEach, describe, it } from "node:test";
 import { CompanyTemplates } from "../../src/core/companyTemplates.ts";
 import { parseRules, type Rules } from "../../src/core/rules.ts";
+import { shareHint } from "../../src/core/shares.ts";
 import { checkTemplates } from "../../src/core/systemCheck.ts";
 import { code } from "./expect.ts";
 
@@ -58,6 +59,13 @@ describe("templates of a company", () => {
     assert.match((await templates.refresh()).problem ?? "", /no answer/);
     await fs.writeFile(pipe, "late"); // the other end answers, and everything works again
     assert.deepEqual((await templates.refresh()).problem, undefined);
+  });
+
+  it("explain why a share cannot be read", () => {
+    const blocked = Object.assign(new Error("x"), { code: "ERR_UNC_HOST_NOT_ALLOWED" });
+    assert.match(shareHint("\\\\files.example\\it", blocked), /"files\.example".*security\.allowedUNCHosts/);
+    assert.match(shareHint("//files/it", new Error("x")), /Remote-SSH/);
+    assert.equal(shareHint("C:\\it", blocked), "");
   });
 
   it("need a complete path in the rule", () => {

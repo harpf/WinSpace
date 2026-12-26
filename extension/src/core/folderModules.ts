@@ -9,6 +9,7 @@ import type { LockedDownload, LockedFolder } from "./lock.ts";
 import type { PackageInfo } from "./nuspec.ts";
 import { readManifest, type ScriptFolder, type Shell } from "./powershell.ts";
 import { errorCode } from "./removeTree.ts";
+import { shareHint } from "./shares.ts";
 import { hashFile } from "./store.ts";
 import type { Space } from "./space.ts";
 import { compareVersions } from "./versions.ts";
@@ -28,9 +29,7 @@ async function list(folder: string): Promise<string[]> {
   } catch (e) {
     const code = errorCode(e);
     const reason = code === "ENOENT" ? "does not exist" : code === "ENOTDIR" ? "is not a folder" : `cannot be read (${code ?? String(e)})`;
-    // Both are the same mistake through SSH: Windows does not take every login along. See P06.
-    const hint = /^(\\\\|\/\/)/.test(folder) ? " Through Remote-SSH or a tunnel, a share can be missing although it works at the computer itself; then copy the module to this computer."
-      : /^[a-z]:/i.test(folder) && code === "ENOENT" ? " If the drive is a connected share, use its address, for example \\\\server\\share, because the letter does not exist in every session." : "";
+    const hint = /^[a-z]:/i.test(folder) && code === "ENOENT" ? " If the drive is a connected share, use its address, for example \\\\server\\share, because the letter does not exist in every session." : shareHint(folder, e);
     throw new WinSpaceError("MODULE_INVALID", `The folder ${folder} ${reason}.${hint}`, { cause: e });
   }
 }

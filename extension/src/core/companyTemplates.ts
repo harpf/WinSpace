@@ -3,6 +3,7 @@ import * as path from "node:path";
 import { WinSpaceError } from "./errors.ts";
 import { templateNames, type Template } from "./profiles.ts";
 import type { CompanyRules } from "./rules.ts";
+import { shareHint } from "./shares.ts";
 
 export interface CompanyTemplateList {
   /** Undefined: the company offers no templates. */
@@ -87,8 +88,7 @@ export class CompanyTemplates {
         }, this.#limit);
       })]);
     } catch (e) {
-      const share = /^[\\/]{2}/.test(folder) ? " Through SSH or a tunnel, Windows may not pass your login on to another server." : "";
-      throw new WinSpaceError("TEMPLATE_UNAVAILABLE", `The templates of your company in ${folder} cannot be read: ${(e instanceof Error ? e.message : String(e)).replace(/\.$/, "")}.${share}`, { cause: e });
+      throw new WinSpaceError("TEMPLATE_UNAVAILABLE", `The templates of your company in ${folder} cannot be read: ${(e instanceof Error ? e.message : String(e)).replace(/\.$/, "")}.${shareHint(folder, e)}`, { cause: e });
     } finally {
       clearTimeout(timer);
     }

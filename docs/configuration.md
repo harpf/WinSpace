@@ -286,6 +286,18 @@ any address.
   to others.
 - A company mirror of the PowerShell Gallery cannot have a login.
 
+### Servers for shares
+
+This concerns modules with a `path`, `repositories` and [templates of a company](company-rules.md#templates) with an
+address such as `\\server\folder`. VS Code lets extensions read only from servers that you have allowed:
+
+1. Open the setting `security.allowedUNCHosts` and add the name of the server exactly as in the address, for
+   example `server` or `server.example.com`.
+2. Close all windows of VS Code and start it again.
+
+Allow only servers that you trust, because Windows sends them your login. WinSpace does not change
+this setting. Through a connection, see [working on a server](remote.md#differences-to-working-directly).
+
 ## `clean`
 
 List of folders in the project that are removed at every start, so that nothing old
@@ -610,6 +622,7 @@ passes its schema on to it. The checks also work without it.
 | `Tests need Pester. Add it to ...` | Add `Pester: "6.3.0"` under `powershell.dependencies` |
 | `Tests loaded modules of this computer that do not belong to the space` | Something loads a module by its full path. Add it under `powershell.dependencies` and load it by its name |
 | `PowerShell ... ended without a result` | A test probably called `exit`; look at the output of the run |
+| `VS Code blocks servers that are not allowed yet` | See [servers for shares](#servers-for-shares) |
 | `The templates of your company in ... cannot be read` | Spaces work without them. Check the network, see [templates](company-rules.md#templates) |
 | `... is blocked by a rule of your company` | Remove the entry or ask the contact in the message. See [rules for companies](company-rules.md) |
 | `This version of WinSpace does not support: ...` | Remove the entry for now, see the state of development above |

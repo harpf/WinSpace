@@ -38,6 +38,9 @@ and end the space under "Spaces and Storage".
   its normal terminal if the panel was visible. It works outside of the space.
 - **Form in the browser:** VS Code loads the frame of such pages from the internet
   (`vscode-cdn.net`). If that is blocked, use the text view.
+- **Allowed servers:** `security.allowedUNCHosts`, see [servers for shares](configuration.md#servers-for-shares), belongs
+  to the server here: use the tab "Remote" of the settings. Then stop the VS Code server ("Remote-SSH: Kill VS Code
+  Server on Host") and connect again.
 - **Shares:** a module on a network share can be missing through SSH or a tunnel although it works
   at the server itself, because Windows does not pass every login on. Copy the module to the server
   in this case. The same can happen to the [templates of a company](company-rules.md#templates). See P06 in the [problem log](problems.md).

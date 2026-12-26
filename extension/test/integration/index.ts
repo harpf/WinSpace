@@ -5,6 +5,8 @@ import * as path from "node:path";
 import * as vscode from "vscode";
 import type { Api } from "../../src/vscode/extension.ts";
 import { proposeFolderModule } from "../../src/core/folderModules.ts";
+import { openRepository } from "../../src/core/repositories.ts";
+import { HttpClient } from "../../src/core/http.ts";
 import { listProjects } from "../../src/core/profiles.ts";
 import type { FormEditor } from "../../src/vscode/form.ts";
 import type { Browser, Entry } from "../../src/vscode/browser.ts";
@@ -85,6 +87,7 @@ export async function run(): Promise<void> {
     if (canSetRules) {
       await companyRules(project, uri, step);
       await companyTemplates(project, browser, root, step);
+      await shares(project, modules, step);
     }
   }
   else {
@@ -481,6 +484,13 @@ async function companyTemplates(project: Project, browser: Browser, root: string
     });
     await done;
   };
+  await withRules({ TemplateFolder: share.replace("localhost", "127.0.0.1") }, async () => {
+    await run("refreshTemplates");
+    const [entry] = await shown();
+    assert.ok(entry?.kind === "problem");
+    assert.match(entry.text, /VS Code blocks servers.*"127\.0\.0\.1".*security\.allowedUNCHosts/);
+    step("a server that VS Code does not allow is named with the solution");
+  });
   await withRules({ TemplateFolder: share }, async () => {
     await run("refreshTemplates");
     const [entry, more] = await shown();
@@ -516,6 +526,33 @@ async function companyTemplates(project: Project, browser: Browser, root: string
   });
   await run("refreshTemplates");
   assert.deepEqual(await shown(), []);
+}
+
+/** VS Code has its own protection for shares, so tests in Node alone do not suffice. */
+async function shares(project: Project, modules: ModuleManager, step: (text: string) => void): Promise<void> {
+  const file = project.file("").fsPath;
+  const before = await fs.readFile(file, "utf8");
+  const folder = path.join(path.dirname(path.dirname(file)), "Shared");
+  const share = folder.replace(/^([A-Za-z]):/, "\\\\localhost\\$1$$");
+  await fs.mkdir(folder);
+  try {
+    await fs.writeFile(path.join(folder, "Shared.psd1"), "@{\n  ModuleVersion = '1.0.0'\n}");
+    await modules.setFolder(project, "", await proposeFolderModule(path.dirname(file), share));
+    await project.renew("");
+    const { state } = project.session("");
+    assert.ok(state.kind === "ready", state.kind === "failed" ? state.error.message : state.kind);
+    const lock = JSON.parse(await fs.readFile(path.join(path.dirname(file), "winspace.lock"), "utf8")) as { powershellModules: Record<string, { path?: string }> };
+    assert.equal(lock.powershellModules.Shared?.path, share);
+    await fs.writeFile(path.join(folder, "Some.1.0.0.nupkg"), "");
+    const versions = (address: string) => openRepository("company", address, { http: new HttpClient(), project: path.dirname(file) }).versions("Some");
+    assert.deepEqual(await versions(share), ["1.0.0"]);
+    for (const blocked of [versions(share.replace("localhost", "127.0.0.1")), proposeFolderModule(path.dirname(file), share.replace("localhost", "127.0.0.1"))]) await assert.rejects(blocked, /security\.allowedUNCHosts/);
+  } finally {
+    await modules.remove(project, "", "Shared");
+    await fs.rm(folder, { recursive: true, force: true });
+  }
+  assert.equal(await fs.readFile(file, "utf8"), before);
+  step("modules and repositories on a share work in VS Code if the server is allowed");
 }
 
 async function companyRules(project: Project, uri: vscode.Uri, step: (text: string) => void): Promise<void> {

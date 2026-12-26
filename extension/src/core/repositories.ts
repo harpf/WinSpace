@@ -5,6 +5,7 @@ import { WinSpaceError } from "./errors.ts";
 import { feedPackages, isStable } from "./gallery.ts";
 import { NotFoundError, type Authorize, type HttpClient, type HttpResponse } from "./http.ts";
 import { errorCode } from "./removeTree.ts";
+import { shareHint } from "./shares.ts";
 import { GALLERY_ADDRESS, kindOfRepository } from "./sources.ts";
 import { compareVersions } from "./versions.ts";
 
@@ -99,8 +100,7 @@ function listFolder(folder: string, address: string): List {
       return await fs.readdir(path.join(folder, sub));
     } catch (e) {
       if (optional && ["ENOENT", "ENOTDIR"].includes(errorCode(e) ?? "")) return [];
-      const hint = /^[\\/]{2}/.test(folder) ? " Through Remote-SSH or a tunnel, a share can be missing although it works at the computer itself." : "";
-      throw new WinSpaceError("DOWNLOAD_FAILED", `The repository ${folder} cannot be read (${errorCode(e) ?? String(e)}).${hint}`, { cause: e });
+      throw new WinSpaceError("DOWNLOAD_FAILED", `The repository ${folder} cannot be read (${errorCode(e) ?? String(e)}).${shareHint(folder, e)}`, { cause: e });
     }
   };
   const separator = address.includes("/") ? "/" : "\\";
