@@ -33,7 +33,7 @@ and what was decided. Read it before working on the affected part.
 | [P25](#p25-closed-terminals-keep-running-on-a-server) | Closed terminals keep running on a server | solved | confirmed | 1.13 |
 | [P26](#p26-no-recycle-bin-through-a-connection) | No recycle bin through a connection | accepted | confirmed | 1.13 |
 | [P27](#p27-normal-terminal-after-reloading) | Normal terminal after reloading | open | confirmed | |
-| [P30](#p30-real-company-repositories-are-untested) | Real company repositories are untested | open | expected | 1.19 |
+| [P30](#p30-real-company-repositories-are-untested) | Real company repositories are untested | open | expected | |
 | [P28](#p28-a-second-51-ignores-the-list-of-system-modules) | A second 5.1 ignores the list of system modules | accepted | confirmed | 1.14 |
 | [P29](#p29-pester-warns-without-cimcmdlets) | Pester warns without `CimCmdlets` | accepted | confirmed | 1.14 |
 | [P09](#p09-registry-programdata-and-gac-are-shared) | Registry, `ProgramData` and GAC are shared | accepted | expected | |
@@ -322,5 +322,6 @@ the next Windows release brings PowerShell 7 as the upgrade for 5.1; versions up
 - **Effect:** Azure Artifacts, GitHub Packages, Artifactory, ProGet or NuGet.Server could answer
   differently than expected.
 - **State:** tested are the PowerShell Gallery as v2, nuget.org as v3, a small server of the tests for
-  both and a folder. The others need an account or an installation.
-- **Next step:** try real ones with 1.19, when a login is possible.
+  both and a folder. `test:tools` also reads a public feed of Azure Artifacts and checks that GitHub
+  Packages is recognized as a repository with a login. A real login was only tried with the small server.
+- **Next step:** try private feeds with an account, see the checklist in [remote.md](remote.md).

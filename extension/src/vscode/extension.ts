@@ -34,6 +34,7 @@ export interface Api {
   tests: TestExplorer;
   modules: ModuleManager;
   form: FormEditor;
+  logins: LoginStorage;
 }
 
 export function activate(context: vscode.ExtensionContext): Api | undefined {
@@ -301,8 +302,8 @@ export function activate(context: vscode.ExtensionContext): Api | undefined {
   // For the editor and the search; every start reads the rules itself
   rules.read().then((r) => log.info(`Rules of the company: ${describeRules(r)}`), (e: unknown) => log.error(String(e)));
   void current.refresh();
-  // Every other extension can read this. An installed WinSpace shows nothing, because logins are within reach of it
-  return context.extensionMode === vscode.ExtensionMode.Production ? undefined : { projects: current, browser, tests: explorer, modules, form };
+  // Only for the tests. Every other extension can read this, and logins are within reach of it
+  return context.extensionMode === vscode.ExtensionMode.Production ? undefined : { projects: current, browser, tests: explorer, modules, form, logins };
 }
 
 /** VS Code waits only a few seconds. What is not finished then is removed at the next start. */

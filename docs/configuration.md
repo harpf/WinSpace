@@ -5,7 +5,7 @@ to your repository, together with `winspace.lock`. [Profiles](#profiles) add var
 
 > **State of development.** The current extension checks everything described here. It can
 > carry out `space`, `tools.powershell`, `env`, `powershell.module`, `powershell.systemModules` and
-> `powershell.dependencies` from the PowerShell Gallery, a folder or `powershell.repositories` without a login, and `powershell.tests`. `tasks` are ignored for now. With
+> `powershell.dependencies` from the PowerShell Gallery, a folder or `powershell.repositories`, and `powershell.tests`. `tasks` are ignored for now. With
 > any other entry (`node`, `python`, `git`,
 > `clean`, `setup`) the space does not start and the message names the
 > entry. Their effects described here are planned, see the [technical plan](technical-plan.md).
@@ -252,9 +252,6 @@ powershell:
 | Folder or network share with `.nupkg` files | path |
 
 - The name is free, except `PSGallery`, which stands for the PowerShell Gallery.
-- **Not available yet:** a login. A repository that asks for one stops the start with
-  `REPOSITORY_LOGIN`. Later, WinSpace asks for it and keeps it in the secret storage of VS Code. GitHub
-  Packages always wants a login, Azure Artifacts unless the feed is public.
 - The address must not contain a login, `?` or `#`. Web addresses need HTTPS; for exceptions see
   `winspace.allowHttpFor` under [settings](#settings-in-vs-code).
 - A folder can be relative to the project. It contains the files `<name>.<version>.nupkg`, as
@@ -264,7 +261,30 @@ powershell:
 - If modules from two repositories need the same module, the start stops until it is named too.
   Otherwise a public package could take the place of an internal one with the same name.
 - Repositories registered with `Register-PSRepository` on the computer are not used.
+- Repositories with a login are described [below](#logins-for-repositories).
 - Container registries such as Azure Container Registry are not supported yet.
+
+### Logins for repositories
+
+If a repository wants a login, WinSpace asks for user name and token when the space starts. Check the
+address in the question: it comes from `winspace.yaml`, and a project of somebody else could name
+any address.
+
+| Service | User name | Token |
+| --- | --- | --- |
+| Azure Artifacts | any text | personal access token with the right "Packaging (Read)" |
+| GitHub Packages | your GitHub name | classic personal access token with `read:packages` |
+| Others | as given by the administrator | password or token |
+
+- WinSpace stores a login only after the repository has accepted it, in the secret storage of VS Code
+  and for exactly this address. Other projects with the same address use it too.
+- It is sent only to the host of this address, not to others after a redirect, and only through HTTPS.
+- It does not reach the space, its environment variables, the project, the lock file or the log. Code in
+  a space can therefore not use it, but it still has your rights on the computer.
+- If the repository refuses a stored login, WinSpace asks again. Without an answer the start stops.
+- **WinSpace: Delete Stored Login** removes logins. Delete the token at the service too if it may be known
+  to others.
+- A company mirror of the PowerShell Gallery cannot have a login.
 
 ## `clean`
 
@@ -566,6 +586,7 @@ They belong to a computer, not to a project, so a project cannot change them.
 | WinSpace: Open Form, Open as Text | See [form or text](#form-or-text) | available |
 | WinSpace: Check System | See [checking the system](#checking-the-system) | available |
 | WinSpace: Clean Up Spaces of Closed Windows | See [storage](#spaces-and-storage) | available |
+| WinSpace: Delete Stored Login | See [logins](#logins-for-repositories) | available |
 | WinSpace: Delete Downloaded Archives | Frees disk space | available |
 
 The extension [YAML](https://marketplace.visualstudio.com/items?itemName=redhat.vscode-yaml)
@@ -577,7 +598,7 @@ passes its schema on to it. The checks also work without it.
 | Message | What to do |
 | --- | --- |
 | `Install-Module is blocked in a space ...` | See [trying a module in a terminal](#trying-a-module-in-a-terminal) |
-| `... asks for a login` | Not possible yet, see [`repositories`](#repositories) |
+| `... needs a login`, `... has refused the login` | Renew the space and enter it, see [logins](#logins-for-repositories) |
 | `... both need ...` | Add the named module with its source under `powershell.dependencies` |
 | `... comes from a folder and needs ...` | Add the named module under `powershell.dependencies`, with `path` if it is internal |
 | `... has version ..., but winspace.yaml names ...` | Correct the version, or use "Update" in the form |

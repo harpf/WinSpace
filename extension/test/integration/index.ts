@@ -61,7 +61,13 @@ export async function run(): Promise<void> {
 
   await assist(document, step);
   await formAndText(document, (extension.exports as Api).form, step);
-  const { projects, browser, tests, modules } = extension.exports as Api;
+  const { projects, browser, tests, modules, logins } = extension.exports as Api;
+  const address = "https://feed.example/v3/index.json";
+  await logins.store(address, { user: "me", token: "tökén" });
+  assert.deepEqual([await logins.get(address), logins.addresses], [{ user: "me", token: "tökén" }, [address]]);
+  await logins.delete(address);
+  assert.deepEqual([await logins.get(address), logins.addresses], [undefined, []]);
+  step("logins are kept in the secret storage and can be deleted");
   const project = await until("project is found", () => projects.all[0]);
   const session = project.session();
   await until("the first start ends", () => ["ready", "failed"].includes(session.state.kind), 180_000);

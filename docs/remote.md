@@ -41,6 +41,9 @@ and end the space under "Spaces and Storage".
 - **Shares:** a module on a network share can be missing through SSH or a tunnel although it works
   at the server itself, because Windows does not pass every login on. Copy the module to the server
   in this case. See P06 in the [problem log](problems.md).
+- **Logins for repositories:** VS Code keeps its secret storage on the side of the client, not on the
+  server. From another computer or browser, WinSpace asks again. In a browser, "Delete Stored Login" is
+  recommended on computers that you share with others.
 
 ## Server Core
 
@@ -69,6 +72,7 @@ Preparation: install `winspace.vsix` as described above, open an empty folder, t
 | 7 | Close the window, wait 10 seconds, look again | Empty |
 | 8 | Only if you use modules from a network share: add one with "WinSpace: Add PowerShell Module from Folder" or with `path` in the text and renew the space | The space starts; if not, note the message |
 | 9 | Open the project, end VS Code in the Task Manager (remote: on the client), open it again | A space starts; remote, the old one may stay for up to 3 hours |
+| 10 | Only if you have a repository with a login: add it under `powershell.repositories` with a module, renew the space, enter the login, renew again | Asked once, the module loads both times; if not, note service and message |
 
 | Way | Windows version | Defender active | Seconds: space / 5.1 / 7 | Failed steps |
 | --- | --- | --- | --- | --- |

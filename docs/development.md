@@ -47,6 +47,7 @@
 | `folderModules.ts` | Modules with a `path`: finds, copies and checks them |
 | `loadedModules.ts` | Sorts the modules of a test run by where they come from |
 | `moduleRequests.ts` | Answers `Install-SpaceModule` from terminals |
+| `logins.ts` | Asks for logins of repositories and sends them only to their address |
 | `repositories.ts` | Finds packages in the Gallery, NuGet v2 and v3 and folders |
 | `systemModules.ts` | Offers only the listed modules of Windows and PowerShell |
 | `versions.ts`, `nuspec.ts` | Version rules and package descriptions |
