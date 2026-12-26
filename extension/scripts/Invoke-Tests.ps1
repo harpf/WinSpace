@@ -8,14 +8,35 @@ param(
     [Parameter(Mandatory)][string] $SystemModules,
     [string] $Load
 )
-& ([IO.Path]::Combine($PSScriptRoot, 'Enter-Space.ps1')) -Modules $Modules -SystemModules $SystemModules -Load $Load
+# Tests often remove modules at their end, so one look after the run is not enough. The command is
+# looked up now, because a test can mock it.
+$WinSpaceRequest = & {
+    param($File)
+    $loaded = @{}
+    $getModule = $ExecutionContext.InvokeCommand.GetCommand('Get-Module', 'Cmdlet')
+    $collect = {
+        try {
+            $top = @(& $getModule | ForEach-Object { $_.Path })
+            foreach ($m in & $getModule -All) {
+                # Modules without a file, for example from New-Module, have a path without extension
+                if (-not $m.Path -or -not [IO.Path]::GetExtension($m.Path)) { continue }
+                $nested = $top -notcontains $m.Path
+                if ($loaded.ContainsKey($m.Path) -and $nested) { continue }
+                $loaded[$m.Path] = @{ name = $m.Name; version = "$($m.Version)"; path = $m.Path; nested = $nested }
+            }
+        }
+        catch { Write-Warning "WinSpace cannot list the loaded modules: $($_.Exception.Message)" }
+    }.GetNewClosure()
+    @{ file = $File; loaded = $loaded; collect = $collect }
+} $WinSpaceRequest
+& ([IO.Path]::Combine($PSScriptRoot, 'Enter-Space.ps1')) -Modules $Modules -SystemModules $SystemModules -Load $Load -BeforeRemoval $WinSpaceRequest.collect
 Remove-Variable Modules, SystemModules, Load
 
 $WinSpaceRequest = & {
-    param($File)
+    param($Before)
     $ErrorActionPreference = 'Stop'
-    $request = [IO.File]::ReadAllText($File) | ConvertFrom-Json
-    $state = @{ result = $request.result; error = $null; config = $null; run = $null }
+    $request = [IO.File]::ReadAllText($Before.file) | ConvertFrom-Json
+    $state = @{ loaded = $Before.loaded; collect = $Before.collect; result = $request.result; error = $null; config = $null; run = $null }
     try {
         Import-Module Pester -Global
         $c = New-PesterConfiguration
@@ -36,6 +57,7 @@ if (-not $WinSpaceRequest.error) {
 
 & {
     param($State)
+    & $State.collect
     function Get-ErrorText($Records) {
         (@(foreach ($e in $Records) { if ($e) { "$($e.Exception.Message)`n$($e.ScriptStackTrace)".Trim() } }) -join "`n`n")
     }
@@ -72,6 +94,6 @@ if (-not $WinSpaceRequest.error) {
             $text = Get-ErrorText $b.ErrorRecord
             if ($text) { @{ file = [string] $b.BlockContainer.Item; message = "$($b.ExpandedPath): $text" } }
         })
-    [IO.File]::WriteAllText($State.result, (ConvertTo-Json @{ error = $State.error; tests = $tests; errors = $errors } -Depth 4))
+    [IO.File]::WriteAllText($State.result, (ConvertTo-Json @{ error = $State.error; tests = $tests; errors = $errors; modules = @($State.loaded.Values) } -Depth 4))
 } $WinSpaceRequest
 exit 0

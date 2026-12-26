@@ -292,6 +292,11 @@ the active profile. Single tests appear after their first run.
 - Tests start in the project folder. Files they write there stay.
 - A single test runs its whole file, because Pester works that way here.
 - A failed `BeforeAll`, `AfterAll` or a syntax error marks the file as failed.
+- **Loaded modules:** after a run, "WinSpace: Show Log" lists every module that was loaded, with
+  version and path, also those that a test has removed again. The word in brackets says where it
+  comes from: `space`, `system` (Windows and PowerShell), `project` (loaded by a path from the
+  project folder) or `outside`. Modules from `outside` also cause a warning in the output of the
+  tests, because they exist only on this computer. The results of the tests do not change.
 
 ## Profiles
 
@@ -545,6 +550,7 @@ passes its schema on to it. The checks also work without it.
 | `Install-Module is blocked in a space ...` | See [trying a module in a terminal](#trying-a-module-in-a-terminal) |
 | `WinSpace supports only Pester 6 ...` | Enter a version 6, for example `"6.3.0"`, and adapt the tests if necessary |
 | `Tests need Pester. Add it to ...` | Add `Pester: "6.3.0"` under `powershell.dependencies` |
+| `Tests loaded modules of this computer that do not belong to the space` | Something loads a module by its full path. Add it under `powershell.dependencies` and load it by its name |
 | `PowerShell ... ended without a result` | A test probably called `exit`; look at the output of the run |
 | `... is blocked by a rule of your company` | Remove the entry or ask the contact in the message. See [rules for companies](company-rules.md) |
 | `This version of WinSpace does not support: ...` | Remove the entry for now, see the state of development above |

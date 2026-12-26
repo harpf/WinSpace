@@ -44,6 +44,7 @@
 | `processes.ts` | Runs programs in a space and ends them with their children |
 | `powershell.ts` | Finds PowerShell, builds its start arguments, reads manifests |
 | `modules.ts` | Chooses versions and loads PowerShell modules |
+| `loadedModules.ts` | Sorts the modules of a test run by where they come from |
 | `moduleRequests.ts` | Answers `Install-SpaceModule` from terminals |
 | `systemModules.ts` | Offers only the listed modules of Windows and PowerShell |
 | `versions.ts`, `nuspec.ts` | Version rules and package descriptions |

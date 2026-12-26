@@ -7,10 +7,12 @@ param(
     [string] $Load,
     [string] $Module,
     # Only in terminals: text for the prompt
-    [string] $Label
+    [string] $Label,
+    # Only in tests: runs before Remove-Module
+    [scriptblock] $BeforeRemoval
 )
 & {
-    param($Modules, $SystemModules, $Load, $Module, $Label)
+    param($Modules, $SystemModules, $Load, $Module, $Label, $BeforeRemoval)
     $ErrorActionPreference = 'Stop'
     if ($PSVersionTable.PSVersion.Major -eq 5) {
         # Before any other command: with an empty cache 5.1 searches all Windows modules, which
@@ -39,6 +41,7 @@ param(
         [Diagnostics.DebuggerHidden()] param($Name, $Lookup)
         $found = $Lookup.Command
         if ($found.CommandType -eq 'Alias') { $found = $found.ResolvedCommand }
+        if ($BeforeRemoval -and $found -and $found.Name -eq 'Remove-Module') { & $BeforeRemoval }
         if ($found -and $names.Contains($found.Name) -and $sources -contains $found.ModuleName -and -not (& $isQuestion)) {
             $Lookup.CommandScriptBlock = [scriptblock]::Create("throw '$($found.Name) $hint'")
         }
@@ -93,4 +96,4 @@ param(
         ${function:global:prompt} = [scriptblock]::Create("'[Space $Label] ' + `$PWD.ProviderPath + '> '")
     }
     if ($Module) { Import-Module $Module -Global -Force }
-} $Modules $SystemModules $Load $Module $Label
+} $Modules $SystemModules $Load $Module $Label $BeforeRemoval

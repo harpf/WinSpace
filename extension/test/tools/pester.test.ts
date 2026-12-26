@@ -4,6 +4,7 @@ import { tmpdir } from "node:os";
 import * as path from "node:path";
 import { it } from "node:test";
 import { HttpClient } from "../../src/core/http.ts";
+import { describeModules } from "../../src/core/loadedModules.ts";
 import { runPester } from "../../src/core/pester.ts";
 
 const scripts = path.resolve(import.meta.dirname, "../../scripts");
@@ -58,6 +59,9 @@ for (const version of ["5.1", "7.6.11"]) {
         assert.match(all, text, seen);
       }
       assert.match(output, /passes/);
+      assert.deepEqual(report.modules.filter((m) => m.origin === "outside"), [], seen);
+      for (const [name, version] of [["App", "0.0"], ["Pester", pester]]) assert.ok(report.modules.some((m) => m.name === name && m.version === version && m.origin === "space"), seen);
+      assert.ok(report.modules.some((m) => m.name === "Microsoft.PowerShell.Utility" && m.origin === "system"), seen);
       assert.deepEqual(await fs.readdir(path.join(tmp, "root", "spaces")), []);
     } finally {
       await fs.rm(tmp, { recursive: true, force: true, maxRetries: 20 });
@@ -88,6 +92,40 @@ Describe 'A' {
       const report = await runPester({ project, profile: "", root: path.join(tmp, "root"), scripts, http: new HttpClient(), readRules: () => Promise.resolve({}), log: console.log, version, files: [file] },
         { signal: new AbortController().signal, onOutput: () => undefined, onStep: () => undefined });
       assert.deepEqual([report.errors, report.tests.length, report.tests.filter((t) => t.result !== "passed")], [[], 4, []]);
+    } finally {
+      await fs.rm(tmp, { recursive: true, force: true, maxRetries: 20 });
+    }
+  });
+}
+
+for (const version of ["5.1", "7.6.11"]) {
+  it(`modules from outside are found in PowerShell ${version}, also after they were removed`, { skip: process.platform !== "win32" }, async () => {
+    const tmp = await fs.realpath(await fs.mkdtemp(path.join(tmpdir(), "ws ä-")));
+    try {
+      const project = path.join(tmp, "project");
+      const [first, second] = [path.join(tmp, "elsewhere", "First.psm1"), path.join(tmp, "elsewhere", "Second", "Second.psm1")];
+      await fs.mkdir(path.dirname(second), { recursive: true });
+      await fs.mkdir(project);
+      await fs.writeFile(first, "function Get-First { 1 }");
+      await fs.writeFile(second, "function Get-Second { 2 }");
+      await fs.writeFile(path.join(project, "Helpers.psm1"), `\uFEFFImport-Module '${second}'\nfunction Get-Help2 { Get-Second }`);
+      await fs.writeFile(path.join(project, "winspace.yaml"), `version: 1\nname: x\ntools:\n  powershell: ["5.1", "7.6.11"]\npowershell:\n  dependencies:\n    Pester: "${pester}"\n`);
+      const file = path.join(project, "A.Tests.ps1");
+      // 5.1 reads files without this mark as ANSI, and the paths contain an umlaut
+      await fs.writeFile(file, `\uFEFFDescribe 'A' {
+  BeforeAll { Import-Module '${first}'; Import-Module "$PSScriptRoot/Helpers.psm1" }
+  It 'uses them' { Get-First | Should -Be 1; Get-Help2 | Should -Be 2 }
+  It 'mocks the commands that WinSpace uses' { Mock Get-Module { throw 'mocked' }; Mock Remove-Module { }; Remove-Module First; Should -Invoke Remove-Module -Times 1 -Exactly }
+  It 'works with a module in memory' { New-Module -Name Dyn { function Get-Dyn { 3 } } | Import-Module; Get-Dyn | Should -Be 3; Remove-Module Dyn }
+  AfterAll { rmo First; Remove-Module Helpers }
+}`);
+      let output = "";
+      const report = await runPester({ project, profile: "", root: path.join(tmp, "root"), scripts, http: new HttpClient(), readRules: () => Promise.resolve({}), log: console.log, version, files: [file] },
+        { signal: new AbortController().signal, onOutput: (t) => (output += t), onStep: () => undefined });
+      assert.deepEqual([report.errors, report.tests.map((t) => t.result)], [[], ["passed", "passed", "passed"]], JSON.stringify(report) + output);
+      const names = (origin: string) => report.modules.filter((m) => m.origin === origin).map((m) => m.name);
+      assert.deepEqual([names("outside"), names("project")], [["First", "Second"], ["Helpers"]], JSON.stringify(report.modules, null, 1));
+      console.log(describeModules(report.modules).join("\n"));
     } finally {
       await fs.rm(tmp, { recursive: true, force: true, maxRetries: 20 });
     }

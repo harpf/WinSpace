@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, it } from "node:test";
 import { HttpClient } from "../../src/core/http.ts";
 import { extendLock, readLock, writeLock } from "../../src/core/lock.ts";
 import { copyModule } from "../../src/core/moduleCopy.ts";
+import { classifyModules, describeModules, outsideWarning } from "../../src/core/loadedModules.ts";
 import { parseReport, runPester } from "../../src/core/pester.ts";
 import { createSpace } from "../../src/core/space.ts";
 import { code } from "./expect.ts";
@@ -62,6 +63,34 @@ describe("report of Pester", () => {
     assert.equal(errors.length, 1);
   });
   it("can contain an error of the whole run", () => assert.throws(() => parseReport('{"error":"no Pester","tests":[],"errors":[]}'), code("TEST_RUN_FAILED", /no Pester/)));
+});
+
+it("loaded modules are sorted by where they come from", async () => {
+  const space = await createSpace(root, { kind: "test", project, tools: [], env: {} });
+  const windows = path.join(tmp, "Windows");
+  const foreign = path.join(tmp, "Program Files", "Foreign");
+  await fs.mkdir(foreign, { recursive: true });
+  await fs.writeFile(path.join(foreign, "Foreign.psm1"), "");
+  // A link in the space does not make it a module of the space
+  await fs.symlink(foreign, path.join(space.paths.modules, "Linked"), "junction");
+  const module = (name: string, file: string, nested = false) => ({ name, version: "1.0", path: file, nested });
+  const modules = await classifyModules([
+    module("Pester", path.join(space.paths.modules, "Pester", "Pester.psm1")),
+    module("Pester", path.join(space.paths.modules, "Pester", "part.psm1"), true),
+    module("Deep", path.join(space.paths.modules, "Deep", "Deep.psm1"), true),
+    module("Storage", path.join(windows, "System32", "WindowsPowerShell", "v1.0", "Modules", "Storage", "Storage.psd1")),
+    module("Commands", path.join(windows, "Microsoft.NET", "assembly", "a.dll"), true),
+    module("Seven", path.join(space.paths.root, "tools", "powershell7", "Modules", "Seven", "Seven.psd1")),
+    module("Helpers", path.join(project, "tests", "Helpers.psm1")),
+    module("Linked", path.join(space.paths.modules, "Linked", "Foreign.psm1")),
+    module("Sibling", path.join(`${project} 2`, "Sibling.psm1")),
+  ], space, windows);
+  assert.deepEqual(modules.map((m) => `${m.name} ${m.origin}`), ["Deep space", "Helpers project", "Linked outside", "Pester space", "Seven system", "Sibling outside", "Storage system"]);
+  assert.ok(outsideWarning(modules)?.includes(path.join(foreign, "Foreign.psm1")));
+  assert.equal(outsideWarning(modules.filter((m) => m.origin !== "outside")), undefined);
+  assert.equal(describeModules(modules).length, 7);
+  assert.equal(await space.dispose(), true);
+  await fs.access(path.join(foreign, "Foreign.psm1"));
 });
 
 it("tests without Pester in winspace.yaml are refused with a hint", async () => {

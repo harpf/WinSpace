@@ -77,7 +77,7 @@ Solved in M1 except for one folder.
   name. Loading PowerShellGet overwrites such a function.
 - **Solution (1.15):** WinSpace blocks the commands in the lookup of commands
   (`PostCommandLookupAction`), in terminals and tests. This covers calls from modules, aliases and
-  `PowerShellGet\Install-Module`. It costs about 20 to 40
+  `PowerShellGet\Install-Module`. It costs about 10 to 45
   microseconds for each command, measured on Server 2022: 20,000 calls took 1.9 instead of
   1.1 seconds in 5.1, and 0.6 instead of 0.2 seconds in 7. Loops with very many calls get slower.
 - **Found on the way:** the lookup is also used to only ask for a command. Pester does that for
