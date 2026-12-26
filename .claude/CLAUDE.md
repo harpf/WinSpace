@@ -14,7 +14,7 @@ the start with `NOT_SUPPORTED`; remove them from `unsupported` in `prepare.ts` w
 built. `prototype/` holds the old PS Space prototype
 (JavaScript, German messages) as a reference; do not develop it further.
 
-Done: 0.1 to 0.3, 1.1 to 1.18, 1.21 to 1.29. Next: 1.19.
+Done: 0.1 to 0.3, 1.1 to 1.19, 1.21 to 1.29. Next: 1.20.
 Open: 0.4, a manual test by the project owner, see
 `docs/remote.md` (checklist). Its result can change decision 2, so tools are
 unpacked only in `placeTools` in `space.ts`. Work on packages one at a time and in order.
@@ -69,6 +69,9 @@ changed decisions there. In short:
   in VS Code secret storage.
 - Names of modules with `path` or an own `repository` are internal: never send them to the
   Gallery on WinSpace's own initiative. This includes what such a module needs.
+- Logins (`logins.ts`) are sent only to the host of their address and never written anywhere but the
+  secret storage. `activate` returns its `Api` only outside of production, because every extension
+  can read it.
 - Entries that are not built yet have `x-planned` in the schema. Remove it together with the
   entry in `unsupported`.
 - `Install-Module` and similar commands are blocked through the lookup of commands in

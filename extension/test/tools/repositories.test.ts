@@ -8,6 +8,7 @@ import { runPester } from "../../src/core/pester.ts";
 import { openRepository } from "../../src/core/repositories.ts";
 import { GALLERY_ADDRESS } from "../../src/core/sources.ts";
 import { hashFile, Store } from "../../src/core/store.ts";
+import { code } from "../unit/expect.ts";
 import { startRepository } from "../repositoryServer.ts";
 
 const scripts = path.resolve(import.meta.dirname, "../../scripts");
@@ -27,6 +28,17 @@ it("real repositories of both versions answer", async () => {
   } finally {
     await fs.rm(tmp, { recursive: true, force: true });
   }
+});
+
+it("a public feed of Azure Artifacts works, and GitHub Packages is recognized as one with a login", async () => {
+  const options = { http: new HttpClient(), project: "" };
+  const azure = openRepository("azure", "https://pkgs.dev.azure.com/dnceng/public/_packaging/dotnet-public/nuget/v3/index.json", options);
+  const versions = await azure.versions("Newtonsoft.Json");
+  assert.ok(versions.includes("13.0.3"), versions.join());
+  const { body } = await azure.open((await azure.find("Newtonsoft.Json", "13.0.3"))?.url ?? "");
+  body.destroy();
+  assert.equal(body.statusCode, 200);
+  await assert.rejects(openRepository("github", "https://nuget.pkg.github.com/harpf/index.json", options).versions("Any"), code("REPOSITORY_LOGIN"));
 });
 
 for (const version of ["5.1", "7.6.11"]) {

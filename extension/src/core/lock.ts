@@ -123,11 +123,11 @@ export async function loadLocked(
   old: LockedDownload | LockedFolder | undefined,
   wanted: { version: string; repository?: string },
   resolve: () => Promise<Artifact>,
-  { fileOf, ...options }: DownloadOptions & { fileOf?: (url: string) => string | undefined } = {},
+  { fileOf, open, ...options }: DownloadOptions & Pick<Artifact, "open"> & { fileOf?: (url: string) => string | undefined } = {},
 ): Promise<{ entry: LockedDownload; file: string }> {
   const fits = old !== undefined && "url" in old && old.version === wanted.version && old.repository === wanted.repository;
   const artifact = fits ? old : await resolve();
   const source = fileOf?.(artifact.url);
-  const { file, sha256 } = await store.get({ url: artifact.url, ...(source !== undefined && { source }), ...(artifact.sha256 !== undefined && { sha256: artifact.sha256 }) }, options);
+  const { file, sha256 } = await store.get({ url: artifact.url, ...(source !== undefined && { source }), ...(open && { open }), ...(artifact.sha256 !== undefined && { sha256: artifact.sha256 }) }, options);
   return { file, entry: { version: wanted.version, ...(wanted.repository !== undefined && { repository: wanted.repository }), url: artifact.url, sha256 } };
 }

@@ -8,6 +8,8 @@ import { access, cp, mkdir, mkdtemp, readdir, readFile, realpath, rm, writeFile 
 import * as net from "node:net";
 import { tmpdir } from "node:os";
 import * as path from "node:path";
+import { startRepository } from "../repositoryServer.ts";
+import { makeZip } from "../unit/zip.ts";
 import { startBrowser, until } from "./browser.mjs";
 
 const windows = process.platform === "win32";
@@ -76,7 +78,7 @@ const isRunning = (pid) => {
   }
 };
 
-let server, browser, proxy, page;
+let server, browser, proxy, page, repository;
 /** VS Code opens unknown folders in restricted mode, without a question. */
 async function trust() {
   await until("restricted mode", async () => /Restricted Mode/.test(await page.text()), 120_000);
@@ -99,7 +101,7 @@ let output = "";
 try {
   await cp(path.join(root, "test/integration/project"), project, { recursive: true });
   await mkdir(path.join(data, "data", "Machine"), { recursive: true });
-  await writeFile(path.join(data, "data", "Machine", "settings.json"), JSON.stringify({ "winspace.root": spacesRoot }));
+  await writeFile(path.join(data, "data", "Machine", "settings.json"), JSON.stringify({ "winspace.root": spacesRoot, "winspace.allowHttpFor": ["127.0.0.1"] }));
   const folder = process.env.SERVER_PATH ?? await downloadServer();
   const node = path.join(folder, windows ? "node.exe" : "node");
   const main = [path.join(folder, "out", "server-main.js"), "--accept-server-license-terms", "--telemetry-level=off", `--server-data-dir=${data}`, `--extensions-dir=${extensions}`];
@@ -241,6 +243,71 @@ try {
   await until("old space is gone", async () => !(await spaces()).includes(fourth));
   assert.ok((await probed()).terminals.every((t) => !t.space));
   step("after a crash of the extensions, the old space and its terminals are gone");
+
+  const token = "s3cret-t0ken";
+  const nuspec = "<package><metadata><id>Company.Tools</id><version>1.0.0</version></metadata></package>";
+  repository = await startRepository({ "Company.Tools": { "1.0.0": makeZip([{ name: "Company.Tools.nuspec", content: nuspec }, { name: "Company.Tools.psd1", content: "@{ ModuleVersion = '1.0.0' }" }]) } }, `me:${token}`);
+  const yaml = path.join(project, "winspace.yaml");
+  const loaded = () => repository.asked.filter((a) => a.endsWith(".nupkg")).length;
+  await sleep(10_000);
+  await writeFile(yaml, `${(await readFile(yaml, "utf8")).trimEnd()}\n    Company.Tools: { version: "1.0.0", repository: company }\n  repositories: { company: "${repository.v3}" }\n`);
+  await sleep(3000);
+  const quickInput = () => page.evaluate("[...document.querySelectorAll('.quick-input-widget')].filter((e) => e.getClientRects().length > 0).map((e) => e.innerText).join()");
+  const login = async (title, user, secret) => {
+    await until(title, async () => (await quickInput()).includes(title), 120_000);
+    assert.ok((await quickInput()).includes(repository.v3), "the address must be visible");
+    await page.type(user);
+    await page.press("Enter");
+    await until("field for the token", () => page.evaluate("document.querySelector('.quick-input-widget input[type=password]') !== null"));
+    await page.type(secret);
+    await page.press("Enter");
+  };
+  await page.command("WinSpace: Renew Space");
+  await login("Login for", "me", "wrong");
+  await login("Login refused", "me", token);
+  await until("module is loaded with the login", async () => (await readFile(lock, "utf8")).includes("Company.Tools"), 120_000);
+  assert.ok(loaded() > 0);
+  step("a repository asks for a login, and a wrong one is asked for again");
+
+  let before2 = loaded();
+  await sleep(5000);
+  await page.command("WinSpace: Renew Space");
+  await until("module is loaded again", () => loaded() > before2, 120_000);
+  await sleep(8000);
+  assert.doesNotMatch(await quickInput(), /Login/);
+  step("the stored login is used without a question");
+
+  await openTerminal();
+  const environment = path.join(tmp, "environment.txt");
+  await page.click(".terminal-wrapper.active .xterm-screen", "/^/");
+  await page.type(`[IO.File]::WriteAllText('${environment}', ((Get-ChildItem env: | ForEach-Object { $_.Name + '=' + $_.Value }) -join '|') + 'END')`);
+  await page.press("Enter");
+  await until("environment", async () => (await readFile(environment, "utf8")).endsWith("END"), 60_000);
+  const secrets = [token, Buffer.from(`me:${token}`).toString("base64")];
+  assert.ok(!secrets.some((s) => output.includes(s)), "the output of the server contains the login");
+  for (const place of [environment, project, spacesRoot, path.join(data, "data", "logs")]) {
+    const files = place === environment ? [environment] : (await readdir(place, { recursive: true, withFileTypes: true })).filter((e) => e.isFile()).map((e) => path.join(e.parentPath, e.name));
+    assert.ok(files.length > 0);
+    for (const file of files) {
+      const content = await readFile(file).catch(() => Buffer.alloc(0));
+      assert.ok(!secrets.some((s) => content.includes(s)), `${file} contains the login`);
+    }
+  }
+  step("the login is neither in the project nor in the space, its environment or the log");
+
+  await page.command("WinSpace: Delete Stored Login");
+  await until("list of logins", async () => (await quickInput()).includes(repository.v3));
+  await page.click(".quick-input-list .monaco-list-row", "/127/");
+  await page.press("Enter");
+  await sleep(2000);
+  before2 = loaded();
+  await page.command("WinSpace: Renew Space");
+  await until("question after deleting", async () => (await quickInput()).includes("Login for"), 120_000);
+  await page.press("Escape");
+  await until("message about the missing login", async () => /needs a login/.test(await page.text()), 60_000);
+  assert.equal(loaded(), before2);
+  await until("no space without the module", async () => (await spaces()).length === 0, 60_000);
+  step("a deleted login is asked for again, and cancelling stops the start");
   console.log("ALL OK");
 } catch (e) {
   console.error(e);
@@ -254,6 +321,7 @@ try {
 } finally {
   proxy?.cut();
   proxy?.close();
+  repository?.close();
   browser?.close();
   server?.kill();
   await sleep(2000);

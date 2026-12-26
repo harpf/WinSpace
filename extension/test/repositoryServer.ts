@@ -4,13 +4,15 @@ import type { AddressInfo } from "node:net";
 /** name -> version -> content of the package */
 export type Packages = Record<string, Record<string, Buffer>>;
 
-/** A small repository that speaks both versions of NuGet, for tests. "asked" collects all paths. */
-export async function startRepository(packages: Packages): Promise<{ v2: string; v3: string; asked: string[]; close: () => void }> {
+/** A small repository that speaks both versions of NuGet, for tests. "asked" collects the paths of all requests
+ * except those that are refused because "login" (user:token) is missing or wrong. */
+export async function startRepository(packages: Packages, login?: string): Promise<{ v2: string; v3: string; asked: string[]; close: () => void }> {
   const asked: string[] = [];
   const find = (name: string) => Object.entries(packages).find(([n]) => n.toLowerCase() === decodeURIComponent(name).toLowerCase());
   let base = "";
   const server = http.createServer((q, r) => {
     const url = q.url ?? "";
+    if (login !== undefined && q.headers.authorization !== `Basic ${Buffer.from(login).toString("base64")}`) return r.writeHead(401, { "www-authenticate": "Basic realm=\"test\"" }).end();
     asked.push(url);
     const id = /^\/nuget\/FindPackagesById\(\)\?id=%27(.+?)%27/.exec(url)?.[1] ?? /^\/nuget\/FindPackagesById\(\)\?id='(.+?)'/.exec(url)?.[1];
     if (id !== undefined) {
