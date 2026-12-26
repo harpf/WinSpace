@@ -5,9 +5,9 @@ to your repository, together with `winspace.lock`. [Profiles](#profiles) add var
 
 > **State of development.** The current extension checks everything described here. It can
 > carry out `space`, `tools.powershell`, `env`, `powershell.module`, `powershell.systemModules` and
-> `powershell.dependencies` from the PowerShell Gallery or a folder, and `powershell.tests`. `tasks` are ignored for now. With
+> `powershell.dependencies` from the PowerShell Gallery, a folder or `powershell.repositories` without a login, and `powershell.tests`. `tasks` are ignored for now. With
 > any other entry (`node`, `python`, `git`,
-> `repositories`, `clean`, `setup`) the space does not start and the message names the
+> `clean`, `setup`) the space does not start and the message names the
 > entry. Their effects described here are planned, see the [technical plan](technical-plan.md).
 
 - [Smallest file](#smallest-file) · [Complete example](#complete-example)
@@ -252,8 +252,17 @@ powershell:
 | Folder or network share with `.nupkg` files | path |
 
 - The name is free, except `PSGallery`, which stands for the PowerShell Gallery.
-- If a repository needs a login, WinSpace asks for it and keeps it in the secret storage
-  of VS Code.
+- **Not available yet:** a login. A repository that asks for one stops the start with
+  `REPOSITORY_LOGIN`. Later, WinSpace asks for it and keeps it in the secret storage of VS Code. GitHub
+  Packages always wants a login, Azure Artifacts unless the feed is public.
+- The address must not contain a login, `?` or `#`. Web addresses need HTTPS; for exceptions see
+  `winspace.allowHttpFor` under [settings](#settings-in-vs-code).
+- A folder can be relative to the project. It contains the files `<name>.<version>.nupkg`, as
+  `Publish-Module` creates them, or the subfolders `<name>\<version>`.
+- A module comes only from its repository, and what it needs is looked up only there. If it is
+  missing there, name it with its source under `dependencies`.
+- If modules from two repositories need the same module, the start stops until it is named too.
+  Otherwise a public package could take the place of an internal one with the same name.
 - Repositories registered with `Register-PSRepository` on the computer are not used.
 - Container registries such as Azure Container Registry are not supported yet.
 
@@ -395,7 +404,7 @@ You can change `winspace.yaml` and profiles in two views and switch at any time:
 
 - **Text** is the normal editor and opens by default.
 - **Form** shows fields for name, automatic start, PowerShell versions, module, tests, system
-  modules, modules and variables. Open it with the button at the top right of the editor, with "Open Form" in the
+  modules, modules, repositories and variables. Open it with the button at the top right of the editor, with "Open Form" in the
   context menu of a profile, or with the command **WinSpace: Open Form**.
 
 Both show the same file. The form stores nothing itself and changes only the lines concerned, so
@@ -414,7 +423,7 @@ comments and the order of the file stay.
 
 | Action | Where | Effect |
 | --- | --- | --- |
-| Add PowerShell Module | context menu of a profile | Searches the PowerShell Gallery, asks for the version, adds it |
+| Add PowerShell Module | context menu of a profile | Searches the PowerShell Gallery, asks for the version, adds it. If the project has `repositories`, it first asks for the source; there you enter the name |
 | Add PowerShell Module from Folder | context menu of a profile, or "Add from folder" in the form | Asks for the folder and takes name and version from the manifest |
 | Change Version | module | Lists all finished versions, newest first. For a module from a folder, it takes the version that is there now |
 | Remove Module | module | Removes it. In a profile, a module from `winspace.yaml` is only marked as removed. |
@@ -568,6 +577,8 @@ passes its schema on to it. The checks also work without it.
 | Message | What to do |
 | --- | --- |
 | `Install-Module is blocked in a space ...` | See [trying a module in a terminal](#trying-a-module-in-a-terminal) |
+| `... asks for a login` | Not possible yet, see [`repositories`](#repositories) |
+| `... both need ...` | Add the named module with its source under `powershell.dependencies` |
 | `... comes from a folder and needs ...` | Add the named module under `powershell.dependencies`, with `path` if it is internal |
 | `... has version ..., but winspace.yaml names ...` | Correct the version, or use "Update" in the form |
 | `The folder ... does not exist` | Check `path`; it is relative to the project. For shares see [working on a server](remote.md) |

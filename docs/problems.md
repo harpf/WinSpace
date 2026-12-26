@@ -24,7 +24,7 @@ and what was decided. Read it before working on the affected part.
 | [P05](#p05-windows-11-and-real-remote-connections-are-untested) | Windows 11 and real remote connections are untested | open | confirmed | 0.4 |
 | [P06](#p06-shares-through-ssh-or-a-tunnel) | Shares through SSH or a tunnel | open | expected | 1.17, 1.18 |
 | [P07](#p07-debugger-in-a-space) | Debugger in a space | open | expected | 3.1 |
-| [P08](#p08-no-published-checksum-for-some-downloads) | No published checksum for some downloads | open | expected | 1.18, 2.1 |
+| [P08](#p08-no-published-checksum-for-some-downloads) | No published checksum for some downloads | open | expected | 2.1 |
 | [P20](#p20-programs-that-detach-themselves-survive) | Programs that detach themselves survive | open | expected | 1.9 |
 | [P21](#p21-umlauts-from-powershell-arrive-damaged) | Umlauts from PowerShell arrive damaged | solved | confirmed | 1.7 |
 | [P22](#p22-51-terminal-without-psreadline) | 5.1 terminal without PSReadLine | solved | confirmed | 1.10 |
@@ -33,6 +33,7 @@ and what was decided. Read it before working on the affected part.
 | [P25](#p25-closed-terminals-keep-running-on-a-server) | Closed terminals keep running on a server | solved | confirmed | 1.13 |
 | [P26](#p26-no-recycle-bin-through-a-connection) | No recycle bin through a connection | accepted | confirmed | 1.13 |
 | [P27](#p27-normal-terminal-after-reloading) | Normal terminal after reloading | open | confirmed | |
+| [P30](#p30-real-company-repositories-are-untested) | Real company repositories are untested | open | expected | 1.19 |
 | [P28](#p28-a-second-51-ignores-the-list-of-system-modules) | A second 5.1 ignores the list of system modules | accepted | confirmed | 1.14 |
 | [P29](#p29-pester-warns-without-cimcmdlets) | Pester warns without `CimCmdlets` | accepted | confirmed | 1.14 |
 | [P09](#p09-registry-programdata-and-gac-are-shared) | Registry, `ProgramData` and GAC are shared | accepted | expected | |
@@ -118,7 +119,7 @@ Solved in M1 except for one folder.
 - **Effect:** a module or repository on a second server may not be reachable,
   although it works when working directly on the machine.
 - **Cause:** Windows does not pass some logins on to a further server.
-- **State:** modules from a share work since 1.17, tested on Server 2022 and 2025 with a share of
+- **State:** modules from a share work since 1.17 and repositories in a folder since 1.18, tested on Server 2022 and 2025 with a share of
   the same machine. If a share cannot be read, the message names this possible reason. A second
   server and a real SSH session were not available for a test.
 - **Next step:** step 8 of the [checklist](remote.md#checklist).
@@ -134,10 +135,11 @@ Solved in M1 except for one folder.
 ### P08 No published checksum for some downloads
 
 - **Effect:** a bad first download would not be noticed.
-- **Cause:** for Python, Git and PowerShell modules no reliable source has been
-  chosen yet.
-- **Next step:** decide in 1.18 and 2.1. Until then the first download defines the
-  checksum in the lock file.
+- **Cause:** for Python and Git no reliable source has been chosen yet.
+- **PowerShell modules (decided in 1.18):** the first download defines the checksum in the lock file.
+  NuGet v2 names a checksum, but it comes from the same server as the package, so whoever
+  changes one can change both. The usual download with v3 has none at all.
+- **Next step:** decide for Python and Git in 2.1.
 
 ### P20 Programs that detach themselves survive
 
@@ -314,3 +316,11 @@ the next Windows release brings PowerShell 7 as the upgrade for 5.1; versions up
   list does not contain `CimCmdlets`. The results of tests are not affected.
 - **Cause:** Pester probably asks for the version of Windows with a command of that module.
 - **Solution:** none needed; listing `CimCmdlets` should avoid it, which was not tested.
+
+### P30 Real company repositories are untested
+
+- **Effect:** Azure Artifacts, GitHub Packages, Artifactory, ProGet or NuGet.Server could answer
+  differently than expected.
+- **State:** tested are the PowerShell Gallery as v2, nuget.org as v3, a small server of the tests for
+  both and a folder. The others need an account or an installation.
+- **Next step:** try real ones with 1.19, when a login is possible.
