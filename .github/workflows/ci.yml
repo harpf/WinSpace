@@ -1,11 +1,16 @@
 name: CI
 on:
   push:
-    branches: [main, "m1/**"]
+    # Branches are checked through their pull request, not twice
+    branches: [main]
   pull_request:
   workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  # A new commit makes the checks of the old one pointless; those of main always finish
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: true
 defaults:
   run:
     working-directory: extension
@@ -45,3 +50,4 @@ jobs:
           name: winspace-vsix
           path: extension/winspace.vsix
           if-no-files-found: error
+          retention-days: 14

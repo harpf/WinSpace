@@ -8,6 +8,10 @@ on:
     paths: ["extension/src/core/**", "extension/test/tools/**", "extension/package-lock.json", ".github/workflows/nightly.yml"]
 permissions:
   contents: read
+concurrency:
+  # A new commit makes the checks of the old one pointless; those of main always finish
+  group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+  cancel-in-progress: true
 jobs:
   tools:
     strategy:

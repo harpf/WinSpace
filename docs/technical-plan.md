@@ -93,6 +93,8 @@ outside the scope.
 | 18 | Accepted | Administration and more functions in VS Code come before the remote package 1.13. | Requested by the project owner. |
 | 18a | Accepted | Views, forms and dialogs only edit `winspace.yaml` and profiles. They store no settings of their own. | The files stay the only source and can be shared. |
 | 18b | Accepted | A window never ends processes or deletes spaces of another running window. It asks it through a file in the space. | Only the owner knows what is running. |
+| 18c | Accepted | Files of the user, that is profiles, their lock files and templates, are only deleted on request and only to the recycle bin. | A mistake can be undone. |
+| 19 | Accepted | GitHub keeps the 5 newest builds, releases and runs of each kind and runs of the last 14 days. A weekly workflow deletes the rest. | Requested by the project owner, to save storage. |
 
 ## 3. Architecture
 
@@ -671,7 +673,7 @@ extension/
 schema/winspace.schema.json
 examples/            powershell-module, node-app, python-app
 docs/
-.github/workflows/   ci.yml, nightly.yml, release.yml
+.github/workflows/   ci.yml, nightly.yml, cleanup.yml, release.yml
 ```
 
 ## 15. Risks

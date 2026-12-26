@@ -71,7 +71,7 @@ function describeEntry(entry: Entry): vscode.TreeItem {
       item.description = [project.active === profile ? "active" : "", state.kind === "none" ? "" : text].filter(Boolean).join(" · ");
       item.tooltip = `${project.file(profile).fsPath}\n${text}`;
       item.iconPath = new vscode.ThemeIcon(icon);
-      item.contextValue = `profile-${state.kind === "none" || state.kind === "failed" ? "stopped" : "running"}`;
+      item.contextValue = `${profile === BASE ? "base" : "profile"}-${state.kind === "none" || state.kind === "failed" ? "stopped" : "running"}`;
       item.command = open(project.file(profile));
       return item;
     }
