@@ -35,6 +35,12 @@
       <supportedOn ref="windows:SUPPORTED_Windows_10_0" />
       <elements><text id="MinimumPowerShell" valueName="MinimumPowerShell" required="true" /></elements>
     </policy>
+    <policy name="AllowModulesFromPath" class="Machine" displayName="$(string.AllowModulesFromPath)" explainText="$(string.AllowModulesFromPath_Help)" key="SOFTWARE\Policies\WinSpace" valueName="AllowModulesFromPath">
+      <parentCategory ref="WinSpace" />
+      <supportedOn ref="windows:SUPPORTED_Windows_10_0" />
+      <enabledValue><string>true</string></enabledValue>
+      <disabledValue><string>false</string></disabledValue>
+    </policy>
     <policy name="ContactText" class="Machine" displayName="$(string.ContactText)" explainText="$(string.ContactText_Help)" key="SOFTWARE\Policies\WinSpace" presentation="$(presentation.ContactText)">
       <parentCategory ref="WinSpace" />
       <supportedOn ref="windows:SUPPORTED_Windows_10_0" />

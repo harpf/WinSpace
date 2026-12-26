@@ -2,8 +2,9 @@ import * as fs from "node:fs/promises";
 import * as path from "node:path";
 import { GALLERY, type Config } from "./config.ts";
 import { WinSpaceError } from "./errors.ts";
+import { copyFolderModules, type FolderModule } from "./folderModules.ts";
 import { NotFoundError, type HttpClient } from "./http.ts";
-import { loadLocked, type Lock, type LockedDownload } from "./lock.ts";
+import { loadLocked, type Lock, type LockedDownload, type LockedFolder } from "./lock.ts";
 import { parseNuspec, type PackageInfo } from "./nuspec.ts";
 import { readManifest, type ScriptFolder, type Shell } from "./powershell.ts";
 import { blockedModule, isModuleAllowed, type Rules } from "./rules.ts";
@@ -28,8 +29,9 @@ export interface ModuleOptions {
 }
 
 interface Package {
-  entry: LockedDownload;
-  file: string;
+  entry: LockedDownload | LockedFolder;
+  /** Missing for modules from a folder, which are in the space already. */
+  file?: string;
   info: PackageInfo;
 }
 
@@ -38,6 +40,8 @@ interface Demand {
   range: VersionRange;
   /** Who needs it, for messages. */
   by: string;
+  /** Needed by a module from a folder: the name can be internal and must not be asked for in the Gallery. */
+  internal?: boolean;
 }
 
 /**
@@ -54,14 +58,17 @@ export async function installModules(options: ModuleOptions): Promise<Lock["powe
     const manifest = await readManifest(space, shell, options.scripts, path.join(space.project, module), signal ? { signal } : {});
     demands.push(...manifest.required.map((r) => ({ ...r, by: module })));
   }
-  return place(await new Resolver(options).resolve(demands), options);
+  const folders = await copyFolderModules({ ...options, shell, lock: options.lock.powershellModules });
+  return place(await new Resolver(options, folders).resolve(demands), options);
 }
 
 /** Loads one more module into a space that is in use. "lock" names what is already there; nothing of it changes. */
-export async function addModule(options: ModuleOptions, name: string, version: string): Promise<Record<string, LockedDownload>> {
+export async function addModule(options: ModuleOptions, name: string, version: string): Promise<Lock["powershellModules"]> {
   const { config, lock } = options;
   const dependencies = [...config.powershell.dependencies, { name, version, source: { kind: "repository" as const, repository: GALLERY } }];
-  const packages = await new Resolver({ ...options, config: { ...config, powershell: { ...config.powershell, dependencies } } }).resolve([]);
+  // Their needs were met at the start
+  const folders = Object.entries(lock.powershellModules).flatMap(([id, entry]) => ("path" in entry ? [{ entry, info: { id, version: entry.version, dependencies: [] } }] : []));
+  const packages = await new Resolver({ ...options, config: { ...config, powershell: { ...config.powershell, dependencies } } }, folders).resolve([]);
   const present = new Map(Object.entries(lock.powershellModules).map(([n, e]) => [n.toLowerCase(), e.version]));
   const news = packages.filter(({ info }) => {
     const old = present.get(info.id.toLowerCase());
@@ -84,10 +91,12 @@ export async function checkModules(space: Space, expected: string[]): Promise<vo
   throw new WinSpaceError("MODULES_DIFFER", `The modules in the space differ from the lock file (${parts}). Another program may have changed the space, for example a virus scanner. Try again.`);
 }
 
-async function place(packages: Package[], { space, signal, log }: ModuleOptions): Promise<Record<string, LockedDownload>> {
-  const entries: Record<string, LockedDownload> = {};
+async function place(packages: Package[], { space, signal, log }: ModuleOptions): Promise<Lock["powershellModules"]> {
+  const entries: Lock["powershellModules"] = {};
   for (const { info, file, entry } of packages) {
     signal?.throwIfAborted();
+    entries[info.id] = entry;
+    if (file === undefined) continue;
     const folder = path.join(space.paths.modules, info.id);
     await unpack(file, folder, {
       decodeNames: true,
@@ -96,10 +105,9 @@ async function place(packages: Package[], { space, signal, log }: ModuleOptions)
     });
     const files = (await fs.readdir(folder)).map((f) => f.toLowerCase());
     if (![".psd1", ".psm1", ".dll"].some((e) => files.includes(info.id.toLowerCase() + e))) {
-      throw new WinSpaceError("MODULE_INVALID", `${entry.url} is not a PowerShell module.`);
+      throw new WinSpaceError("MODULE_INVALID", `${info.id} ${info.version} is not a PowerShell module.`);
     }
     log?.(`Module ${info.id} ${info.version}`);
-    entries[info.id] = entry;
   }
   return entries;
 }
@@ -115,17 +123,19 @@ class Resolver {
   readonly #address: string;
   readonly #loaded = new Map<string, Promise<Package>>();
   readonly #fixed: Map<string, { name: string; version: string }>;
+  readonly #folders: Map<string, FolderModule>;
   readonly #system: string[][];
   /** With a list of system modules, nothing is added without being named. */
   readonly #listed: Set<string> | undefined;
 
-  constructor(options: ModuleOptions) {
+  constructor(options: ModuleOptions, folders: FolderModule[]) {
     this.#options = options;
+    this.#folders = new Map(folders.map((f) => [f.info.id.toLowerCase(), f]));
     this.#store = new Store(options.space.paths.cache, options.http);
     this.#address = options.galleryAddress ?? GALLERY_ADDRESS;
     this.#fixed = new Map(options.config.powershell.dependencies.map((d) => {
-      if (d.source.kind !== "repository" || d.source.repository !== GALLERY) {
-        throw new WinSpaceError("MODULE_INVALID", `${d.name}: sources other than the PowerShell Gallery are not supported yet.`);
+      if (d.source.kind === "repository" && d.source.repository !== GALLERY) {
+        throw new WinSpaceError("MODULE_INVALID", `${d.name}: other repositories than the PowerShell Gallery are not supported yet.`);
       }
       return [d.name.toLowerCase(), { name: d.name, version: d.version }];
     }));
@@ -159,6 +169,7 @@ class Resolver {
       const news: Demand[] = [];
       for (const demand of level) {
         const key = demand.name.toLowerCase();
+        if (demand.internal && !this.#fixed.has(key) && !(await this.#isSystemModule(demand.name))) throw unnamed(demand);
         const all = demanded.get(key);
         if (all) all.push(demand);
         else if (this.#fixed.has(key) || !(await this.#isSystemModule(demand.name))) {
@@ -181,7 +192,7 @@ class Resolver {
         if (!this.#fixed.has(key)) return wrong;
         throw new WinSpaceError("MODULE_CONFLICT", `${wrong.by} needs ${wrong.name} in ${describeRange(wrong.range)}, but winspace.yaml names ${version}. Change the version there.`);
       }
-      level = loaded.flatMap((p) => p.info.dependencies.map((d): Demand => ({ ...d, by: `${p.info.id} ${p.info.version}` })));
+      level = loaded.flatMap((p) => p.info.dependencies.map((d): Demand => ({ ...d, by: `${p.info.id} ${p.info.version}`, internal: p.file === undefined })));
     }
     return undefined;
   }
@@ -201,6 +212,8 @@ class Resolver {
   }
 
   async #load(demand: Demand, demands: Demand[], version: string | undefined): Promise<Package> {
+    const folder = this.#folders.get(demand.name.toLowerCase());
+    if (folder) return folder;
     // Free of choice, the version in the lock file stays as long as it fits
     const old = this.#locked(demand.name);
     const choice = version ?? (old && demands.every((d) => satisfies(old.version, d.range)) ? old.version : lowest(demands));
@@ -237,6 +250,10 @@ class Resolver {
     const entry = version === undefined ? { ...result.entry, version: info.version, url: `${url}/${info.version}` } : result.entry;
     return { entry, file: result.file, info };
   }
+}
+
+function unnamed({ name, range, by }: Demand): WinSpaceError {
+  return new WinSpaceError("MODULE_NOT_LISTED", `${by} comes from a folder and needs ${name} (${describeRange(range)}). WinSpace does not look for it by itself, because the name could be internal. Add ${name} with its version under "powershell.dependencies", with "path" if it does not come from the PowerShell Gallery.`);
 }
 
 function notListed({ name, range, by }: Demand): WinSpaceError {

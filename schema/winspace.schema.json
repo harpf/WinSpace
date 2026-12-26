@@ -69,7 +69,7 @@
               "properties": {
                 "version": { "$ref": "#/definitions/moduleVersion", "description": "Exact version of the module." },
                 "repository": { "$ref": "#/definitions/name", "description": "Name from \"repositories\"." },
-                "path": { "x-planned": true, "$ref": "#/definitions/text", "description": "Folder of the module: relative, absolute or a network share." }
+                "path": { "$ref": "#/definitions/text", "description": "Folder of the module: relative, absolute or a network share." }
               }
             }
           }

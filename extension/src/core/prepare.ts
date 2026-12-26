@@ -53,7 +53,6 @@ export function unsupported(config: Config): string[] {
   const { tools, powershell } = config;
   return [
     ...(["node", "python", "git"] as const).filter((t) => tools[t] !== undefined).map((t) => `tools.${t}`),
-    ...powershell.dependencies.filter((d) => d.source.kind === "path").map((d) => `"path" of ${d.name}`),
     ...(Object.keys(powershell.repositories).length > 0 ? ["powershell.repositories"] : []),
     ...(config.clean.length > 0 ? ["clean"] : []),
     ...(config.setup.length > 0 ? ["setup"] : []),

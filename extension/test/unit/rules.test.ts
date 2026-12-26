@@ -19,12 +19,12 @@ describe("rules of a company", () => {
     assert.deepEqual(parseRules([]), {});
     assert.deepEqual(parseRules([
       value("gallerymirror", " https://a.example/nuget/ "), value("PowerShellMirror", "https://b.example"), value("AllowedModules", "Pester", " Company.* ", ""),
-      value("BlockedModules", "A; B,C"), value("MinimumPowerShell", "7.6.0"), value("ContactText", "Fragen: Jörg"), value("", ""),
-    ]), { galleryMirror: "https://a.example/nuget", powershellMirror: "https://b.example", allowedModules: ["Pester", "Company.*"], blockedModules: ["A", "B", "C"], minimumPowerShell: "7.6.0", contactText: "Fragen: Jörg" });
+      value("BlockedModules", "A; B,C"), value("MinimumPowerShell", "7.6.0"), value("AllowModulesFromPath", "False"), value("ContactText", "Fragen: Jörg"), value("", ""),
+    ]), { galleryMirror: "https://a.example/nuget", powershellMirror: "https://b.example", allowedModules: ["Pester", "Company.*"], blockedModules: ["A", "B", "C"], minimumPowerShell: "7.6.0", allowModulesFromPath: false, contactText: "Fragen: Jörg" });
   });
 
   it("refuses to work with rules that it does not understand", () => {
-    const wrong: RegistryValue[] = [value("Unknown", "x"), value("GalleryMirror", "http://a.example"), value("GalleryMirror", "https://a.example/?x=1"), value("MinimumPowerShell", "7"), value("AllowedModules", ""), value("BlockedModules", "a b"),
+    const wrong: RegistryValue[] = [value("Unknown", "x"), value("GalleryMirror", "http://a.example"), value("GalleryMirror", "https://a.example/?x=1"), value("MinimumPowerShell", "7"), value("AllowModulesFromPath", "no"), value("AllowedModules", ""), value("BlockedModules", "a b"),
       { name: "ContactText", kind: "DWord", data: ["1"] }, { name: "Sub", kind: "Key", data: [] }, value("", "x")];
     for (const w of wrong) assert.throws(() => parseRules([w]), code("RULES_INVALID", /administrator/), w.name);
   });
@@ -53,6 +53,16 @@ describe("rules of a company", () => {
     const [inherited] = problemsOf("version: 1\ntools:\n  powershell: [\"5.1\"]\n", yaml, rules);
     assert.match(inherited?.message ?? "", /^In winspace\.yaml: Old\.Module is blocked/);
     assert.equal(problemsOf("version: 1\nnope: 1\n", yaml, rules)[0]?.start.line, 1);
+  });
+
+  it("can forbid modules from folders", () => {
+    const text = `${yaml}    Company.Common: { version: "1.0", path: ../x }\n`;
+    assert.deepEqual(problemsOf(text, undefined, { allowModulesFromPath: true }), []);
+    const [problem, more] = problemsOf(text, undefined, { allowModulesFromPath: false, contactText: "Ask IT" });
+    assert.match(problem?.message ?? "", /^Company\.Common comes from a folder.*Ask IT$/);
+    assert.deepEqual([problem?.start.line, more], [8, undefined]);
+    // The lists of names count for them too
+    assert.match(problemsOf(text, undefined, { blockedModules: ["Company.*"] })[0]?.message ?? "", /blocked/);
   });
 
   it("applies in the form, but lets forbidden entries be removed", () => {

@@ -14,11 +14,13 @@ export interface Rules {
   allowedModules?: string[];
   blockedModules?: string[];
   minimumPowerShell?: string;
+  /** False: no modules with a "path". */
+  allowModulesFromPath?: boolean;
   contactText?: string;
 }
 
 export const RULES_KEY = "SOFTWARE\\Policies\\WinSpace";
-export const RULE_NAMES = ["GalleryMirror", "PowerShellMirror", "AllowedModules", "BlockedModules", "MinimumPowerShell", "ContactText"] as const;
+export const RULE_NAMES = ["GalleryMirror", "PowerShellMirror", "AllowedModules", "BlockedModules", "MinimumPowerShell", "AllowModulesFromPath", "ContactText"] as const;
 
 export interface RegistryValue {
   name: string;
@@ -56,6 +58,10 @@ export function parseRules(values: RegistryValue[]): Rules {
       case "MinimumPowerShell":
         if (!/^7\.\d+\.\d+$/.test(text)) throw wrong(rule, `"${text}" is not a version such as 7.6.0.`);
         rules.minimumPowerShell = text;
+        break;
+      case "AllowModulesFromPath":
+        if (!/^(true|false)$/i.test(text)) throw wrong(rule, `"${text}" is neither true nor false.`);
+        rules.allowModulesFromPath = text.toLowerCase() === "true";
         break;
       case "ContactText":
         if (text !== "") rules.contactText = text;
@@ -129,6 +135,8 @@ export function violations(config: Config, rules: Rules): Violation[] {
     ...config.tools.powershell.flatMap((v, i): Violation[] => (isPowerShellAllowed(v, rules) ? []
       : [{ path: ["tools", "powershell", i], message: withContact(`PowerShell ${v} is too old. A rule of your company requires ${rules.minimumPowerShell ?? ""} or later.`, rules) }])),
     ...config.powershell.dependencies.filter((d) => !isModuleAllowed(d.name, rules)).map((d): Violation => ({ path: ["powershell", "dependencies", d.name], message: blockedModule(d.name, rules).message })),
+    ...(rules.allowModulesFromPath === false ? config.powershell.dependencies.filter((d) => d.source.kind === "path") : [])
+      .map((d): Violation => ({ path: ["powershell", "dependencies", d.name], message: withContact(`${d.name} comes from a folder. A rule of your company does not allow that.`, rules) })),
   ];
 }
 
@@ -151,6 +159,7 @@ export function describeRules(rules: Rules): string {
     rules.allowedModules && `allowed modules: ${rules.allowedModules.join(", ")}`,
     rules.blockedModules && `blocked modules: ${rules.blockedModules.join(", ")}`,
     rules.minimumPowerShell && `PowerShell 7 from version ${rules.minimumPowerShell}`,
+    rules.allowModulesFromPath === false && "no modules from folders",
     rules.contactText,
   ].filter(Boolean);
   return parts.length === 0 ? "None" : parts.join("; ");

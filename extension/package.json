@@ -2,7 +2,7 @@
   "name": "winspace",
   "displayName": "WinSpace",
   "description": "Fresh, disposable development environments for Windows, defined in YAML. No WSL, no Docker, no admin rights.",
-  "version": "0.15.0",
+  "version": "0.16.0",
   "publisher": "harpf",
   "license": "MIT",
   "repository": {
@@ -142,6 +142,12 @@
         "title": "Add PowerShell Module",
         "category": "WinSpace",
         "icon": "$(add)"
+      },
+      {
+        "command": "winspace.addFolderModule",
+        "title": "Add PowerShell Module from Folder",
+        "category": "WinSpace",
+        "icon": "$(folder-library)"
       },
       {
         "command": "winspace.changeModule",
@@ -451,9 +457,14 @@
           "group": "3_file@1"
         },
         {
-          "command": "winspace.checkUpdates",
+          "command": "winspace.addFolderModule",
           "when": "view == winspace.profiles && viewItem =~ /^(profile|base)-/",
           "group": "3_file@2"
+        },
+        {
+          "command": "winspace.checkUpdates",
+          "when": "view == winspace.profiles && viewItem =~ /^(profile|base)-/",
+          "group": "3_file@3"
         },
         {
           "command": "winspace.changeModule",
