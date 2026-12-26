@@ -7,6 +7,7 @@
 | [Problem log](problems.md) | users, developers | Known limits, solved problems and their causes |
 | [Development guide](development.md) | developers | Structure of the code, commands, tests |
 | [Technical plan](technical-plan.md) | developers | Decisions, architecture, formats, safety |
+| [Rules for companies](company-rules.md) | administrators, developers | Proposal, not built yet |
 | [Work packages](work-packages.md) | developers | Milestones and their state |
 | [Measurements](measurements.md) | developers | Start times on Windows Server |
 | [Manual test for M0](m0-manual-test.md) | testers | Checklist for Windows 11 and servers |
