@@ -108,10 +108,11 @@ for (const version of ["5.1", "7.6.11"]) {
       await fs.mkdir(project);
       await fs.writeFile(first, "function Get-First { 1 }");
       await fs.writeFile(second, "function Get-Second { 2 }");
-      await fs.writeFile(path.join(project, "Helpers.psm1"), `Import-Module '${second}'\nfunction Get-Help2 { Get-Second }`);
+      await fs.writeFile(path.join(project, "Helpers.psm1"), `\uFEFFImport-Module '${second}'\nfunction Get-Help2 { Get-Second }`);
       await fs.writeFile(path.join(project, "winspace.yaml"), `version: 1\nname: x\ntools:\n  powershell: ["5.1", "7.6.11"]\npowershell:\n  dependencies:\n    Pester: "${pester}"\n`);
       const file = path.join(project, "A.Tests.ps1");
-      await fs.writeFile(file, `Describe 'A' {
+      // 5.1 reads files without this mark as ANSI, and the paths contain an umlaut
+      await fs.writeFile(file, `\uFEFFDescribe 'A' {
   BeforeAll { Import-Module '${first}'; Import-Module "$PSScriptRoot/Helpers.psm1" }
   It 'uses them' { Get-First | Should -Be 1; Get-Help2 | Should -Be 2 }
   It 'mocks the commands that WinSpace uses' { Mock Get-Module { throw 'mocked' }; Mock Remove-Module { }; Remove-Module First; Should -Invoke Remove-Module -Times 1 -Exactly }
