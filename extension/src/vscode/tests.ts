@@ -1,6 +1,7 @@
 import * as path from "node:path";
 import * as vscode from "vscode";
 import { WinSpaceError } from "../core/errors.ts";
+import { describeModules, outsideWarning } from "../core/loadedModules.ts";
 import { runPester, type TestReport } from "../core/pester.ts";
 import { BASE } from "../core/profiles.ts";
 import { CancelledError } from "../core/session.ts";
@@ -117,6 +118,12 @@ export class TestExplorer implements vscode.Disposable {
         ...this.#context, readRules: () => this.#context.rules.read(), project: project.folder.uri.fsPath, profile, version, log: (text) => log.info(`${name} ${text}`),
         files: files.flatMap((f) => (f.uri ? [f.uri.fsPath] : [])),
       }, { signal, onOutput: print, onStep: (step) => print(`${step} ...\n`) });
+      for (const line of describeModules(report.modules)) log.info(`${name} ${line}`);
+      const warning = outsideWarning(report.modules);
+      if (warning !== undefined) {
+        log.warn(`${name} ${warning}`);
+        print(`\nWarning: ${warning}\n`);
+      }
       for (const f of files) this.#show(testRun, f, report);
     } catch (e) {
       if (signal.aborted) {

@@ -2,6 +2,7 @@ import * as fs from "node:fs/promises";
 import * as path from "node:path";
 import { PESTER_EXAMPLE } from "./config.ts";
 import { WinSpaceError } from "./errors.ts";
+import { classifyModules, type LoadedModule, type RawModule } from "./loadedModules.ts";
 import { testArguments } from "./powershell.ts";
 import { prepareSpace, readConfig, type PrepareInput } from "./prepare.ts";
 import { run } from "./processes.ts";
@@ -25,6 +26,11 @@ export interface TestReport {
   errors: { file: string; message: string }[];
 }
 
+export interface TestRunReport extends TestReport {
+  /** Everything that was loaded at some time, also if a test has removed it again. */
+  modules: LoadedModule[];
+}
+
 export interface TestRunInput extends Omit<PrepareInput, "test"> {
   version: string;
   files: string[];
@@ -37,7 +43,7 @@ export interface TestRunControl {
 }
 
 /** Runs test files with one version of PowerShell in a space of their own, which is deleted afterwards. */
-export async function runPester(input: TestRunInput, { signal, onOutput, onStep }: TestRunControl): Promise<TestReport> {
+export async function runPester(input: TestRunInput, { signal, onOutput, onStep }: TestRunControl): Promise<TestRunReport> {
   const { project, profile, scripts, log, version, files } = input;
   const { powershell } = await readConfig(project, profile);
   const listed = powershell.dependencies.some((d) => d.name.toLowerCase() === "pester");
@@ -51,8 +57,9 @@ export async function runPester(input: TestRunInput, { signal, onOutput, onStep 
     const { code } = await run(space, { file: shell.file, args: testArguments(space, shell, scripts, request), cwd: project }, { signal, onOutput });
     const text = await fs.readFile(result, "utf8").catch(() => undefined);
     if (text === undefined) throw new WinSpaceError("TEST_RUN_FAILED", `PowerShell ${version} ended without a result (exit code ${code}). A test may have called "exit". The output shows more.`);
-    const report = parseReport(text);
-    return powershell.module === undefined ? report : pointToProject(report, space.paths.modules, path.resolve(project, powershell.module));
+    const { modules: raw, ...report } = parseReport(text);
+    const modules = await classifyModules(raw, space);
+    return { ...(powershell.module === undefined ? report : pointToProject(report, space.paths.modules, path.resolve(project, powershell.module))), modules };
   } finally {
     if (!(await space.dispose())) log("The test space is still in use and will be deleted later");
   }
@@ -73,9 +80,10 @@ interface RawReport {
   error: string | null;
   tests: { file: string; line: number; name: string; result: string; duration: number; message: string; errorLine: number }[];
   errors: { file: string; message: string }[];
+  modules?: RawModule[];
 }
 
-export function parseReport(text: string): TestReport {
+export function parseReport(text: string): TestReport & { modules: RawModule[] } {
   const raw = JSON.parse(text.replace(/^\uFEFF/, "")) as RawReport;
   if (raw.error) throw new WinSpaceError("TEST_RUN_FAILED", raw.error);
   return {
@@ -90,5 +98,6 @@ export function parseReport(text: string): TestReport {
       ...(t.errorLine > 0 && { failedAt: t.errorLine }),
     })),
     errors: raw.errors,
+    modules: raw.modules ?? [],
   };
 }

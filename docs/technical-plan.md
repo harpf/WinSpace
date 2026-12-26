@@ -306,7 +306,9 @@ Checks, for both settings:
 - `Install-SpaceModule` leaves a request in the space, and the extension loads the module. So the
   same resolver, checks and company rules apply as at the start.
 - After a test run the log lists all loaded modules with version and path and warns
-  about modules from outside the space and the system folders.
+  about modules from outside the space and the system folders. Modules from the project folder,
+  for example helpers of the tests, are listed without a warning. The list includes modules
+  that a test has removed again, but not those of other processes that a test starts.
 
 This prevents accidents, not intent: a script can load a module by its full path,
 change `PSModulePath`, or start a new PowerShell process, see section 8 and P28 in the

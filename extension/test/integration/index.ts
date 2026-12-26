@@ -298,6 +298,7 @@ async function pester(project: Project, explorer: TestExplorer, step: (text: str
       assert.equal((m.location?.range.start.line ?? 0) + 1, 17);
     }
     assert.deepEqual(await fs.readdir(spacesFolder), before, "a test space was left behind");
+    assert.doesNotMatch(output, /do not belong to the space/);
   }
   step("Pester tests run in 5.1 and 7, each in a fresh space");
 
