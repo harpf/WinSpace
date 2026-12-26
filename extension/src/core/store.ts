@@ -2,7 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { createReadStream, createWriteStream } from "node:fs";
 import * as fs from "node:fs/promises";
 import * as path from "node:path";
-import { Transform } from "node:stream";
+import { Transform, type Readable } from "node:stream";
 import { pipeline } from "node:stream/promises";
 import { deleteArchive } from "./delete.ts";
 import { WinSpaceError } from "./errors.ts";
@@ -11,6 +11,8 @@ import { kindOf, whileBusy } from "./removeTree.ts";
 
 export interface Artifact {
   url: string;
+  /** File that is copied instead of loading "url". */
+  source?: string;
   /** SHA-256 from the lock file or the publisher. */
   sha256?: string;
 }
@@ -59,17 +61,17 @@ export class Store {
     if (expected !== undefined && !isSha256(expected)) throw new WinSpaceError("CHECKSUM_MISMATCH", `The checksum "${artifact.sha256}" of ${artifact.url} is not a SHA-256 value.`);
     options.signal?.throwIfAborted();
     // A shared download must not end because one of two callers cancels
-    if (options.signal) return this.#load(artifact.url, expected, options);
+    if (options.signal) return this.#load(artifact, expected, options);
     const key = `${expected ?? ""} ${artifact.url}`;
     let running = this.#running.get(key);
     if (!running) {
-      running = this.#load(artifact.url, expected, options).finally(() => this.#running.delete(key));
+      running = this.#load(artifact, expected, options).finally(() => this.#running.delete(key));
       this.#running.set(key, running);
     }
     return running;
   }
 
-  async #load(url: string, expected: string | undefined, options: DownloadOptions): Promise<StoredArchive> {
+  async #load(artifact: Artifact, expected: string | undefined, options: DownloadOptions): Promise<StoredArchive> {
     const folder = path.join(this.#root, "archives");
     await fs.mkdir(folder, { recursive: true });
     if (expected !== undefined) {
@@ -82,7 +84,7 @@ export class Store {
     }
     for (let attempt = 0; ; attempt++) {
       try {
-        return await this.#download(folder, url, expected, options);
+        return await this.#download(folder, artifact, expected, options);
       } catch (e) {
         const delay = this.#retryDelaysMs[attempt];
         if (!(e instanceof TemporaryError) || delay === undefined) throw e;
@@ -91,10 +93,10 @@ export class Store {
     }
   }
 
-  async #download(folder: string, url: string, expected: string | undefined, { signal, onProgress }: DownloadOptions): Promise<StoredArchive> {
+  async #download(folder: string, { url, source }: Artifact, expected: string | undefined, { signal, onProgress }: DownloadOptions): Promise<StoredArchive> {
     const part = `${process.pid}-${randomBytes(4).toString("hex")}.part`;
     try {
-      const { body, size } = await this.#http.get(url, signal);
+      const { body, size } = source === undefined ? await this.#http.get(url, signal) : await openFile(source);
       const hash = createHash("sha256");
       let received = 0;
       const count = new Transform({
@@ -134,6 +136,15 @@ export class Store {
     } finally {
       await deleteArchive(this.#root, part);
     }
+  }
+}
+
+async function openFile(source: string): Promise<{ body: Readable; size: number }> {
+  try {
+    const file = await fs.open(source);
+    return { body: file.createReadStream(), size: (await file.stat()).size };
+  } catch (e) {
+    throw new WinSpaceError("DOWNLOAD_FAILED", `${source} cannot be read: ${(e as Error).message}`, { cause: e });
   }
 }
 

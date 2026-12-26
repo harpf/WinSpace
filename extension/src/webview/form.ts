@@ -123,7 +123,7 @@ function modules(list: FormState["modules"]): HTMLElement {
           h("td", {}, h("span", { className: "name" }, m.name), where !== "" && h("p", { className: "hint" }, where), error && h("p", { className: "error" }, error.message)),
           h("td", {}, m.version),
           h("td", { className: "actions" },
-            m.origin !== "removed" && (m.source === "" || m.folder) && button(m.folder ? "Update" : "Change", m.folder ? `Take the version of ${m.name} from its folder` : `Change the version of ${m.name}`, () => send({ op: "changeModule", name: m.name }), `${key}-change`),
+            m.origin !== "removed" && button(m.folder ? "Update" : "Change", m.folder ? `Take the version of ${m.name} from its folder` : `Change the version of ${m.name}`, () => send({ op: "changeModule", name: m.name }), `${key}-change`),
             state?.isProfile && (m.origin === "removed" || m.before !== undefined) ? button("Reset", `Use ${m.name} as in winspace.yaml`, () => change({ op: "reset", path }), `${key}-reset`)
               : button("Remove", `Remove ${m.name}`, () => change({ op: "remove", path }), `${key}-remove`)));
       }))),
@@ -131,29 +131,50 @@ function modules(list: FormState["modules"]): HTMLElement {
     button("Add from folder", "Add module from a folder", () => send({ op: "addFolder" }), "add-folder"));
 }
 
-function variables(list: FormState["env"]): HTMLElement {
-  const name = h("input", { type: "text", id: "new-name", placeholder: "Name", spellcheck: false, value: drafts.get("new-name") ?? "", attrs: { "aria-label": "Name of the new variable" } });
-  const value = h("input", { type: "text", id: "new-value", placeholder: "Value", spellcheck: false, value: drafts.get("new-value") ?? "", attrs: { "aria-label": "Value of the new variable" } });
+interface PairOptions {
+  title: string;
+  help: string;
+  /** Group in the file. */
+  group: FormPath;
+  /** For names and messages, for example "variable". */
+  noun: string;
+  placeholder: string;
+}
+
+const REPOSITORIES: PairOptions = {
+  title: "Repositories", group: ["powershell", "repositories"], noun: "repository", placeholder: "Web address, folder or share",
+  help: "Other sources of modules beside the PowerShell Gallery. Web addresses of NuGet version 3 end in index.json. No logins here, the file is part of the project.",
+};
+const VARIABLES: PairOptions = {
+  title: "Environment variables", group: ["env"], noun: "variable", placeholder: "Value",
+  help: "${project} and ${space} are replaced by the folders. Do not enter passwords, the file is part of the project.",
+};
+
+/** A list of names with a value each. */
+function pairs({ title, help, group, noun, placeholder }: PairOptions, list: FormState["env"]): HTMLElement {
+  const [nameId, valueId, draft] = [`new-${noun}-name`, `new-${noun}-value`, `new ${keyOf(group)}`];
+  const name = h("input", { type: "text", id: nameId, placeholder: "Name", spellcheck: false, value: drafts.get(nameId) ?? "", attrs: { "aria-label": `Name of the new ${noun}` } });
+  const value = h("input", { type: "text", id: valueId, placeholder, spellcheck: false, value: drafts.get(valueId) ?? "", attrs: { "aria-label": `Value of the new ${noun}` } });
   for (const input of [name, value]) input.addEventListener("input", () => drafts.set(input.id, input.value));
-  const message = refused.get("new");
+  const message = refused.get(draft);
   const add = () => {
     const wanted = name.value.trim();
     const taken = list.some((v) => v.name.toLowerCase() === wanted.toLowerCase());
     if (wanted === "" || taken) {
-      refused.set("new", { message: taken ? `${wanted} already exists.` : "Enter a name first.", value: undefined });
+      refused.set(draft, { message: taken ? `${wanted} already exists.` : "Enter a name first.", value: undefined });
       return render();
     }
-    refused.delete("new");
-    adding = wanted;
-    send({ op: "set", path: ["env", wanted], value: value.value });
+    refused.delete(draft);
+    adding = { path: [...group, wanted], draft, ids: [nameId, valueId] };
+    send({ op: "set", path: adding.path, value: value.value });
   };
   for (const input of [name, value]) input.addEventListener("keydown", (e) => {
     if (e.key === "Enter") add();
   });
-  return section("Environment variables",
-    h("p", { className: "help" }, "${project} and ${space} are replaced by the folders. Do not enter passwords, the file is part of the project."),
+  return section(title,
+    h("p", { className: "help" }, help),
     ...list.map((v) => {
-      const path: FormPath = ["env", v.name];
+      const path: FormPath = [...group, v.name];
       const removed = v.origin === "removed";
       return h("div", { className: `pair${removed ? " removed" : ""}` },
         h("label", { htmlFor: keyOf(path) }, v.name),
@@ -161,11 +182,11 @@ function variables(list: FormState["env"]): HTMLElement {
         !removed && button("Remove", `Remove ${v.name}`, () => change({ op: "remove", path }), `${keyOf(path)}-remove`),
         ...notes(path, v.origin));
     }),
-    h("div", { className: "pair" }, name, value, button("Add", "Add variable", add, "add-variable")),
+    h("div", { className: "pair" }, name, value, button("Add", `Add ${noun}`, add, `add-${noun}`)),
     message && h("p", { className: "error" }, message.message));
 }
-/** Name of the variable that was just sent, to show an answer at the right place. */
-let adding: string | undefined;
+/** Entry of a list that was just sent, to show an answer at the right place. */
+let adding: { path: FormPath; draft: string; ids: [string, string] } | undefined;
 
 function render(): void {
   if (!state) return;
@@ -189,7 +210,8 @@ function render(): void {
         row("Tests", textInput(["powershell", "tests"], s.tests.value), ["powershell", "tests"], "Folder with *.Tests.ps1 files. Empty: the whole project.", shown(s.tests)), list),
       systemModules(s.systemModules, s.systemNames),
       modules(s.modules),
-      variables(s.env),
+      pairs(REPOSITORIES, s.repositories),
+      pairs(VARIABLES, s.env),
       ...(s.others.length > 0 ? [h("p", { className: "help" }, `Only visible in the text: ${s.others.join(", ")}`)] : []),
     ]));
   const again = id === "" ? null : document.getElementById(id);
@@ -210,20 +232,20 @@ function autostart(value: boolean): HTMLInputElement {
 window.addEventListener("message", ({ data }: MessageEvent<ToForm>) => {
   if (data.type === "state") {
     state = data.state;
-    if (adding !== undefined && state.env.some((v) => v.name === adding)) {
-      drafts.delete("new-name");
-      drafts.delete("new-value");
+    const sent = adding;
+    if (sent && (sent.path[0] === "env" ? state.env : state.repositories).some((v) => v.name === sent.path.at(-1))) {
+      for (const id of sent.ids) drafts.delete(id);
       adding = undefined;
-      // The fields are empty again for the next variable
+      // The fields are empty again for the next one
       if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
       render();
-      document.getElementById("new-name")?.focus();
+      document.getElementById(sent.ids[0])?.focus();
       return;
     }
   } else {
-    const isNew = adding !== undefined && data.path[0] === "env" && data.path[1] === adding;
-    refused.set(isNew ? "new" : keyOf(data.path), { message: data.message, value: drafts.get(keyOf(data.path)) });
-    if (isNew) adding = undefined;
+    const draft = adding && keyOf(adding.path) === keyOf(data.path) ? adding.draft : undefined;
+    refused.set(draft ?? keyOf(data.path), { message: data.message, value: drafts.get(keyOf(data.path)) });
+    if (draft !== undefined) adding = undefined;
     live.textContent = data.message;
   }
   render();

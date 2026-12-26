@@ -1,7 +1,7 @@
 import { isDeepStrictEqual } from "node:util";
 import { isMap, parseDocument } from "yaml";
 import { GALLERY } from "./config.ts";
-import { removeEntry, setDependency, setEntry, setFolderModule } from "./edit.ts";
+import { removeEntry, setDependency, setEntry, setModule } from "./edit.ts";
 import { WinSpaceError } from "./errors.ts";
 import { problemsOf, type Rules } from "./rules.ts";
 import type { FormChange, FormPath, FormState, Origin } from "./formTypes.ts";
@@ -43,9 +43,13 @@ export function readForm(text: string, { file, base, sevens = [], manifests = []
     for (const n of Object.keys(group(entry(all, path).value))) if (!result.some((r) => r.toLowerCase() === n.toLowerCase())) result.push(n);
     return result;
   };
+  const pairs = (path: [string, ...string[]]) => names(path).map((name) => {
+    const { value, origin } = field([...path, name], textOf);
+    return { name, value: origin === "removed" ? textOf(entry(below, [...path, name]).value) : value, origin };
+  });
   const versions = (value: unknown) => (Array.isArray(value) ? value.map(textOf).filter(Boolean) : []);
   const shells = field(["tools", "powershell"], versions);
-  const known = new Set(["version", "name", "space.autostart", "tools.powershell", "powershell.module", "powershell.tests", "powershell.systemModules", "powershell.dependencies", "env"]);
+  const known = new Set(["version", "name", "space.autostart", "tools.powershell", "powershell.module", "powershell.tests", "powershell.systemModules", "powershell.dependencies", "powershell.repositories", "env"]);
   const others = Object.entries(all).flatMap(([name, value]) => (["space", "tools", "powershell"].includes(name) ? Object.keys(group(value)).map((k) => `${name}.${k}`) : [name])).filter((n) => !known.has(n));
   const version = (value: unknown) => textOf(typeof value === "object" ? group(value).version : value);
   return {
@@ -70,10 +74,8 @@ export function readForm(text: string, { file, base, sevens = [], manifests = []
       const before = origin === "own" && old.found ? version(old.value) : "";
       return { name, version: version(shown), origin, folder: textOf(folder) !== "", source: textOf(folder) || (textOf(repository).toLowerCase() === GALLERY.toLowerCase() ? "" : textOf(repository)), ...(before !== "" && before !== version(shown) && { before }) };
     }),
-    env: names(["env"]).map((name) => {
-      const { value, origin } = field(["env", name], textOf);
-      return { name, value: origin === "removed" ? textOf(entry(below, ["env", name]).value) : value, origin };
-    }),
+    repositories: pairs(["powershell", "repositories"]),
+    env: pairs(["env"]),
     others,
   };
 }
@@ -84,7 +86,7 @@ const FIXED = ["name", "space.autostart", "tools.powershell", "powershell.module
 function check(change: FormChange): void {
   const { path } = change;
   const joined = path.join(".");
-  const free = (path.length === 2 && path[0] === "env") || (path.length === 3 && path[0] === "powershell" && path[1] === "dependencies");
+  const free = (path.length === 2 && path[0] === "env") || (path.length === 3 && path[0] === "powershell" && (path[1] === "dependencies" || path[1] === "repositories"));
   if (!path.every((p) => typeof p === "string" && p !== "") || !(FIXED.includes(joined) || free)) throw new WinSpaceError("CONFIG_INVALID", `"${joined}" cannot be changed in the form.`);
 }
 
@@ -102,8 +104,8 @@ export function applyForm(text: string, change: FormChange, base?: string, rules
     // A profile contains only differences
     if (below?.found && isDeepStrictEqual(below.value, value)) after = removeEntry(text, path);
     else if (value === "" && path[0] === "powershell") after = remove();
-    else if (path.length === 3 && typeof value === "object" && !Array.isArray(value)) after = setFolderModule(text, path[2] ?? "", value.version, value.path);
-    else if (path.length === 3 && typeof value === "string") after = setDependency(text, path[2] ?? "", value);
+    else if (path[1] === "dependencies" && typeof value === "object" && !Array.isArray(value)) after = setModule(text, path[2] ?? "", value);
+    else if (path[1] === "dependencies" && typeof value === "string") after = setDependency(text, path[2] ?? "", value);
     // "all" is the default and needs no entry
     else if (value === "all" && path[1] === "systemModules" && !below?.found) after = removeEntry(text, path);
     // "true" is the default and needs no entry

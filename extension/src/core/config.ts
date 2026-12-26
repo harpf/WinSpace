@@ -322,6 +322,8 @@ function checkRules(raw: RawConfig, report: Report): void {
   const repositories = Object.keys(ps?.repositories ?? {});
   uniqueNames(repositories, ["powershell", "repositories"], report);
   for (const r of repositories) {
+    const wrong = wrongAddress(ps?.repositories?.[r] ?? "");
+    if (wrong !== undefined) report(["powershell", "repositories", r], `The address of "${r}" ${wrong}`);
     if (r.toLowerCase() === GALLERY.toLowerCase()) report(["powershell", "repositories", r], `"${r}" is the name of the built-in PowerShell Gallery.`, "key");
   }
   const dependencies = ps?.dependencies ?? {};
@@ -346,6 +348,14 @@ function checkRules(raw: RawConfig, report: Report): void {
       if (inner !== "project" && inner !== "space") report(["env", name], `Unknown placeholder "${placeholder}". Possible are \${project} and \${space}.`);
     }
   }
+}
+
+function wrongAddress(address: string): string | undefined {
+  if (!/^[a-z][a-z0-9+.-]+:\/\//i.test(address)) return undefined;
+  if (!/^https?:/i.test(address) || !URL.canParse(address)) return "must begin with https:// or be a folder.";
+  const { username, password, search, hash } = new URL(address);
+  if (username !== "" || password !== "") return "must not contain a login, because this file is part of the project.";
+  return search !== "" || hash !== "" ? "must not contain \"?\" or \"#\"." : undefined;
 }
 
 /** Windows does not distinguish upper and lower case in these names. */

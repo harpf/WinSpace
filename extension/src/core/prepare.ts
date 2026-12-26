@@ -50,10 +50,9 @@ export async function readConfig(project: string, profile: string): Promise<Conf
 
 /** Settings that are valid, but that this version cannot carry out. Ignoring them would mislead. */
 export function unsupported(config: Config): string[] {
-  const { tools, powershell } = config;
+  const { tools } = config;
   return [
     ...(["node", "python", "git"] as const).filter((t) => tools[t] !== undefined).map((t) => `tools.${t}`),
-    ...(Object.keys(powershell.repositories).length > 0 ? ["powershell.repositories"] : []),
     ...(config.clean.length > 0 ? ["clean"] : []),
     ...(config.setup.length > 0 ? ["setup"] : []),
   ];

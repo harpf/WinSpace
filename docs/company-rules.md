@@ -38,6 +38,7 @@ Remove-Item $key   # removes all rules again
 | `AllowedModules` | `Pester`, `Company.*` | Only these modules may be loaded |
 | `BlockedModules` | `Old.Module` | These modules may not be loaded; stronger than `AllowedModules` |
 | `MinimumPowerShell` | `7.6.0` | Older versions of PowerShell 7 are refused. 5.1 is not affected. |
+| `AllowedRepositories` | `PSGallery`, `https://pkgs.example.com/org/*` | Modules come only from these repositories. `PSGallery` stands for the PowerShell Gallery and must be in the list if it may be used. |
 | `AllowModulesFromPath` | `false` | No modules with a `path` in `winspace.yaml`, that is from a folder or share. Without the rule they are allowed. |
 | `ContactText` | `Questions: it@example.com` | Appears below every message about a rule |
 
@@ -48,7 +49,10 @@ module of the project itself and modules that belong to Windows and PowerShell a
 The lists of modules also apply to modules from a folder, but only their name is compared. Forbid
 the source with `AllowModulesFromPath` if the origin matters.
 
-With package 1.18 (other repositories) follows `AllowedRepositories`, a list of addresses.
+For `AllowedRepositories`, name web addresses, shares and complete paths. `*` stands for any
+characters; without it, exactly this address is meant. Upper and lower case make no difference.
+Relative folders in `winspace.yaml` never fit. If the Gallery is not in the list, WinSpace does not
+ask it for suggestions either.
 
 ## Mirrors
 
@@ -92,7 +96,7 @@ Agreed with the project owner on 2026-12-26:
 | No. | Question | Decision |
 | --- | --- | --- |
 | A | Where are the rules stored? | Registry, for group policies. An extension cannot add policies to VS Code, settings and files of the project can be changed by users, and a folder such as `C:\ProgramData` would have to be protected on every computer. |
-| B | Which rules come first? | The six from package 1.29. `AllowModulesFromPath` followed with 1.17. |
+| B | Which rules come first? | The six from package 1.29. `AllowModulesFromPath` followed with 1.17, `AllowedRepositories` with 1.18. |
 | C | What happens with an unreadable rule? | No space starts |
 | D | May a developer make an exception? | No, only the administrator changes rules |
 | E | Shared templates from a network folder? | Yes, as package 1.30 later |

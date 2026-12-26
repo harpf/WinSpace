@@ -27,34 +27,52 @@ export async function searchModules(http: HttpClient, text: string, signal?: Abo
 
 /** Finished versions that WinSpace supports, newest first. */
 export async function moduleVersions(http: HttpClient, name: string, signal?: AbortSignal): Promise<string[]> {
-  const versions = new Set<string>();
-  let address: string | undefined = `${GALLERY_ADDRESS}/FindPackagesById()?id=${quoted(name)}`;
+  const versions = (await feedPackages(http, GALLERY_ADDRESS, name, signal)).map((p) => p.version).filter((v) => isStable(name, v));
+  return [...new Set(versions)].sort(compareVersions).reverse();
+}
+
+export function isStable(name: string, version: string): boolean {
+  return STABLE.test(version) && (name.toLowerCase() !== "pester" || version.split(".")[0] === PESTER_MAJOR);
+}
+
+/** All versions of a package in a repository of NuGet version 2, without withdrawn ones. */
+export async function feedPackages(http: HttpClient, repository: string, name: string, signal?: AbortSignal): Promise<{ version: string; url: string }[]> {
+  const found: { version: string; url: string }[] = [];
+  let address: string | undefined = `${repository}/FindPackagesById()?id=${quoted(name)}`;
   // Each page has 100 entries
   for (let page = 0; address !== undefined && page < 30; page++) {
     const xml: string = await http.getText(address, signal);
-    for (const e of entries(xml)) {
+    if (!/<(feed|entry|link)[\s>]/.test(xml) || /<html[\s>]/i.test(xml)) throw new WinSpaceError("DOWNLOAD_FAILED", `${repository} does not answer like a NuGet repository of version 2.`);
+    for (const [, entry = ""] of xml.matchAll(ENTRY)) {
+      const e = property(entry);
+      const source = /<content\s[^>]*src="([^"]*)"/.exec(entry)?.[1];
       // Versions withdrawn by their author have the year 1900
-      if (e("Published").startsWith("1900") || !STABLE.test(e("Version"))) continue;
-      if (name.toLowerCase() !== "pester" || e("Version").split(".")[0] === PESTER_MAJOR) versions.add(e("Version"));
+      if (e("Published").startsWith("1900") || e("Version") === "") continue;
+      found.push({ version: e("Version"), url: source === undefined ? "" : new URL(decode(source), `${repository}/`).href });
     }
     const next = /<link\s[^>]*rel="next"[^>]*>/.exec(xml)?.[0];
     const href = next === undefined ? undefined : /href="([^"]*)"/.exec(next)?.[1];
-    address = href === undefined ? undefined : samePlace(http.publicAddress(decode(href)));
+    address = href === undefined ? undefined : samePlace(http.publicAddress(new URL(decode(href), `${repository}/`).href), repository);
   }
-  return [...versions].sort(compareVersions).reverse();
+  return found;
 }
 
-/** The next page must come from the Gallery too. */
-function samePlace(address: string): string {
-  if (URL.canParse(address) && new URL(address).host === new URL(GALLERY_ADDRESS).host) return address.replace(/^http:/, "https:");
-  throw new WinSpaceError("DOWNLOAD_FAILED", `The PowerShell Gallery continues at an unexpected address: ${address}`);
+/** The next page must come from the same repository. */
+function samePlace(address: string, repository: string): string {
+  const [next, own] = [new URL(address), new URL(repository)];
+  if (next.host === own.host) return own.protocol === "https:" ? address.replace(/^http:/, "https:") : address;
+  throw new WinSpaceError("DOWNLOAD_FAILED", `${repository} continues at an unexpected address: ${address}`);
 }
+
+const ENTRY = /<entry>([\s\S]*?)<\/entry>/g;
 
 /** Reads properties of the entries of a feed. Names without a value are "". */
-function entries(xml: string): ((name: string) => string)[] {
-  return [...xml.matchAll(/<entry>([\s\S]*?)<\/entry>/g)].map(([, entry = ""]) => (name: string) => {
+const entries = (xml: string) => [...xml.matchAll(ENTRY)].map(([, entry = ""]) => property(entry));
+
+function property(entry: string): (name: string) => string {
+  return (name) => {
     const value = new RegExp(`<d:${name}(?:\\s[^>]*)?>([^<]*)<`).exec(entry)?.[1];
     // Older answers name the package only in the title
     return decode(value ?? (name === "Id" ? /<title[^>]*>([^<]*)</.exec(entry)?.[1] ?? "" : ""));
-  });
+  };
 }

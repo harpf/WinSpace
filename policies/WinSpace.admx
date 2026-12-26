@@ -41,6 +41,11 @@
       <enabledValue><string>true</string></enabledValue>
       <disabledValue><string>false</string></disabledValue>
     </policy>
+    <policy name="AllowedRepositories" class="Machine" displayName="$(string.AllowedRepositories)" explainText="$(string.AllowedRepositories_Help)" key="SOFTWARE\Policies\WinSpace" presentation="$(presentation.AllowedRepositories)">
+      <parentCategory ref="WinSpace" />
+      <supportedOn ref="windows:SUPPORTED_Windows_10_0" />
+      <elements><multiText id="AllowedRepositories" valueName="AllowedRepositories" required="true" /></elements>
+    </policy>
     <policy name="ContactText" class="Machine" displayName="$(string.ContactText)" explainText="$(string.ContactText_Help)" key="SOFTWARE\Policies\WinSpace" presentation="$(presentation.ContactText)">
       <parentCategory ref="WinSpace" />
       <supportedOn ref="windows:SUPPORTED_Windows_10_0" />

@@ -8,7 +8,7 @@ import { loadLocked, type Lock, type LockedDownload, type LockedFolder } from ".
 import { parseNuspec, type PackageInfo } from "./nuspec.ts";
 import { readManifest, type ScriptFolder, type Shell } from "./powershell.ts";
 import { blockedModule, isModuleAllowed, type Rules } from "./rules.ts";
-import { GALLERY_ADDRESS } from "./sources.ts";
+import { repositoriesOf, type Repository } from "./repositories.ts";
 import type { Space } from "./space.ts";
 import { Store } from "./store.ts";
 import { readArchiveText, unpack } from "./unpack.ts";
@@ -33,6 +33,8 @@ interface Package {
   /** Missing for modules from a folder, which are in the space already. */
   file?: string;
   info: PackageInfo;
+  /** Name of the repository. Missing for modules from a folder. */
+  repository?: string;
 }
 
 interface Demand {
@@ -42,6 +44,8 @@ interface Demand {
   by: string;
   /** Needed by a module from a folder: the name can be internal and must not be asked for in the Gallery. */
   internal?: boolean;
+  /** Where it is looked up if winspace.yaml does not name it: only in the repository of who needs it. */
+  repository: string;
 }
 
 /**
@@ -56,7 +60,7 @@ export async function installModules(options: ModuleOptions): Promise<Lock["powe
   const module = config.powershell.module;
   if (module !== undefined && /\.psd1$/i.test(module)) {
     const manifest = await readManifest(space, shell, options.scripts, path.join(space.project, module), signal ? { signal } : {});
-    demands.push(...manifest.required.map((r) => ({ ...r, by: module })));
+    demands.push(...manifest.required.map((r) => ({ ...r, by: module, repository: GALLERY })));
   }
   const folders = await copyFolderModules({ ...options, shell, lock: options.lock.powershellModules });
   return place(await new Resolver(options, folders).resolve(demands), options);
@@ -120,9 +124,9 @@ class Resolver {
   readonly #options: ModuleOptions;
   /** Belongs to the space, because packages must be loaded again every time. */
   readonly #store: Store;
-  readonly #address: string;
+  readonly #repositories: Map<string, Repository>;
   readonly #loaded = new Map<string, Promise<Package>>();
-  readonly #fixed: Map<string, { name: string; version: string }>;
+  readonly #fixed: Map<string, { name: string; version: string; repository: string }>;
   readonly #folders: Map<string, FolderModule>;
   readonly #system: string[][];
   /** With a list of system modules, nothing is added without being named. */
@@ -132,13 +136,9 @@ class Resolver {
     this.#options = options;
     this.#folders = new Map(folders.map((f) => [f.info.id.toLowerCase(), f]));
     this.#store = new Store(options.space.paths.cache, options.http);
-    this.#address = options.galleryAddress ?? GALLERY_ADDRESS;
-    this.#fixed = new Map(options.config.powershell.dependencies.map((d) => {
-      if (d.source.kind === "repository" && d.source.repository !== GALLERY) {
-        throw new WinSpaceError("MODULE_INVALID", `${d.name}: other repositories than the PowerShell Gallery are not supported yet.`);
-      }
-      return [d.name.toLowerCase(), { name: d.name, version: d.version }];
-    }));
+    this.#repositories = repositoriesOf(options.config, { http: options.http, project: options.space.project, ...(options.galleryAddress !== undefined && { galleryAddress: options.galleryAddress }) });
+    this.#fixed = new Map(options.config.powershell.dependencies.map((d) =>
+      [d.name.toLowerCase(), { name: d.name, version: d.version, repository: d.source.kind === "repository" ? d.source.repository : "" }]));
     this.#system = options.shells.map((s) => s.systemModules);
     const { systemModules } = options.config.powershell;
     this.#listed = systemModules === "all" ? undefined : new Set(systemModules.map((n) => n.toLowerCase()));
@@ -163,7 +163,7 @@ class Resolver {
 
   /** Follows all dependencies once. Returns a demand that does not fit the chosen version. */
   async #round(first: Demand[], raised: Map<string, string>, chosen: Map<string, Package>, demanded: Map<string, Demand[]>): Promise<Demand | undefined> {
-    const fixed = [...this.#fixed.values()].map((f): Demand => ({ name: f.name, range: { min: f.version, max: f.version }, by: "winspace.yaml" }));
+    const fixed = [...this.#fixed.values()].map((f): Demand => ({ name: f.name, range: { min: f.version, max: f.version }, by: "winspace.yaml", repository: f.repository }));
     let level = [...fixed, ...first];
     while (level.length > 0) {
       const news: Demand[] = [];
@@ -171,7 +171,11 @@ class Resolver {
         const key = demand.name.toLowerCase();
         if (demand.internal && !this.#fixed.has(key) && !(await this.#isSystemModule(demand.name))) throw unnamed(demand);
         const all = demanded.get(key);
-        if (all) all.push(demand);
+        if (all) {
+          // Which one is meant? A public package must not replace an internal one, see 14a
+          if (!this.#fixed.has(key) && all[0] && all[0].repository !== demand.repository) throw ambiguous(all[0], demand);
+          all.push(demand);
+        }
         else if (this.#fixed.has(key) || !(await this.#isSystemModule(demand.name))) {
           if (!this.#fixed.has(key) && this.#listed) throw notListed(demand);
           demanded.set(key, [demand]);
@@ -192,7 +196,7 @@ class Resolver {
         if (!this.#fixed.has(key)) return wrong;
         throw new WinSpaceError("MODULE_CONFLICT", `${wrong.by} needs ${wrong.name} in ${describeRange(wrong.range)}, but winspace.yaml names ${version}. Change the version there.`);
       }
-      level = loaded.flatMap((p) => p.info.dependencies.map((d): Demand => ({ ...d, by: `${p.info.id} ${p.info.version}`, internal: p.file === undefined })));
+      level = loaded.flatMap((p) => p.info.dependencies.map((d): Demand => ({ ...d, by: `${p.info.id} ${p.info.version}`, internal: p.file === undefined, repository: p.repository ?? GALLERY })));
     }
     return undefined;
   }
@@ -215,30 +219,41 @@ class Resolver {
     const folder = this.#folders.get(demand.name.toLowerCase());
     if (folder) return folder;
     // Free of choice, the version in the lock file stays as long as it fits
-    const old = this.#locked(demand.name);
+    const repository = this.#repositories.get(demand.repository);
+    if (!repository) throw new Error(`The repository ${demand.repository} is missing.`);
+    const old = this.#locked(demand.name, repository.address);
     const choice = version ?? (old && demands.every((d) => satisfies(old.version, d.range)) ? old.version : lowest(demands));
     if (choice === undefined && demands.some((d) => d.range.min !== undefined || d.range.max !== undefined)) throw this.#impossible(demand.name, demands);
     const key = `${demand.name.toLowerCase()} ${choice ?? ""}`;
     let loading = this.#loaded.get(key);
-    if (!loading) this.#loaded.set(key, (loading = this.#download(demand, choice, old)));
+    if (!loading) this.#loaded.set(key, (loading = this.#download(demand, repository, choice, old)));
     return loading;
   }
 
-  #locked(name: string): LockedDownload | undefined {
+  #locked(name: string, address: string): LockedDownload | undefined {
     const entry = Object.entries(this.#options.lock.powershellModules).find(([n]) => n.toLowerCase() === name.toLowerCase())?.[1];
-    return entry && "url" in entry && entry.repository === this.#address ? entry : undefined;
+    return entry && "url" in entry && entry.repository === address ? entry : undefined;
   }
 
-  async #download(demand: Demand, version: string | undefined, old: LockedDownload | undefined): Promise<Package> {
+  async #download(demand: Demand, repository: Repository, version: string | undefined, old: LockedDownload | undefined): Promise<Package> {
     const { signal } = this.#options;
-    const url = `${this.#address}/package/${encodeURIComponent(demand.name)}`;
+    const fits = old !== undefined && old.version === version;
+    const missing = (cause?: unknown) => {
+      const text = `${demand.name}${version === undefined ? "" : ` ${version}`} does not exist in ${repository.title}. It is needed by ${demand.by}.`;
+      const named = this.#fixed.has(demand.name.toLowerCase()) || repository.name === GALLERY;
+      return named ? new WinSpaceError("VERSION_NOT_FOUND", text, { cause })
+        : new WinSpaceError("MODULE_NOT_LISTED", `${text} WinSpace does not look for it elsewhere. Add ${demand.name} with its source under "powershell.dependencies".`, { cause });
+    };
     let result: Awaited<ReturnType<typeof loadLocked>>;
     try {
-      const wanted = { version: version ?? "latest", repository: this.#address };
-      result = await loadLocked(this.#store, old, wanted, () => Promise.resolve({ url: version === undefined ? url : `${url}/${version}` }), signal ? { signal } : {});
+      result = await loadLocked(this.#store, fits && repository.owns(old.url) ? old : undefined, { version: version ?? "latest", repository: repository.address }, async () => {
+        const place = await repository.find(demand.name, version, signal);
+        if (!place) throw missing();
+        // The checksum counts even if the package has moved
+        return { url: place.url, ...(fits && { sha256: old.sha256 }) };
+      }, { fileOf: (url) => repository.fileOf(url), ...(signal && { signal }) });
     } catch (e) {
-      if (!(e instanceof NotFoundError)) throw e;
-      throw new WinSpaceError("VERSION_NOT_FOUND", `${demand.name}${version === undefined ? "" : ` ${version}`} does not exist in the PowerShell Gallery. It is needed by ${demand.by}.`, { cause: e });
+      throw e instanceof NotFoundError ? missing(e) : e;
     }
     const nuspec = await readArchiveText(result.file, (name) => /^[^/]+\.nuspec$/i.test(name));
     const info = nuspec === undefined ? undefined : parseNuspec(nuspec);
@@ -247,13 +262,18 @@ class Resolver {
       throw new WinSpaceError("MODULE_INVALID", `${result.entry.url} contains ${info.id} ${info.version} instead of ${demand.name}${version === undefined ? "" : ` ${version}`}.`);
     }
     // The newest version is only known now; the lock file needs a lasting address
-    const entry = version === undefined ? { ...result.entry, version: info.version, url: `${url}/${info.version}` } : result.entry;
-    return { entry, file: result.file, info };
+    const lasting = version === undefined && repository.name === GALLERY ? (await repository.find(demand.name, info.version))?.url : undefined;
+    const entry = { ...result.entry, ...(version === undefined && { version: info.version }), ...(lasting !== undefined && { url: lasting }) };
+    return { entry, file: result.file, info, repository: repository.name };
   }
 }
 
 function unnamed({ name, range, by }: Demand): WinSpaceError {
   return new WinSpaceError("MODULE_NOT_LISTED", `${by} comes from a folder and needs ${name} (${describeRange(range)}). WinSpace does not look for it by itself, because the name could be internal. Add ${name} with its version under "powershell.dependencies", with "path" if it does not come from the PowerShell Gallery.`);
+}
+
+function ambiguous(a: Demand, b: Demand): WinSpaceError {
+  return new WinSpaceError("MODULE_NOT_LISTED", `${a.by} from ${a.repository} and ${b.by} from ${b.repository} both need ${a.name}. Add ${a.name} with its source under "powershell.dependencies", so that it is clear which one is meant.`);
 }
 
 function notListed({ name, range, by }: Demand): WinSpaceError {

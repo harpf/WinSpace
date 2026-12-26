@@ -1,12 +1,14 @@
 import * as fs from "node:fs/promises";
 import * as path from "node:path";
 import * as vscode from "vscode";
-import { ownVersions, removeDependency, setDependency, setFolderModule, setPowerShell } from "../core/edit.ts";
+import { ownVersions, removeDependency, setDependency, setModule, setPowerShell } from "../core/edit.ts";
 import { WinSpaceError } from "../core/errors.ts";
 import { proposeFolderModule, type FolderProposal } from "../core/folderModules.ts";
 import { moduleVersions, searchModules, type GalleryModule } from "../core/gallery.ts";
+import type { ModuleValue } from "../core/formTypes.ts";
 import type { HttpClient } from "../core/http.ts";
 import { BASE, profileFile } from "../core/profiles.ts";
+import { openRepository, type Repository } from "../core/repositories.ts";
 import { blockedModule, isModuleAllowed, problemsOf, type CompanyRules } from "../core/rules.ts";
 import { findUpdates, type Update } from "../core/updates.ts";
 import type { Project } from "./projects.ts";
@@ -24,10 +26,29 @@ export class ModuleManager {
   }
 
   async add(project: Project, profile: string): Promise<void> {
-    const module = await this.pickModule();
-    if (!module) return;
-    const version = await this.pickVersion(module.name);
-    if (version !== undefined) await this.set(project, profile, module.name, version);
+    const { config } = await project.config(profile);
+    const found = await this.pickNew(project.folder.uri.fsPath, config?.powershell.repositories ?? {});
+    if (found) await this.#edit(project, profile, (text) => (typeof found.value === "string" ? setDependency(text, found.name, found.value) : setModule(text, found.name, found.value)));
+  }
+
+  /** Asks for source, name and version of a new module. */
+  async pickNew(project: string, repositories: Record<string, string>): Promise<{ name: string; value: string | ModuleValue } | undefined> {
+    let repository = "PSGallery";
+    if (Object.keys(repositories).length > 0) {
+      const sources = [{ label: "PSGallery", description: "PowerShell Gallery" }, ...Object.entries(repositories).map(([label, description]) => ({ label, description }))];
+      const picked = await vscode.window.showQuickPick(sources, { placeHolder: "Where does the module come from?", ignoreFocusOut: true });
+      if (!picked) return undefined;
+      repository = picked.label;
+    }
+    const address = repositories[repository];
+    if (repository === "PSGallery" || address === undefined) {
+      const name = (await this.pickModule())?.name;
+      const value = name === undefined ? undefined : await this.pickVersion(name);
+      return name === undefined || value === undefined ? undefined : { name, value };
+    }
+    const name = (await vscode.window.showInputBox({ prompt: `Name of the module in ${repository}`, ignoreFocusOut: true, validateInput: (v) => (/^[A-Za-z0-9_][\w.-]*$/.test(v.trim()) ? undefined : "Enter the name of a module.") }))?.trim();
+    const version = name === undefined ? undefined : await this.pickVersion(name, undefined, openRepository(repository, address, { http: this.#http, project }));
+    return name === undefined || version === undefined ? undefined : { name, value: { version, repository } };
   }
 
   async addFromFolder(project: Project, profile: string): Promise<void> {
@@ -42,7 +63,7 @@ export class ModuleManager {
   }
 
   setFolder(project: Project, profile: string, { name, version, path: folder }: FolderProposal): Promise<void> {
-    return this.#edit(project, profile, (text) => setFolderModule(text, name, version, folder));
+    return this.#edit(project, profile, (text) => setModule(text, name, { version, path: folder }));
   }
 
   async changeVersion(project: Project, profile: string, name: string): Promise<void> {
@@ -54,8 +75,11 @@ export class ModuleManager {
       else await this.setFolder(project, profile, { name: current.name, version, path: current.source.path });
       return;
     }
-    if (current && (current.source.kind !== "repository" || current.source.repository !== "PSGallery")) {
-      void vscode.window.showInformationMessage(`WinSpace: ${name} does not come from the PowerShell Gallery. Change its version in ${profileFile(profile)}.`);
+    const address = current && config?.powershell.repositories[current.source.repository];
+    if (current && address !== undefined) {
+      const { repository } = current.source;
+      const version = await this.pickVersion(name, current.version, openRepository(repository, address, { http: this.#http, project: project.folder.uri.fsPath }));
+      if (version !== undefined && version !== current.version) await this.#edit(project, profile, (text) => setModule(text, current.name, { version, repository }));
       return;
     }
     const version = await this.pickVersion(name, current?.version);
@@ -166,10 +190,10 @@ export class ModuleManager {
     });
   }
 
-  async pickVersion(name: string, current?: string): Promise<string | undefined> {
+  async pickVersion(name: string, current?: string, repository?: Repository): Promise<string | undefined> {
     if (!isModuleAllowed(name, this.#rules.current)) throw blockedModule(name, this.#rules.current);
-    const versions = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: `WinSpace: asking for versions of ${name}` }, () => moduleVersions(this.#http, name));
-    if (versions.length === 0) throw new WinSpaceError("VERSION_NOT_FOUND", `The PowerShell Gallery has no version of ${name} that WinSpace supports.`);
+    const versions = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: `WinSpace: asking for versions of ${name}` }, () => (repository ? repository.versions(name) : moduleVersions(this.#http, name)));
+    if (versions.length === 0) throw new WinSpaceError("VERSION_NOT_FOUND", `${repository?.name ?? "The PowerShell Gallery"} has no finished version of ${name} that WinSpace supports.`);
     const items = versions.map((label, i): vscode.QuickPickItem => ({ label, description: [i === 0 ? "newest" : "", label === current ? "current" : ""].filter(Boolean).join(" · ") }));
     const picked = await vscode.window.showQuickPick(items, { placeHolder: `Which version of ${name}?`, ignoreFocusOut: true });
     return picked?.label;

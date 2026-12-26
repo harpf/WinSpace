@@ -26,15 +26,23 @@ export interface FormState {
   systemNames: string[];
   manifests: string[];
   modules: { name: string; version: string; source: string; folder: boolean; origin: Origin; before?: string }[];
+  repositories: { name: string; value: string; origin: Origin }[];
   env: { name: string; value: string; origin: Origin }[];
   /** Entries that only the text shows. */
   others: string[];
 }
 
+/** A module with its source, either "path" or "repository". */
+export interface ModuleValue {
+  version: string;
+  path?: string;
+  repository?: string;
+}
+
 export type FormPath = [string, ...string[]];
 
 export type FormChange =
-  | { op: "set"; path: FormPath; value: string | boolean | string[] | { version: string; path: string } }
+  | { op: "set"; path: FormPath; value: string | boolean | string[] | ModuleValue }
   /** Takes the entry away; in a profile also one of winspace.yaml. */
   | { op: "remove"; path: FormPath }
   /** Back to the value of winspace.yaml. */

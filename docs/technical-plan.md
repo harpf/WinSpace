@@ -349,7 +349,10 @@ Repositories:
 - Repositories registered on the computer are not used, because another computer
   may not have them. The generator can offer their addresses.
 - Dependencies of a module are looked up in the same repository only. If one is not
-  there, the start stops with `MODULE_NOT_LISTED` until it is named with its source.
+  there, the start stops with `MODULE_NOT_LISTED` until it is named with its source. The same
+  happens if modules from two repositories need the same module (14a).
+- The place in the lock file is used only if it belongs to the repository: same host, or inside
+  the folder. Otherwise the repository is asked again; the checksum still counts.
 - Addresses must use HTTPS. Plain HTTP is possible only for hosts that the user
   allows in a machine setting.
 
@@ -522,7 +525,7 @@ Known gaps, to be documented for users:
 | Node | ZIP from nodejs.org | `SHASUMS256.txt` |
 | Python | NuGet package `python` | to be decided in M2 |
 | Git | MinGit ZIP from the GitHub release | to be decided in M2 |
-| PowerShell modules | PowerShell Gallery, other repositories, paths | none, the first download defines the entry; a published checksum is examined in 1.18 |
+| PowerShell modules | PowerShell Gallery, other repositories, paths | none, the first download defines the entry; examined in 1.18, see P08 |
 
 Where nothing better is found, the rule for missing checksums from section 6
 applies. All sources can be redirected to internal mirrors by a machine setting.

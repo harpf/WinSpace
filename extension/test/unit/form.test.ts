@@ -21,7 +21,7 @@ powershell:
 env:
   MODE: dev   # keep
 `;
-const set = (path: FormPath, value: string | boolean | string[] | { version: string; path: string }): FormChange => ({ op: "set", path, value });
+const set = (path: FormPath, value: Extract<FormChange, { op: "set" }>["value"]): FormChange => ({ op: "set", path, value });
 const diff = (before: string, after: string) => {
   const [a, b] = [before.split("\n"), after.split("\n")];
   return [...a.filter((l) => !b.includes(l)).map((l) => `-${l}`), ...b.filter((l) => !a.includes(l)).map((l) => `+${l}`)];
@@ -88,7 +88,7 @@ describe("form for winspace.yaml", () => {
   });
 
   it("changes nothing that the form does not show", () => {
-    for (const path of [["setup"], ["version"], ["powershell", "repositories"], ["env"], ["powershell", "dependencies", "A", "path"], ["__proto__", "x"], ["env", ""]] as FormPath[]) {
+    for (const path of [["setup"], ["version"], ["powershell", "repositories"], ["powershell", "other", "x"], ["env"], ["powershell", "dependencies", "A", "path"], ["__proto__", "x"], ["env", ""]] as FormPath[]) {
       assert.throws(() => applyForm(base, set(path, "x")), code("CONFIG_INVALID", /cannot be changed/), path.join("."));
     }
   });
@@ -102,6 +102,19 @@ describe("modules from a folder in the form", () => {
     const profile = applyForm("version: 1\n", set(path, { version: "1.1", path: "../Inner" }), base);
     assert.deepEqual(parseProfile(profile, base).config?.powershell.dependencies.at(-1), { name: "Inner", version: "1.1", source: { kind: "path", path: "../Inner" } });
     assert.equal(applyForm("version: 1\n", set(path, { version: "1.0", path: "../Inner" }), base), "version: 1\n");
+  });
+});
+
+describe("repositories in the form", () => {
+  const path: FormPath = ["powershell", "repositories", "company"];
+  it("can be added, changed and removed", () => {
+    const one = applyForm(base, set(path, "\\\\server\\repo"));
+    assert.deepEqual(readForm(one, { file: "" }).repositories, [{ name: "company", value: "\\\\server\\repo", origin: "own" }]);
+    const used = applyForm(one, set(["powershell", "dependencies", "A"], { version: "1.0", repository: "company" }));
+    assert.equal(readForm(used, { file: "" }).modules.find((m) => m.name === "A")?.source, "company");
+    assert.throws(() => applyForm(used, { op: "remove", path }), code("CONFIG_INVALID", /not listed/));
+    assert.throws(() => applyForm(base, set(path, "https://a:b@c.example")), code("CONFIG_INVALID", /login/));
+    assert.equal(applyForm(one, { op: "remove", path }), base);
   });
 });
 

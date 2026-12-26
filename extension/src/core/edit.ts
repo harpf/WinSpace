@@ -2,6 +2,7 @@ import { isDeepStrictEqual } from "node:util";
 import { isMap, isScalar, isSeq, parseDocument, type Document, type Node, type Pair, type YAMLMap } from "yaml";
 import { GALLERY } from "./config.ts";
 import { WinSpaceError } from "./errors.ts";
+import type { ModuleValue } from "./formTypes.ts";
 
 /**
  * Changes single entries of winspace.yaml or of a profile. Only the affected lines change,
@@ -12,7 +13,7 @@ import { WinSpaceError } from "./errors.ts";
 const DEPENDENCIES = ["powershell", "dependencies"];
 
 /** An object is a module with its source. */
-export type EntryValue = string | boolean | string[] | { version: string; path: string } | null;
+export type EntryValue = string | boolean | string[] | ModuleValue | null;
 
 /** Adds an entry or replaces its value, for example ["env", "MODE"]. Null marks it as removed, for profiles. */
 export function setEntry(text: string, path: [string, ...string[]], value: EntryValue): string {
@@ -64,10 +65,10 @@ export function setDependency(text: string, name: string, version: string | null
   return setEntry(text, ["powershell", "dependencies", name], version);
 }
 
-/** Adds a module from a folder. If the file names it with the same folder already, only the version changes. */
-export function setFolderModule(text: string, name: string, version: string, path: string): string {
+/** Adds a module with its source. If the file names it with the same source already, only the version changes. */
+export function setModule(text: string, name: string, module: ModuleValue): string {
   const value = findPair(groupAt(parse(text), DEPENDENCIES), name)?.value;
-  return isMap(value) && value.get("path") === path ? setDependency(text, name, version) : setEntry(text, ["powershell", "dependencies", name], { version, path });
+  return isMap(value) && value.get("path") === module.path && value.get("repository") === module.repository ? setDependency(text, name, module.version) : setEntry(text, ["powershell", "dependencies", name], module);
 }
 
 export const removeDependency = (text: string, name: string): string => removeEntry(text, ["powershell", "dependencies", name]);
@@ -140,7 +141,7 @@ const quote = (version: string) => JSON.stringify(version);
 function write(value: EntryValue): string {
   if (value === null) return "";
   if (typeof value === "boolean") return String(value);
-  if (typeof value === "object" && !Array.isArray(value)) return `{ version: ${quote(value.version)}, path: ${write(value.path)} }`;
+  if (typeof value === "object" && !Array.isArray(value)) return `{ ${Object.entries(value).map(([k, v]) => `${k}: ${k === "version" ? quote(v as string) : write(v as string)}`).join(", ")} }`;
   if (typeof value !== "string") return `[${value.map(quote).join(", ")}]`;
   // Without quotation marks only what no version of YAML understands as something else
   return /^[A-Za-z_][A-Za-z0-9_./-]*$/.test(value) && !/^(true|false|yes|no|on|off|null|y|n)$/i.test(value) ? value : quote(value);
