@@ -73,7 +73,9 @@ export class FormEditor implements vscode.CustomTextEditorProvider {
         }
       }),
     ];
-    panel.onDidDispose(() => vscode.Disposable.from(...listeners).dispose());
+    panel.onDidDispose(() => {
+      for (const l of listeners) l.dispose();
+    });
   }
 
   /** Changes the text, but does not save it. */
