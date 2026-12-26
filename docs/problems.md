@@ -22,7 +22,7 @@ and what was decided. Read it before working on the affected part.
 | [P03](#p03-first-unknown-command-is-slow) | First unknown command is slow | accepted | confirmed | 1.10 |
 | [P04](#p04-start-time-with-active-defender-is-unknown) | Start time with active Defender is unknown | open | confirmed | 0.4 |
 | [P05](#p05-windows-11-and-real-remote-connections-are-untested) | Windows 11 and real remote connections are untested | open | confirmed | 0.4 |
-| [P06](#p06-shares-through-ssh-or-a-tunnel) | Shares through SSH or a tunnel | open | expected | 1.17 |
+| [P06](#p06-shares-through-ssh-or-a-tunnel) | Shares through SSH or a tunnel | open | expected | 1.17, 1.18 |
 | [P07](#p07-debugger-in-a-space) | Debugger in a space | open | expected | 3.1 |
 | [P08](#p08-no-published-checksum-for-some-downloads) | No published checksum for some downloads | open | expected | 1.18, 2.1 |
 | [P20](#p20-programs-that-detach-themselves-survive) | Programs that detach themselves survive | open | expected | 1.9 |
@@ -118,8 +118,10 @@ Solved in M1 except for one folder.
 - **Effect:** a module or repository on a second server may not be reachable,
   although it works when working directly on the machine.
 - **Cause:** Windows does not pass some logins on to a further server.
-- **State:** not examined in 1.13, because shares are not supported yet.
-- **Next step:** test with SSH and tunnel in 1.17, give a clear message.
+- **State:** modules from a share work since 1.17, tested on Server 2022 and 2025 with a share of
+  the same machine. If a share cannot be read, the message names this possible reason. A second
+  server and a real SSH session were not available for a test.
+- **Next step:** step 8 of the [checklist](remote.md#checklist).
 
 ### P07 Debugger in a space
 

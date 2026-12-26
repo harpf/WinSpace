@@ -360,6 +360,9 @@ Paths:
 - `ModuleVersion` in the manifest must match `version`, otherwise the start stops.
 - The module is copied into the space. The source is never changed or locked.
 - The lock file records version and content checksum. See decision 14c.
+- What such a module needs must be named or belong to Windows or PowerShell. It is never looked
+  up in the Gallery, because its name can be internal (14a).
+- The rule `AllowModulesFromPath` of a company can forbid this source.
 
 Credentials:
 
