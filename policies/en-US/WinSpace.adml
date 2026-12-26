@@ -17,6 +17,8 @@
       <string id="MinimumPowerShell_Help">A complete version such as 7.6.0. Windows PowerShell 5.1 is not affected.</string>
       <string id="AllowModulesFromPath">Allow PowerShell modules from folders</string>
       <string id="AllowModulesFromPath_Help">Disabled: WinSpace starts no project whose winspace.yaml names a module with "path", that is a folder or network share. Enabled or not configured: this is allowed. The lists of allowed and blocked modules also apply to these modules.</string>
+      <string id="AllowedRepositories">Allowed PowerShell repositories</string>
+      <string id="AllowedRepositories_Help">One address per line: a web address, a share or a complete path, * stands for any characters, for example https://pkgs.dev.azure.com/company/*. PSGallery stands for the PowerShell Gallery and must be in the list if it may be used. Modules come only from these repositories.</string>
       <string id="ContactText">Text below messages about rules</string>
       <string id="ContactText_Help">For example: Questions: it@example.com</string>
     </stringTable>
@@ -26,6 +28,7 @@
       <presentation id="AllowedModules"><multiTextBox refId="AllowedModules">Modules:</multiTextBox></presentation>
       <presentation id="BlockedModules"><multiTextBox refId="BlockedModules">Modules:</multiTextBox></presentation>
       <presentation id="MinimumPowerShell"><textBox refId="MinimumPowerShell"><label>Version:</label></textBox></presentation>
+      <presentation id="AllowedRepositories"><multiTextBox refId="AllowedRepositories">Addresses:</multiTextBox></presentation>
       <presentation id="ContactText"><textBox refId="ContactText"><label>Text:</label></textBox></presentation>
     </presentationTable>
   </resources>

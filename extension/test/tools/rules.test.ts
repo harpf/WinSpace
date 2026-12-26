@@ -13,8 +13,8 @@ it("rules are read from the registry", { skip: !canSetRules }, async () => {
   }
   console.log(`::notice title=reading rules::${times.join(", ")} ms`);
   const contactText = "Fragen: Jörg Müßig, \"IT\" <it@example.com> 日本 | & %PATH%";
-  await withRules({ AllowedModules: ["Pester", "Company.*"], BlockedModules: "Old", MinimumPowerShell: "7.6.0", AllowModulesFromPath: "false", GalleryMirror: "https://a.example/n/", ContactText: contactText }, async () => {
-    assert.deepEqual(await readRules(), { allowedModules: ["Pester", "Company.*"], blockedModules: ["Old"], minimumPowerShell: "7.6.0", allowModulesFromPath: false, galleryMirror: "https://a.example/n", contactText });
+  await withRules({ AllowedModules: ["Pester", "Company.*"], BlockedModules: "Old", MinimumPowerShell: "7.6.0", AllowModulesFromPath: "false", AllowedRepositories: ["PSGallery", "\\\\server\\modules"], GalleryMirror: "https://a.example/n/", ContactText: contactText }, async () => {
+    assert.deepEqual(await readRules(), { allowedModules: ["Pester", "Company.*"], blockedModules: ["Old"], minimumPowerShell: "7.6.0", allowModulesFromPath: false, allowedRepositories: ["PSGallery", "\\\\server\\modules"], galleryMirror: "https://a.example/n", contactText });
   });
   await withRules({ Unknown: "x" }, () => assert.rejects(readRules(), code("RULES_INVALID", /Unknown/)));
   assert.deepEqual(await readRules(), {});

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { parseConfig, parseProfile } from "../../src/core/config.ts";
-import { ownVersions, removeDependency, setDependency, setFolderModule, setPowerShell } from "../../src/core/edit.ts";
+import { ownVersions, removeDependency, setDependency, setModule, setPowerShell } from "../../src/core/edit.ts";
 import { code } from "./expect.ts";
 
 const file = `# my project
@@ -33,14 +33,21 @@ const diff = (before: string, after: string) => {
 const valid = (text: string) => assert.deepEqual(parseConfig(text).problems, [], text);
 
 describe("changing winspace.yaml", () => {
+  it("adds a module from a repository", () => {
+    const one = setModule(file, "Company.App", { version: "1.0", repository: "company" });
+    assert.deepEqual(diff(file, one), ['+    Company.App: { version: "1.0", repository: company }']);
+    valid(one);
+    assert.deepEqual(diff(file, setModule(file, "tools", { version: "1.1.0", repository: "company" })), ['-      version: "1.0.0"', '+      version: "1.1.0"']);
+  });
+
   it("adds a module from a folder and later changes only its version", () => {
-    const one = setFolderModule(file, "Common", "1.0", "../Common");
+    const one = setModule(file, "Common", { version: "1.0", path: "../Common" });
     assert.deepEqual(diff(file, one), ['+    Common: { version: "1.0", path: "../Common" }']);
     valid(one);
-    assert.deepEqual(diff(one, setFolderModule(one, "common", "1.1", "../Common")), ['-    Common: { version: "1.0", path: "../Common" }', '+    Common: { version: "1.1", path: "../Common" }']);
-    const share = setFolderModule(one, "Common", "1.1", "\\\\server\\modules\\Common");
+    assert.deepEqual(diff(one, setModule(one, "common", { version: "1.1", path: "../Common" })), ['-    Common: { version: "1.0", path: "../Common" }', '+    Common: { version: "1.1", path: "../Common" }']);
+    const share = setModule(one, "Common", { version: "1.1", path: "\\\\server\\modules\\Common" });
     assert.deepEqual(parseConfig(share).config?.powershell.dependencies.at(-1), { name: "Common", version: "1.1", source: { kind: "path", path: "\\\\server\\modules\\Common" } });
-    valid(setFolderModule(file, "Tools", "2.0", "x"));
+    valid(setModule(file, "Tools", { version: "2.0", path: "x" }));
   });
 
   it("adds a module and touches nothing else", () => {

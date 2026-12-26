@@ -4,6 +4,7 @@ import * as vscode from "vscode";
 import { WinSpaceError } from "../core/errors.ts";
 import { proposeFolderModule } from "../core/folderModules.ts";
 import { applyForm, readForm } from "../core/form.ts";
+import { openRepository } from "../core/repositories.ts";
 import { systemModuleNames } from "../core/systemModules.ts";
 import type { FormChange, FormPath, ToExtension, ToForm } from "../core/formTypes.ts";
 import { findModules, newestVersions } from "../core/generator.ts";
@@ -109,16 +110,23 @@ export class FormEditor implements vscode.CustomTextEditorProvider {
       return found && { op: "set", path: ["powershell", "dependencies", found.name], value: { version: found.version, path: found.path } };
     }
     if (message.op !== "addModule" && message.op !== "changeModule") return message;
-    const name = message.op === "addModule" ? (await this.#modules.pickModule())?.name : message.name;
-    if (name === undefined) return undefined;
-    const { modules } = readForm(document.getText(), { file: "", ...(await this.#base(document)) });
-    const old = modules.find((m) => m.name.toLowerCase() === name.toLowerCase());
-    if (message.op === "changeModule" && old?.folder) {
-      const { version } = await proposeFolderModule(project, old.source, name);
-      return { op: "set", path: ["powershell", "dependencies", name], value: { version, path: old.source } };
+    const { modules, repositories: listed } = readForm(document.getText(), { file: "", ...(await this.#base(document)) });
+    const repositories = Object.fromEntries(listed.filter((r) => r.origin !== "removed").map((r) => [r.name, r.value]));
+    if (message.op === "addModule") {
+      const found = await this.#modules.pickNew(project, repositories);
+      return found && { op: "set", path: ["powershell", "dependencies", found.name], value: found.value };
     }
-    const value = await this.#modules.pickVersion(name, old?.version);
-    return value === undefined ? undefined : { op: "set", path: ["powershell", "dependencies", name], value };
+    const { name } = message;
+    const at: FormPath = ["powershell", "dependencies", name];
+    const old = modules.find((m) => m.name.toLowerCase() === name.toLowerCase());
+    if (old?.folder) {
+      const { version } = await proposeFolderModule(project, old.source, name);
+      return { op: "set", path: at, value: { version, path: old.source } };
+    }
+    const address = Object.entries(repositories).find(([r]) => r.toLowerCase() === old?.source.toLowerCase());
+    const version = await this.#modules.pickVersion(name, old?.version, address && openRepository(address[0], address[1], { http: this.#http, project }));
+    if (version === undefined) return undefined;
+    return { op: "set", path: at, value: old && old.source !== "" ? { version, repository: old.source } : version };
   }
 
   #html(webview: vscode.Webview): string {

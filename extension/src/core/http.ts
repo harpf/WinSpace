@@ -18,6 +18,9 @@ export interface HttpResponse {
 /** Failure that may be gone at the next attempt, for example a lost connection. */
 export class TemporaryError extends WinSpaceError {}
 
+/** The server wants to know who asks. */
+export class LoginError extends WinSpaceError {}
+
 /** The server knows nothing under this address. */
 export class NotFoundError extends WinSpaceError {}
 
@@ -32,6 +35,8 @@ export class HttpClient {
   readonly #idleTimeoutMs: number;
   /** Addresses that a company replaces. There is no way back to the original one. */
   mirrors: { from: string; to: string }[] = [];
+  /** Addresses that a company does not allow, with the message for the user. */
+  forbidden: { address: string; message: string }[] = [];
 
   constructor({ allowHttpFor = [], idleTimeoutMs = 60_000 }: HttpOptions = {}) {
     this.#allowHttp = new Set(allowHttpFor.map((h) => h.toLowerCase()));
@@ -40,6 +45,8 @@ export class HttpClient {
 
   /** Follows redirects. Resolves when the content starts; the caller reads "body". */
   async get(original: string, signal?: AbortSignal): Promise<HttpResponse> {
+    const forbidden = this.forbidden.find((f) => original === f.address || original.startsWith(`${f.address}/`));
+    if (forbidden) throw new WinSpaceError("BLOCKED_BY_COMPANY", forbidden.message);
     const address = this.#replace(original, "from", "to");
     let url = this.#check(address, address);
     for (let i = 0; i <= MAX_REDIRECTS; i++) {
@@ -54,6 +61,7 @@ export class HttpClient {
         url = this.#check(new URL(body.headers.location, url).href, address);
         continue;
       }
+      if (status === 401) throw new LoginError("REPOSITORY_LOGIN", `${address} asks for a login. This version of WinSpace cannot log in yet.`);
       const Type = status === 408 || status === 429 || status >= 500 ? TemporaryError : status === 404 ? NotFoundError : WinSpaceError;
       throw new Type("DOWNLOAD_FAILED", `${address} answered with HTTP ${status}${body.statusMessage ? ` ${body.statusMessage}` : ""}.`);
     }

@@ -65,6 +65,26 @@ describe("rules of a company", () => {
     assert.match(problemsOf(text, undefined, { blockedModules: ["Company.*"] })[0]?.message ?? "", /blocked/);
   });
 
+  it("can limit the repositories", () => {
+    const text = (address: string) => `version: 1\nname: x\ntools:\n  powershell: ["5.1"]\npowershell:\n  repositories:\n    company: ${JSON.stringify(address)}\n  dependencies:\n    Pester: "6.3.0"\n`;
+    const lines = (address: string, ...allowedRepositories: string[]) => problemsOf(text(address), undefined, { allowedRepositories }).map((p) => p.start.line + 1);
+    const azure = "https://pkgs.example.com/org/*";
+    assert.deepEqual(lines("https://pkgs.example.com/org/feed/index.json", azure, "psgallery"), []);
+    assert.deepEqual(lines("https://pkgs.example.com/org/feed/index.json", azure), [9], "the Gallery must be named");
+    // Not only the beginning of the text counts
+    for (const other of ["https://pkgs.example.com/org/../evil/index.json", "https://pkgs.example.com/org/%2e%2e/evil/index.json", "https://pkgs.example.com.evil.example/org/index.json", "http://pkgs.example.com/org/feed", "../packages"]) assert.deepEqual(lines(other, azure, "PSGallery"), [7], other);
+    const share = "\\\\server\\modules";
+    assert.deepEqual([share, `${share}\\`, `${share}\\x`, `${share}\\..\\other`].map((a) => lines(a, share, "PSGallery").length), [0, 0, 1, 1]);
+    assert.deepEqual(parseRules([value("AllowedRepositories", "PSGallery", azure, share, "D:\\packages")]).allowedRepositories?.length, 4);
+    for (const bad of ["*", "example.com", "https://*", "packages"]) assert.throws(() => parseRules([value("AllowedRepositories", bad)]), code("RULES_INVALID"), bad);
+  });
+
+  it("asks the Gallery for nothing if it is not allowed", async () => {
+    const http = new HttpClient();
+    await new CompanyRules(http, () => Promise.resolve({ allowedRepositories: ["https://a.example"], contactText: "Ask IT" })).read();
+    await assert.rejects(http.getText(`${GALLERY_ADDRESS}/Search()?x`), code("BLOCKED_BY_COMPANY", /PowerShell Gallery is not among.*Ask IT/));
+  });
+
   it("applies in the form, but lets forbidden entries be removed", () => {
     const set = (name: string) => applyForm(yaml, { op: "set", path: ["powershell", "dependencies", name], value: "1.0" }, undefined, rules);
     assert.throws(() => set("Old.Other"), code("CONFIG_INVALID", /blocked by a rule/));

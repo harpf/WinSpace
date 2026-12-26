@@ -49,7 +49,6 @@
           "else": { "items": { "$ref": "#/definitions/moduleName" }, "uniqueItems": true }
         },
         "repositories": {
-          "x-planned": true,
           "type": "object",
           "description": "Further PowerShell repositories: a web address, a folder or a network share.",
           "propertyNames": { "$ref": "#/definitions/name" },

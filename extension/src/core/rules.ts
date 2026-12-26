@@ -1,9 +1,9 @@
 import { spawn } from "node:child_process";
 import * as path from "node:path";
-import { parseConfig, parseProfile, problemAt, type Config, type ConfigProblem } from "./config.ts";
+import { GALLERY, parseConfig, parseProfile, problemAt, type Config, type ConfigProblem } from "./config.ts";
 import { WinSpaceError } from "./errors.ts";
 import type { HttpClient } from "./http.ts";
-import { GALLERY_ADDRESS, POWERSHELL_ADDRESS, POWERSHELL_LTS } from "./sources.ts";
+import { GALLERY_ADDRESS, kindOfRepository, POWERSHELL_ADDRESS, POWERSHELL_LTS } from "./sources.ts";
 import { compareVersions } from "./versions.ts";
 
 /** Rules that an administrator sets for a computer, see docs/company-rules.md. */
@@ -16,11 +16,13 @@ export interface Rules {
   minimumPowerShell?: string;
   /** False: no modules with a "path". */
   allowModulesFromPath?: boolean;
+  /** Addresses or patterns; "PSGallery" stands for the PowerShell Gallery. Undefined: all. */
+  allowedRepositories?: string[];
   contactText?: string;
 }
 
 export const RULES_KEY = "SOFTWARE\\Policies\\WinSpace";
-export const RULE_NAMES = ["GalleryMirror", "PowerShellMirror", "AllowedModules", "BlockedModules", "MinimumPowerShell", "AllowModulesFromPath", "ContactText"] as const;
+export const RULE_NAMES = ["GalleryMirror", "PowerShellMirror", "AllowedModules", "BlockedModules", "MinimumPowerShell", "AllowModulesFromPath", "AllowedRepositories", "ContactText"] as const;
 
 export interface RegistryValue {
   name: string;
@@ -59,6 +61,13 @@ export function parseRules(values: RegistryValue[]): Rules {
         if (!/^7\.\d+\.\d+$/.test(text)) throw wrong(rule, `"${text}" is not a version such as 7.6.0.`);
         rules.minimumPowerShell = text;
         break;
+      case "AllowedRepositories": {
+        const bad = list.find((l) => l.toLowerCase() !== GALLERY.toLowerCase() && !/^(https?:\/\/[^/*]+(\/|$)|\\\\[^\\*]+\\|[a-z]:\\)/i.test(l));
+        if (bad !== undefined) throw wrong(rule, `"${bad}" is neither PSGallery nor a web address, a share or a complete path.`);
+        if (list.length === 0) throw wrong(rule, "the list is empty.");
+        rules.allowedRepositories = list;
+        break;
+      }
       case "AllowModulesFromPath":
         if (!/^(true|false)$/i.test(text)) throw wrong(rule, `"${text}" is neither true nor false.`);
         rules.allowModulesFromPath = text.toLowerCase() === "true";
@@ -109,11 +118,24 @@ export async function readRules(): Promise<Rules> {
   return parseRules(values);
 }
 
-const matches = (name: string, pattern: string) => new RegExp(`^${pattern.replace(/[.+-]/g, "\\$&").replaceAll("*", ".*")}$`, "i").test(name);
+const matches = (name: string, pattern: string) => new RegExp(`^${pattern.replace(/[.+\-\\/?()[\]{}^$|]/g, "\\$&").replaceAll("*", ".*")}$`, "i").test(name);
 
 export function isModuleAllowed(name: string, { allowedModules, blockedModules = [] }: Rules): boolean {
   return !blockedModules.some((p) => matches(name, p)) && (allowedModules === undefined || allowedModules.some((p) => matches(name, p)));
 }
+
+/** Without "..", so that an address cannot leave the place that a pattern allows. */
+function normalAddress(address: string): string {
+  return (kindOfRepository(address) === "folder" ? path.win32.normalize(address) : new URL(address).href).replace(/[\\/]+$/, "");
+}
+
+export function isRepositoryAllowed(address: string, { allowedRepositories }: Rules): boolean {
+  if (allowedRepositories === undefined) return true;
+  if (address === GALLERY_ADDRESS) return allowedRepositories.some((p) => p.toLowerCase() === GALLERY.toLowerCase());
+  return allowedRepositories.some((p) => matches(normalAddress(address), p.replace(/[\\/]+$/, "")));
+}
+
+const blockedRepository = (address: string, rules: Rules) => withContact(`${address === GALLERY_ADDRESS ? "The PowerShell Gallery" : address} is not among the repositories that your company allows.`, rules);
 
 export const isPowerShellAllowed = (version: string, { minimumPowerShell }: Rules): boolean => version === "5.1" || minimumPowerShell === undefined || compareVersions(version, minimumPowerShell) >= 0;
 
@@ -135,6 +157,9 @@ export function violations(config: Config, rules: Rules): Violation[] {
     ...config.tools.powershell.flatMap((v, i): Violation[] => (isPowerShellAllowed(v, rules) ? []
       : [{ path: ["tools", "powershell", i], message: withContact(`PowerShell ${v} is too old. A rule of your company requires ${rules.minimumPowerShell ?? ""} or later.`, rules) }])),
     ...config.powershell.dependencies.filter((d) => !isModuleAllowed(d.name, rules)).map((d): Violation => ({ path: ["powershell", "dependencies", d.name], message: blockedModule(d.name, rules).message })),
+    ...Object.entries(config.powershell.repositories).filter(([, a]) => !isRepositoryAllowed(a, rules)).map(([name, a]): Violation => ({ path: ["powershell", "repositories", name], message: blockedRepository(a, rules) })),
+    ...(isRepositoryAllowed(GALLERY_ADDRESS, rules) ? [] : config.powershell.dependencies.filter((d) => d.source.kind === "repository" && d.source.repository === GALLERY))
+      .map((d): Violation => ({ path: ["powershell", "dependencies", d.name], message: `${d.name}: ${blockedRepository(GALLERY_ADDRESS, rules)}` })),
     ...(rules.allowModulesFromPath === false ? config.powershell.dependencies.filter((d) => d.source.kind === "path") : [])
       .map((d): Violation => ({ path: ["powershell", "dependencies", d.name], message: withContact(`${d.name} comes from a folder. A rule of your company does not allow that.`, rules) })),
   ];
@@ -159,6 +184,7 @@ export function describeRules(rules: Rules): string {
     rules.allowedModules && `allowed modules: ${rules.allowedModules.join(", ")}`,
     rules.blockedModules && `blocked modules: ${rules.blockedModules.join(", ")}`,
     rules.minimumPowerShell && `PowerShell 7 from version ${rules.minimumPowerShell}`,
+    rules.allowedRepositories && `allowed repositories: ${rules.allowedRepositories.join(", ")}`,
     rules.allowModulesFromPath === false && "no modules from folders",
     rules.contactText,
   ].filter(Boolean);
@@ -189,6 +215,8 @@ export class CompanyRules {
   async read(): Promise<Rules> {
     const rules = await this.#read();
     this.#http.mirrors = mirrorsOf(rules);
+    // Also for suggestions and modules that others need
+    this.#http.forbidden = isRepositoryAllowed(GALLERY_ADDRESS, rules) ? [] : [{ address: GALLERY_ADDRESS, message: blockedRepository(GALLERY_ADDRESS, rules) }];
     if (JSON.stringify(rules) !== JSON.stringify(this.current)) {
       this.current = rules;
       for (const listener of this.#listeners) listener();
