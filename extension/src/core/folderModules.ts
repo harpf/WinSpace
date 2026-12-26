@@ -78,8 +78,16 @@ export async function copyFolderModules({ space, config, shell, scripts, lock, s
 
 /** One checksum for names and content of all files. */
 export async function hashFolder(folder: string): Promise<string> {
-  const files = (await fs.readdir(folder, { recursive: true, withFileTypes: true })).filter((e) => e.isFile())
-    .map((e) => path.relative(folder, path.join(e.parentPath, e.name)).replaceAll(path.sep, "/")).sort();
+  // Not with "recursive": the Node of VS Code 1.90 does not name the folder of an entry, see P33
+  const files: string[] = [];
+  const collect = async (inner: string): Promise<void> => {
+    for (const e of await fs.readdir(path.join(folder, inner), { withFileTypes: true })) {
+      if (e.isDirectory()) await collect(`${inner}${e.name}/`);
+      else if (e.isFile()) files.push(inner + e.name);
+    }
+  };
+  await collect("");
+  files.sort();
   const hash = createHash("sha256");
   for (const file of files) hash.update(`${file}\0${await hashFile(path.join(folder, file))}\n`);
   return hash.digest("hex");
