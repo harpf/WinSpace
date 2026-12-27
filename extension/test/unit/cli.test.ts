@@ -25,8 +25,8 @@ afterEach(() => fs.rm(tmp, { recursive: true, force: true, maxRetries: 20, retry
 async function call(args: string[], more: Partial<Io> = {}) {
   let [out, err] = ["", ""];
   const code = await main(args, {
-    cwd: project, out: (t) => (out += t), err: (t) => (err += t), signal: new AbortController().signal,
-    scripts: path.resolve(import.meta.dirname, "../../scripts"), version: "1.2.3", readRules: () => Promise.resolve({}), ...more,
+    cwd: project, out: (t) => (out += t.toString()), err: (t) => (err += t.toString()), signal: new AbortController().signal,
+    scripts: path.resolve(import.meta.dirname, "../../scripts"), self: path.resolve(import.meta.dirname, "../../src/cli/index.ts"), version: "1.2.3", readRules: () => Promise.resolve({}), ...more,
   });
   return { code, out, err };
 }
@@ -37,6 +37,7 @@ describe("arguments of the command line", () => {
     assert.deepEqual([run.profile, run.json, run.rest], ["a", false, ["Build.ps1", "--json", "-Name", "x", "--"]]);
     assert.deepEqual(parseArguments(["exec", "--quiet", "--", "git", "--version"]).rest, ["git", "--version"]);
     assert.equal(parseArguments(["run", "-c", "Get-Date"]).text, "Get-Date");
+    assert.deepEqual([parseArguments(["start"]).idle, parseArguments(["start", "--idle", "5"]).idle, parseArguments(["exec", "--space", "1-0123abcd", "a", "--space", "x"]).space], [30, 5, "1-0123abcd"]);
     assert.deepEqual([parseArguments(["exec", "--locked", "a", "--locked"]).locked, parseArguments(["test"]).locked], [true, false]);
     assert.deepEqual(parseArguments(["test", "--login", "https://a.example/?x=1=FEED", "--login=https://b.example=B_1"]).logins, [{ address: "https://a.example/?x=1", variable: "FEED" }, { address: "https://b.example", variable: "B_1" }]);
     const test = parseArguments(["test", "a", "--junit=x=y.xml", "b", "--allow-http", "h1", "--allow-http", "h2"]);
@@ -44,7 +45,7 @@ describe("arguments of the command line", () => {
   });
 
   it("refuses what it does not understand", () => {
-    for (const args of [[], ["toString"], ["test", "--foo"], ["test", "--profile"], ["test", "--json=1"], ["check", "x"], ["check", "--locked"], ["run"], ["run", "-c", "a", "b.ps1"], ["exec"], ["exec", "--json", "a"], ["test", "--root", "a", "--root", "b"], ["test", "--login", "https://a.example"], ["test", "--login", "https://a.example=my:token"], ["check", "--login", "https://a.example=X"]]) {
+    for (const args of [[], ["toString"], ["test", "--foo"], ["test", "--profile"], ["test", "--json=1"], ["check", "x"], ["check", "--locked"], ["run"], ["run", "-c", "a", "b.ps1"], ["exec"], ["exec", "--json", "a"], ["test", "--root", "a", "--root", "b"], ["test", "--login", "https://a.example"], ["test", "--login", "https://a.example=my:token"], ["check", "--login", "https://a.example=X"], ["end"], ["end", "x"], ["end", "1-0123abcd", "2"], ["list", "x"], ["list", "--project", "x"], ["start", "x"], ["start", "--idle", "0"], ["start", "--idle", "1.5"], ["start", "--idle", "1441"], ["run", "--space", "../x", "-c", "1"], ["exec", "--space", "1-0123abcd", "--profile", "a", "x"], ["run", "--space", "1-0123abcd", "--locked", "-c", "1"], ["test", "--space", "1-0123abcd"]]) {
       assert.throws(() => parseArguments(args), UsageError, args.join(" "));
     }
   });

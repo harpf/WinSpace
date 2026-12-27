@@ -104,6 +104,7 @@ outside the scope.
 | 18e | Accepted | An administrator can set rules in the registry, see [rules for companies](company-rules.md). Rules that cannot be read stop every start. | Requested by the project owner. |
 | 19 | Accepted | GitHub keeps the 5 newest builds, releases and runs of each kind and runs of the last 14 days. A weekly workflow deletes the rest. | Requested by the project owner, to save storage. |
 | 20 | Accepted | Order after M1: command line, coverage, test matrix, ending detached programs, then M2 with .NET, then the debugger. | Accepted by the project owner on 2026-12-27, after comparing the plan with a development concept. |
+| 24 | Accepted | `winspace start` creates a space for several calls. Only calls that name it use it. It ends on request or after 30 minutes without a call. A process in the background owns it and starts all programs. | Accepted by the project owner on 2026-12-27. Calls take about 1 s instead of 5 to 11 s. Programs started by the calls themselves could not join the guard, see P37. |
 | 23 | Accepted | A hidden PowerShell 5.1 for each space, the guard, holds a job object and ends everything started in the space. | Accepted by the project owner on 2026-12-27. It is part of Windows, so nothing has to be built or signed. An own program would need less memory than its 85 to 90 MB. |
 | 22 | Accepted | `powershell.testMatrix` lists versions of PowerShell and of modules; tests run with every combination. It never changes the space of terminals. | Accepted by the project owner on 2026-12-27. |
 | 21 | Accepted | New tools start with supported versions: PowerShell 7.6 and .NET 10. Others can be configured but get no tests of their own. | Support for PowerShell 7.4, .NET 8 and .NET 9 ended on 2026-11-10. |
@@ -496,6 +497,12 @@ The project is copied once into the test space, without `.git`, `clean` folders
 and files ignored by Git. `setup` runs in the copy, then the task `test`. Nothing
 is copied back.
 
+### Kept space of the command line
+
+`winspace start` runs steps 2 to 9 in a process in the background, the keeper, and returns the ID. Calls with `--space` send
+their request, input and secret through a named pipe. The keeper starts the program as part of the space and returns output and exit
+code. If the connection ends, it ends the program. Other windows end the space as any other, through a file in it.
+
 ### Several windows
 
 VS Code opens a folder in one window only, so a profile has at most one session.
@@ -659,6 +666,7 @@ the documentation and for tests.
 | `RULES_INVALID` | Rules of the company cannot be read or understood | Name the rule, start no space |
 | `BLOCKED_BY_POLICY` | AppLocker, execution policy | Name the blocked file |
 | `DELETE_REFUSED` | A rule for deleting spaces is not met | Stop, delete nothing |
+| `SPACE_NOT_FOUND` | A call names a kept space that does not exist or has ended | Name it, exit code 125 |
 | `SPACE_BUSY` | Files are still in use | Retry, then leave it in `trash` |
 
 The log lists versions, the duration of each step and all commands. It never

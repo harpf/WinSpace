@@ -125,13 +125,13 @@ function describeEntry(entry: Entry): vscode.TreeItem {
       return item;
     }
     case "space": {
-      const { id, owner, kind, project, profile, created, size } = entry.space;
+      const { id, owner, kind, kept, project, profile, created, size } = entry.space;
       const item = new vscode.TreeItem(`${path.basename(project) || id}${profile === BASE ? "" : `, ${profile}`}`, None);
-      const where = { own: "this window", other: "other window", left: "left behind" }[owner];
+      const where = kept && owner === "other" ? "command line" : { own: "this window", other: "other window", left: "left behind" }[owner];
       item.id = id;
       item.description = [kind === "test" ? "test run" : "", where, formatSize(size)].filter(Boolean).join(" · ");
       item.tooltip = [project, `Space ${id}`, created && `Created: ${created.toLocaleString()}`].filter(Boolean).join("\n");
-      item.iconPath = new vscode.ThemeIcon(owner === "left" ? "debris" : kind === "test" ? "beaker" : "package");
+      item.iconPath = new vscode.ThemeIcon(owner === "left" ? "debris" : kept ? "terminal" : kind === "test" ? "beaker" : "package");
       item.contextValue = owner === "left" ? "space-left" : `space-${kind}`;
       return item;
     }

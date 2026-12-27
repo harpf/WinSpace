@@ -1,8 +1,10 @@
+import { isSpaceName } from "../core/delete.ts";
+
 /** The command was called wrongly. */
 export class UsageError extends Error {}
 
 export interface Options {
-  /** "check", "test", "run" or "exec". */
+  /** One of COMMANDS. */
   command: string;
   project: string | undefined;
   profile: string;
@@ -16,19 +18,30 @@ export interface Options {
   logins: { address: string; variable: string }[];
   quiet: boolean;
   locked: boolean;
+  /** Kept space for "run" and "exec". */
+  space: string | undefined;
+  /** Minutes without a call after which a kept space ends. */
+  idle: number;
   /** Text for "run". */
   text: string | undefined;
   /** Everything that is not an option. */
   rest: string[];
 }
 
+const PROJECT = ["project", "profile", "allow-http"];
 const COMMANDS: Record<string, string[]> = {
-  check: ["json"],
-  test: ["powershell", "json", "junit", "coverage", "locked", "login"],
-  run: ["powershell", "command", "locked", "login"],
-  exec: ["locked", "login"],
+  check: [...PROJECT, "json"],
+  test: [...PROJECT, "powershell", "json", "junit", "coverage", "locked", "login"],
+  run: [...PROJECT, "powershell", "command", "locked", "login", "space"],
+  exec: [...PROJECT, "locked", "login", "space"],
+  start: [...PROJECT, "locked", "login", "json", "idle"],
+  list: ["json"],
+  end: [],
 };
-const COMMON = ["project", "profile", "root", "allow-http", "quiet"];
+const COMMON = ["root", "quiet"];
+/** A kept space has decided about these when it started. */
+const FIXED = [...PROJECT, "locked", "login"];
+const MAX_IDLE = 24 * 60;
 const REPEATED = new Set(["allow-http", "login"]);
 const FLAGS = new Set(["json", "quiet", "locked"]);
 
@@ -64,7 +77,16 @@ export function parseArguments(args: string[]): Options {
   const text = one("command");
   if (command === "run" && (text === undefined) === (rest.length === 0)) throw new UsageError("\"run\" needs either a script or -c with a text.");
   if (command === "exec" && rest.length === 0) throw new UsageError("\"exec\" needs a program.");
-  if (command === "check" && rest.length > 0) throw new UsageError(`Unexpected "${rest[0] ?? ""}".`);
+  if (["check", "start", "list"].includes(command) && rest.length > 0) throw new UsageError(`Unexpected "${rest[0] ?? ""}".`);
+  if (command === "end" && (rest.length !== 1 || !isSpaceName(rest[0] ?? ""))) throw new UsageError("\"end\" needs the ID of a space.");
+  const space = one("space");
+  if (space !== undefined) {
+    if (!isSpaceName(space)) throw new UsageError(`"${space}" is not the ID of a space.`);
+    const fixed = FIXED.find((name) => values.has(name));
+    if (fixed !== undefined) throw new UsageError(`--${fixed} belongs to "winspace start", a kept space cannot change it.`);
+  }
+  const idle = Number(one("idle") ?? 30);
+  if (!Number.isInteger(idle) || idle < 1 || idle > MAX_IDLE) throw new UsageError(`--idle needs a number of minutes from 1 to ${MAX_IDLE}.`);
   const logins = (values.get("login") ?? []).map((value) => {
     // An address can contain "=" too
     const [, address = "", variable = ""] = /^(.+)=([A-Za-z_][A-Za-z0-9_]*)$/.exec(value) ?? [];
@@ -73,7 +95,7 @@ export function parseArguments(args: string[]): Options {
     return { address, variable };
   });
   return {
-    command, text, logins, coverage: one("coverage"), rest, project: one("project"), profile: one("profile") ?? "", powershell: one("powershell"), root: one("root"),
+    command, text, logins, space, idle, coverage: one("coverage"), rest, project: one("project"), profile: one("profile") ?? "", powershell: one("powershell"), root: one("root"),
     allowHttp: values.get("allow-http") ?? [], json: values.has("json"), junit: one("junit"), quiet: values.has("quiet"), locked: values.has("locked"),
   };
 }

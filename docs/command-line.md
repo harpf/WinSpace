@@ -8,7 +8,7 @@ for scheduled scripts and for agents. For daily work, the extension stays the ma
 **State:** early version, tested automatically on Windows Server 2022 and 2025 with PowerShell 5.1 and 7.
 **Not tested:** Windows 11, a real Forgejo runner, ScriptRunner, and Ctrl+C in a real console.
 
-Contents: [Installing](#installing) · [Commands](#commands) · [Options](#options) ·
+Contents: [Installing](#installing) · [Commands](#commands) · [Several calls](#several-calls-in-one-space) · [Options](#options) ·
 [Exit codes](#exit-codes) · [JSON](#json) · [CI](#ci) · [Logins](#logins) · [Coverage](#coverage) · [Agents](#agents) · [Limits](#limits)
 
 > A space is not a security sandbox. Programs in it have your rights. Calling `winspace` in a
@@ -37,6 +37,7 @@ winspace test tests\Module.Tests.ps1 --powershell 5.1
 winspace run Build.ps1 -Configuration Release
 winspace run -c "Get-Module -ListAvailable"
 winspace exec -- cmd /d /c build.cmd
+winspace start
 ```
 
 | Command | Effect |
@@ -46,8 +47,11 @@ winspace exec -- cmd /d /c build.cmd
 | `run <script.ps1> [arguments]` | Runs a script in PowerShell. The module of the project is loaded as in a terminal |
 | `run -c <text>` | Runs commands in the same way |
 | `exec -- <program> [arguments]` | Runs any program that is in the space or belongs to Windows |
+| `start` | Creates a space for [several calls](#several-calls-in-one-space) and prints its ID |
+| `list` | Shows these spaces |
+| `end <id>` | Ends one of them |
 
-- Every call creates its own space and deletes it at the end. Files in `TEMP` or `$HOME` of one call are not there
+- Every call creates its own space and deletes it at the end, unless it names one with `--space`. Files in `TEMP` or `$HOME` of one call are not there
   in the next. The project folder is the real one, so results belong there.
 - Everything the call has started ends with it, also programs in the background, see
   [P20](problems.md#p20-programs-that-detach-themselves-survive).
@@ -59,22 +63,57 @@ winspace exec -- cmd /d /c build.cmd
 - `winspace.lock` is written as in VS Code. Commit it, so that all computers load the same. With `--locked` it
   is only read, see [CI](#ci).
 
+## Several calls in one space
+
+A fresh space for every call takes several seconds. If many calls follow one another, for example from an agent, they can share one:
+
+```powershell
+$id = winspace start
+winspace run --space $id -c 'Set-Setting -Path $env:TEMP\a.conf -Name host -Value localhost'
+winspace exec --space $id -- cmd /d /c build.cmd
+winspace end $id
+```
+
+Use single quotes for text with variables, otherwise your own PowerShell fills them in before the call.
+
+- **Only a call that names the space uses it.** All others still get their own empty one, and `winspace test` always does.
+- **What stays between calls:** files in `TEMP` and `$HOME`, and programs in the background. Variables and loaded modules do
+  not stay, because every call starts a new PowerShell.
+- **It ends** with `winspace end`, or by itself after 30 minutes without a call. A running call counts as use. An ended space
+  cannot be used again. VS Code shows these spaces under "Spaces and storage" and can end them too.
+- **It keeps the state of its start.** This includes `winspace.yaml`, the lock file and environment variables. If one of the two files has changed, each call
+  says so in the error output. Start a new space to use the changes.
+- `--project`, `--profile`, `--locked`, `--login` and `--allow-http` belong to `start`, not to the calls. Paths of scripts start
+  at the current folder of the call; programs run in the folder of the project.
+- Several calls can run at the same time. If a call is cancelled, only its program ends.
+- **Input and output** are passed on unchanged, but programs see no console. They may therefore leave out colors.
+- A login is used while the space is created and then dropped.
+
+**How it works:** `start` leaves a hidden Node process behind, which owns the space, and its
+[guard](how-a-space-works.md) of about 90 MB. Calls reach it through a named pipe with a random name and a secret in the folder of the space, so
+only users who can read this folder can use it. If you use `--root`, choose a folder that others cannot read.
+
+**Limit:** if the tool that calls `winspace start` ends everything it has started, the space ends too. CI servers
+usually do this at the end of a job.
+
 ## Options
 
 Options stand before the script or program. Everything behind it is passed on unchanged.
 
 | Option | Commands | Effect |
 | --- | --- | --- |
-| `--project <folder>` | all | Folder with `winspace.yaml`. Default: the current folder |
-| `--profile <name>` | all | Uses `winspace.<name>.yaml`, see [profiles](configuration.md#profiles) |
+| `--project <folder>` | `check`, `test`, `run`, `exec`, `start` | Folder with `winspace.yaml`. Default: the current folder |
+| `--profile <name>` | as `--project` | Uses `winspace.<name>.yaml`, see [profiles](configuration.md#profiles) |
 | `--powershell <version>` | `test`, `run` | One version from `winspace.yaml`; with `test` also from the [test matrix](configuration.md#testmatrix) |
-| `--locked` | `test`, `run`, `exec` | Loads only what the lock file names and never changes it, see [CI](#ci) |
-| `--json` | `check`, `test` | Writes the result as [JSON](#json) |
+| `--locked` | `test`, `run`, `exec`, `start` | Loads only what the lock file names and never changes it, see [CI](#ci) |
+| `--space <id>` | `run`, `exec` | Runs in a space that `start` has created, see [several calls](#several-calls-in-one-space) |
+| `--idle <minutes>` | `start` | The space ends after this time without a call, 1 to 1440. Default: 30 |
+| `--json` | `check`, `test`, `start`, `list` | Writes the result as [JSON](#json) |
 | `--junit <file>` | `test` | Also writes the result as JUnit, after a complete run |
 | `--coverage <file>` | `test` | Also writes which commands were executed, see [coverage](#coverage) |
-| `--login <address>=<name>` | `test`, `run`, `exec` | Login for a repository, see [logins](#logins). Can be repeated |
+| `--login <address>=<name>` | `test`, `run`, `exec`, `start` | Login for a repository, see [logins](#logins). Can be repeated |
 | `--root <folder>` | all | Folder for spaces and downloads. Default: `%LOCALAPPDATA%\winspace`, shared with VS Code. The setting `winspace.root` does not apply here |
-| `--allow-http <host>` | all | Allows a host without HTTPS. Can be repeated |
+| `--allow-http <host>` | as `--project` | Allows a host without HTTPS. Can be repeated |
 | `--quiet` | all | No messages about the progress |
 
 `winspace.cmd` runs through `cmd`, which changes characters such as `%`, `^` and `&` in arguments. If you
@@ -126,6 +165,7 @@ appear at any time.
   versions of its modules, for example `{ "dbatools": "1.1.145" }`. `label` is meant for people.
 - With `--coverage`, `coverage` contains `percent`, `commands`, `executed` and `files`, each with its `missedLines`,
   for all versions together.
+- `start` returns `id`, `project`, `profile` and `idleMinutes`. `list` returns `spaces`, each with these fields, `created` and `lastUse`.
 - `check` returns `problems` with `file`, `message` and, if known, `line`, `column` and `code`.
 - If WinSpace itself fails, `error` contains `code` and `message`. The codes are explained in the
   [technical plan](technical-plan.md#12-errors-and-logging). `runs` then has only the versions that were finished.
@@ -202,14 +242,16 @@ Until then, give agents only tasks that you would run yourself, and preferably a
 administrator rights. Useful instructions for an agent:
 
 ```text
-Run PowerShell only with: winspace run -c "<commands>"
+Start once with: winspace start. It prints an ID.
+Run PowerShell only with: winspace run --space <id> -c "<commands>"
 Run tests with: winspace test --locked --json --quiet
 Exit code 125 means that WinSpace failed, not the test.
-Nothing in TEMP or $HOME survives a call. Keep results in the project folder.
+If the space has ended (SPACE_NOT_FOUND), start a new one.
+Keep results in the project folder. End with: winspace end <id>
 ```
 
 ## Limits
 
-- **No lasting space:** each call takes the time for a new one, see [measurements](measurements.md).
+- **Time:** a call without `--space` takes the time for a new space, see [measurements](measurements.md).
 - **No terminal:** for interactive work use VS Code.
 - `Install-SpaceModule` exists only in terminals of VS Code.

@@ -550,6 +550,7 @@ apply to another PowerShell that your code starts.
 - **Spaces** from all windows of your user are listed with project, profile and size. "End This
   Space" also works for another window: WinSpace asks that window, which then closes its
   terminals and deletes the space. If it does not react, nothing is deleted.
+- Spaces of [`winspace start`](command-line.md#several-calls-in-one-space) are marked with "command line" and can be ended in the same way.
 - **Clean Up Spaces of Closed Windows** deletes what remained after a crash. This also happens
   at every start.
 - **Downloads** can be deleted one by one or all together. They are loaded again when needed.

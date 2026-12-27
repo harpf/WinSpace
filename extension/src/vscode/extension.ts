@@ -257,15 +257,15 @@ export function activate(context: vscode.ExtensionContext): Api | undefined {
     refreshStorage: () => browser.refresh(),
     endSpace: async (entry) => {
       if (entry?.kind !== "space") return;
-      const { id, owner, project: folder } = entry.space;
+      const { id, owner, kept, project: folder } = entry.space;
       if (owner === "own") {
         for (const p of current.all) for (const profile of p.profiles) if (p.session(profile).prepared?.space.id === id) await p.stop(profile);
       } else if (owner === "other") {
         const sure = "End Space";
-        const text = `End the space of ${folder} in another window? Its terminals are closed there.`;
+        const text = kept ? `End the space of ${folder} that "winspace start" has created? Programs in it end.` : `End the space of ${folder} in another window? Its terminals are closed there.`;
         if ((await vscode.window.showWarningMessage(text, { modal: true }, sure)) !== sure) return;
-        const ended = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: "WinSpace: waiting for the other window" }, () => requestEnd(root, id));
-        if (!ended) void vscode.window.showWarningMessage("WinSpace: the other window does not react. Close it, then use \"Clean Up\".");
+        const ended = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: `WinSpace: waiting for the ${kept ? "command line" : "other window"}` }, () => requestEnd(root, id));
+        if (!ended) void vscode.window.showWarningMessage(kept ? "WinSpace: the process of \"winspace start\" does not react." : "WinSpace: the other window does not react. Close it, then use \"Clean Up\".");
       }
       browser.refresh();
     },

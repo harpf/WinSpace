@@ -76,6 +76,7 @@ The command line needs Node 20 or later, but no VS Code:
 winspace check
 winspace test --locked --junit results.xml
 winspace run Build.ps1 -Configuration Release
+winspace start    # a space for several calls, for example from an agent
 ```
 
 [Installing, options and an example for CI](docs/command-line.md)

@@ -21,7 +21,7 @@ export class CancelledError extends Error {
 }
 
 /** The test matrix does not concern the space of a session. */
-const forSpace = (config: Config): Config => ({ ...config, powershell: { ...config.powershell, testMatrix: { dependencies: {} } } });
+export const forSpace = (config: Config): Config => ({ ...config, powershell: { ...config.powershell, testMatrix: { dependencies: {} } } });
 
 export type Prepare = (control: { signal: AbortSignal; onStep: (step: string) => void }) => Promise<Prepared>;
 

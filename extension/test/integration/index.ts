@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
+import { execFile } from "node:child_process";
 import { existsSync } from "node:fs";
 import * as fs from "node:fs/promises";
 import * as path from "node:path";
+import { promisify } from "node:util";
 import * as vscode from "vscode";
 import type { Api } from "../../src/vscode/extension.ts";
 import { proposeFolderModule } from "../../src/core/folderModules.ts";
@@ -408,6 +410,15 @@ async function administration(project: Project, browser: Browser, modules: Modul
   assert.ok(shown.some(({ item }) => item.id === space.id && /this window · [\d.]+ MB/.test(text(item.description))), JSON.stringify(shown.map((s) => s.item)));
   assert.deepEqual((await list(downloads?.entry)).map(({ item }) => text(item.label)), ["powershell 7.6.11"]);
   step("the storage view shows spaces and downloads");
+
+  const small = await fs.mkdtemp(path.join(path.dirname(path.dirname(path.dirname(space.paths.root))), "kept-"));
+  await fs.writeFile(path.join(small, "winspace.yaml"), "version: 1\nname: kept\n");
+  const cli = path.join(vscode.extensions.getExtension("harpf.winspace")?.extensionPath ?? "", "dist", "cli", "winspace.cjs");
+  const { stdout } = await promisify(execFile)("node", [cli, "start", "--quiet", "--root", path.dirname(path.dirname(space.paths.root))], { cwd: small });
+  const kept = (await list((await list())[0]?.entry)).find(({ item }) => item.id === stdout.trim());
+  assert.match(text(kept?.item.description), /^command line · /);
+  assert.equal(await requestEnd(path.dirname(path.dirname(space.paths.root)), stdout.trim()), true);
+  step("a space of the command line is shown and can be ended");
 
   const file = project.file("").fsPath;
   const before = await fs.readFile(file, "utf8");

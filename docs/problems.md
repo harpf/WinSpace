@@ -53,6 +53,7 @@ and what was decided. Read it before working on the affected part.
 | [P35](#p35-powershell-7-did-not-find-a-command-once) | PowerShell 7 did not find a command once | open | expected | 1.37 |
 | [P36](#p36-first-test-runs-at-the-same-time-disturb-each-other) | First test runs at the same time disturb each other | solved | confirmed | 1.37 |
 | [P20](#p20-programs-that-detach-themselves-survive) | Programs that detach themselves survive | solved, limits remain | confirmed | 1.9, 1.34 |
+| [P37](#p37-the-guard-cannot-take-processes-of-another-program) | The guard cannot take processes of another program | accepted | confirmed | 1.35 |
 
 ## Open
 
@@ -191,6 +192,17 @@ solved here.
 According to the [PowerShell team](https://devblogs.microsoft.com/powershell/?p=21040)
 the next Windows release brings PowerShell 7 as the upgrade for 5.1; versions up to
 26H2 keep 5.1. WinSpace cannot supply 5.1 itself and reports `TOOL_NOT_AVAILABLE`.
+
+### P37 The guard cannot take processes of another program
+
+- **Effect:** if a second Node process starts a program and WinSpace adds it to the guard, Windows refuses. Detached
+  programs then survive. Seen in every call of a trial on both servers.
+- **Cause:** Node puts each program it starts into a job object of its own. Windows allows a process in several jobs only if
+  they are nested, and the job of the guard already belongs to the first Node process.
+- **Consequence (1.35):** all programs of a space must be started by the process that owns it. Terminals are an
+  exception that works: VS Code starts them outside of such a job. This is tested in VS Code on both servers.
+- **Not tested:** terminals through real Remote-SSH, where the SSH server could use a job too. If a process cannot be added, the
+  log names it.
 
 ## Solved
 

@@ -1,11 +1,15 @@
+import { randomBytes } from "node:crypto";
 import * as fs from "node:fs/promises";
 import { homedir } from "node:os";
 import * as path from "node:path";
+import type { Readable } from "node:stream";
+import type { Config } from "../core/config.ts";
 import { mergeCoverage, missedLines, summarize, toCobertura, type CoveredFile } from "../core/coverage.ts";
 import { WinSpaceError } from "../core/errors.ts";
 import { HttpClient } from "../core/http.ts";
-import { onEndRequest } from "../core/inventory.ts";
+import { onEndRequest, requestEnd } from "../core/inventory.ts";
 import { toJUnit } from "../core/junit.ts";
+import { callKept, isKept, listKept, type KeptRequest } from "../core/kept.ts";
 import { Logins, type Login } from "../core/logins.ts";
 import { combinationsOf } from "../core/matrix.ts";
 import { describeModules, outsideWarning, type LoadedModule } from "../core/loadedModules.ts";
@@ -17,13 +21,18 @@ import { isProfileName, loadConfig, profileFile } from "../core/profiles.ts";
 import { checkRules, CompanyRules, type Rules } from "../core/rules.ts";
 import { cleanLeftovers } from "../core/space.ts";
 import { findTests, isTestFile } from "../core/testFiles.ts";
+import { start } from "./start.ts";
 import { parseArguments, UsageError, type Options } from "./arguments.ts";
 
 export interface Io {
   cwd: string;
   /** Results. Messages about the progress go to "err", so that a result can be read by programs. */
-  out: (text: string) => void;
-  err: (text: string) => void;
+  out: (text: string | Buffer) => void;
+  err: (text: string | Buffer) => void;
+  /** Input for programs in a kept space, undefined for a terminal. Asked for only then. */
+  stdin?: () => Readable | undefined;
+  /** The file of the command line, which "start" runs in the background. */
+  self: string;
   signal: AbortSignal;
   scripts: string;
   version: string;
@@ -45,17 +54,22 @@ Commands
   run <script.ps1> [args]     Runs a PowerShell script in a fresh space
   run -c <text>               Runs PowerShell commands in a fresh space
   exec -- <program> [args]    Runs any program in a fresh space
+  start                       Creates a space for several calls and prints its ID
+  run, exec --space <id> ...  Runs in this space instead of a fresh one
+  list                        Shows the spaces that "start" has created
+  end <id>                    Ends such a space
 
 Options, before the script or program
   --project <folder>          Folder with winspace.yaml. Default: the current folder
   --profile <name>            Uses winspace.<name>.yaml
   --powershell <version>      Only with test and run: one version of winspace.yaml or its test matrix
   --locked                    Not with check: loads only what the lock file names, and does not change it
-  --json                      Only with check and test: the result as JSON
+  --json                      Only with check, test, start and list: the result as JSON
   --junit <file>              Only with test: also writes the result for CI servers
   --coverage <file>           Only with test: which commands of the module were executed, as Cobertura
   --login <address>=<name>    Not with check: login for a repository from the environment variable
                               <name>, which contains user:token. Can be repeated
+  --idle <minutes>            Only with start: the space ends after this time without a call. Default: 30
   --root <folder>             Folder for spaces and downloads
   --allow-http <host>         Allows this host without HTTPS. Can be repeated
   --quiet                     No messages about the progress
@@ -108,12 +122,46 @@ export async function main(args: string[], io: Io): Promise<number> {
 }
 
 /** "version" changes only if programs that read the result have to change. */
-const json = (result: object) => `${JSON.stringify({ version: 1, ...result }, null, 2)}\n`;
+export const json = (result: object) => `${JSON.stringify({ version: 1, ...result }, null, 2)}\n`;
+
+export const rootOf = ({ root }: Options, { cwd }: Io) => (root === undefined ? path.join(process.env.LOCALAPPDATA ?? path.join(homedir(), ".local", "share"), "winspace") : path.resolve(cwd, root));
+
+/** Commands for spaces that already exist. */
+async function kept(options: Options, io: Io): Promise<number> {
+  const root = rootOf(options, io);
+  if (options.command === "list") {
+    const spaces = await listKept(root);
+    if (options.json) io.out(json({ spaces }));
+    else io.out(spaces.length === 0 ? "There are no kept spaces.\n" : spaces.map((s) => `${s.id}  ${s.project}${s.profile === "" ? "" : `, ${s.profile}`}, last used ${new Date(s.lastUse).toLocaleString()}, ends after ${s.idleMinutes} minutes without a call\n`).join(""));
+    return 0;
+  }
+  if (options.command === "end") {
+    const [id = ""] = options.rest;
+    if (!(await isKept(root, id))) throw new WinSpaceError("SPACE_NOT_FOUND", `There is no kept space ${id}. "winspace list" shows all of them.`);
+    if (!(await requestEnd(root, id))) throw new WinSpaceError("SPACE_BUSY", `The space ${id} does not react.`);
+    return 0;
+  }
+  const request: KeptRequest = {
+    ...(options.powershell !== undefined && { powershell: options.powershell }),
+    ...(options.command === "exec" ? { program: options.rest }
+      : options.text !== undefined ? { text: options.text }
+      : { script: { file: await script(path.resolve(io.cwd, options.rest[0] ?? "")), args: options.rest.slice(1) } }),
+  };
+  const stdin = io.stdin?.();
+  return callKept(root, options.space ?? "", request, {
+    ...(stdin && { stdin }), stdout: io.out, stderr: io.err, signal: io.signal,
+    note: (text) => {
+      if (!options.quiet) io.err(`${text}\n`);
+    },
+  });
+}
 
 async function execute(options: Options, io: Io, runs: TestRun[]): Promise<number> {
   const { command, profile } = options;
+  if (["list", "end"].includes(command) || options.space !== undefined) return kept(options, io);
+  if (command === "start") return start(options, io);
   const project = path.resolve(io.cwd, options.project ?? "");
-  const root = options.root === undefined ? path.join(process.env.LOCALAPPDATA ?? path.join(homedir(), ".local", "share"), "winspace") : path.resolve(io.cwd, options.root);
+  const root = rootOf(options, io);
   const http = new HttpClient({ allowHttpFor: options.allowHttp });
   const rules = new CompanyRules(http, io.readRules);
   const say = (text: string) => {
@@ -127,9 +175,8 @@ async function execute(options: Options, io: Io, runs: TestRun[]): Promise<numbe
   const control = { signal, onStep: (step: string) => say(`${step} ...`) };
   if (command === "test") return test(options, input, control, io, runs, say);
 
-  const { tools } = await readConfig(project, profile);
-  const version = options.powershell ?? tools.powershell.find((v) => v !== "5.1") ?? tools.powershell[0];
-  if (command === "run" && (version === undefined || !tools.powershell.includes(version))) throw notListed(version, tools.powershell, profile);
+  const config = await readConfig(project, profile);
+  if (command === "run") versionFor(config, profile, options.powershell);
   const file = options.text === undefined && command === "run" ? await script(path.resolve(io.cwd, options.rest[0] ?? "")) : undefined;
   const prepared = await prepareSpace(input, control);
   const { space } = prepared;
@@ -137,8 +184,10 @@ async function execute(options: Options, io: Io, runs: TestRun[]): Promise<numbe
   const ended = new AbortController();
   const stop = onEndRequest(space.paths.root, () => ended.abort(new Error("Another window has ended the space.")));
   try {
-    const called = file === undefined ? options.text ?? "" : callScript(file, options.rest.slice(1));
-    const start = command === "run" ? await powerShell(prepared, version ?? "", called, input) : await program(prepared, options.rest);
+    const start = await commandFor(prepared, input, {
+      ...(options.powershell !== undefined && { powershell: options.powershell }),
+      ...(command === "exec" ? { program: options.rest } : file === undefined ? { text: options.text ?? "" } : { script: { file, args: options.rest.slice(1) } }),
+    });
     say(`Running ${file ?? (command === "run" ? "commands" : start.file)} ...`);
     return (await run(space, start, { inherit: true, signal: AbortSignal.any([signal, ended.signal]) })).code;
   } finally {
@@ -148,7 +197,7 @@ async function execute(options: Options, io: Io, runs: TestRun[]): Promise<numbe
 }
 
 /** Logins count only for addresses that the caller names, never for whatever a project writes into winspace.yaml. */
-async function loginsOf({ logins, profile }: Options, project: string, env: NodeJS.ProcessEnv): Promise<Logins> {
+export async function loginsOf({ logins, profile }: Options, project: string, env: NodeJS.ProcessEnv): Promise<Logins> {
   const { powershell } = await readConfig(project, profile);
   const known = new Map<string, Login>();
   for (const { address, variable } of logins) {
@@ -239,10 +288,23 @@ async function script(file: string): Promise<string> {
   throw new WinSpaceError("TOOL_NOT_AVAILABLE", `${file} does not exist.`);
 }
 
+function versionFor({ tools }: Config, profile: string, wanted: string | undefined): string {
+  const version = wanted ?? tools.powershell.find((v) => v !== "5.1") ?? tools.powershell[0];
+  if (version === undefined || !tools.powershell.includes(version)) throw notListed(version, tools.powershell, profile);
+  return version;
+}
+
+/** Start of a program or of PowerShell with a text or script. */
+export async function commandFor(prepared: Prepared, input: PrepareInput, request: KeptRequest): Promise<Command> {
+  if (request.program) return program(prepared, request.program);
+  const { script: called } = request;
+  return powerShell(prepared, versionFor(prepared.config, prepared.profile, request.powershell), called ? callScript(called.file, called.args) : request.text ?? "", input);
+}
+
 async function powerShell({ space, shells, config }: Prepared, version: string, text: string, { project, scripts }: PrepareInput): Promise<Command> {
   const shell = shells.find((s) => s.version === version);
   if (!shell) throw new Error(`PowerShell ${version} is missing in the space.`);
-  const request = path.join(space.paths.root, "command.txt");
+  const request = path.join(space.paths.root, `command-${randomBytes(4).toString("hex")}.txt`);
   await fs.writeFile(request, text);
   const { module } = config.powershell;
   return { file: shell.file, args: commandArguments(space, shell, scripts, request, module === undefined ? undefined : path.join(project, module)), cwd: project };

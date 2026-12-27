@@ -48,6 +48,7 @@
 | `moduleCopy.ts` | Copies the module of the project into a test space |
 | `space.ts` | Creates and ends spaces, removes leftovers |
 | `environment.ts` | Builds the variables of a space |
+| `kept.ts` | Spaces for several calls of the command line: the process that owns one, and the calls |
 | `guard.ts` | Ends programs that have detached themselves, together with `scripts/Guard.ps1` |
 | `processes.ts` | Runs programs in a space and ends them with their children |
 | `powershell.ts` | Finds PowerShell, builds its start arguments, reads manifests |
