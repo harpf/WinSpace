@@ -1,5 +1,6 @@
 import * as path from "node:path";
 import * as vscode from "vscode";
+import { mergeCoverage, type CoveredFile } from "../core/coverage.ts";
 import { WinSpaceError } from "../core/errors.ts";
 import { describeModules, outsideWarning } from "../core/loadedModules.ts";
 import { runPester, type TestReport } from "../core/pester.ts";
@@ -16,12 +17,16 @@ interface Root {
 
 const samePath = (a: string, b: string) => path.relative(a, b) === "";
 
+const statements = (file: CoveredFile | undefined): vscode.StatementCoverage[] =>
+  (file?.commands ?? []).map((c) => new vscode.StatementCoverage(c.hits, new vscode.Range(c.line - 1, c.column - 1, c.endLine - 1, c.endColumn - 1)));
+
 /** Pester in the Test Explorer. Each run and version gets a space of its own. */
 export class TestExplorer implements vscode.Disposable {
   readonly controller = vscode.tests.createTestController("winspace", "WinSpace");
   readonly #context: ProjectContext;
   readonly #projects: () => Projects;
   readonly #roots = new WeakMap<vscode.TestItem, Root>();
+  readonly #covered = new WeakMap<vscode.FileCoverage, CoveredFile>();
   readonly #running = new Map<AbortController, Promise<unknown>>();
   readonly #disposables: vscode.Disposable[] = [];
   #refreshing: Promise<void> = Promise.resolve();
@@ -32,6 +37,8 @@ export class TestExplorer implements vscode.Disposable {
     this.#projects = projects;
     this.controller.refreshHandler = () => this.refresh();
     this.controller.createRunProfile("Run in a Fresh Space", vscode.TestRunProfileKind.Run, (request, token) => this.run(request, token), true);
+    const coverage = this.controller.createRunProfile("Run in a Fresh Space with Coverage", vscode.TestRunProfileKind.Coverage, (request, token) => this.run(request, token, true), true);
+    coverage.loadDetailedCoverage = (_run, file) => Promise.resolve(statements(this.#covered.get(file)));
     const watcher = vscode.workspace.createFileSystemWatcher("**/*.[tT]ests.ps1", false, true, false);
     this.#disposables.push(this.controller, watcher, watcher.onDidCreate(() => this.refreshSoon()), watcher.onDidDelete(() => this.refreshSoon()));
   }
@@ -70,7 +77,8 @@ export class TestExplorer implements vscode.Disposable {
   }
 
   /** Runs what was selected. Pester runs whole files, so a single test brings its file along. */
-  async run(request: vscode.TestRunRequest, token: vscode.CancellationToken): Promise<void> {
+  async run(request: vscode.TestRunRequest, token: vscode.CancellationToken, coverage = false): Promise<void> {
+    const covered: CoveredFile[][] = [];
     const groups = new Map<vscode.TestItem, Set<vscode.TestItem>>();
     const excluded = new Set(request.exclude);
     const add = (item: vscode.TestItem): void => {
@@ -91,7 +99,13 @@ export class TestExplorer implements vscode.Disposable {
       // One after the other, because tests may write to the project folder
       for (const [root, files] of groups) {
         if (control.signal.aborted) for (const f of files) testRun.skipped(f);
-        else await this.#runFiles(testRun, root, [...files], control.signal);
+        else await this.#runFiles(testRun, root, [...files], control.signal, coverage ? covered : undefined);
+      }
+      // All versions together: VS Code shows only one result for a file
+      for (const file of mergeCoverage(covered)) {
+        const shown = vscode.FileCoverage.fromDetails(vscode.Uri.file(file.file), statements(file));
+        this.#covered.set(shown, file);
+        testRun.addCoverage(shown);
       }
     })();
     this.#running.set(control, work);
@@ -104,7 +118,7 @@ export class TestExplorer implements vscode.Disposable {
     }
   }
 
-  async #runFiles(testRun: vscode.TestRun, root: vscode.TestItem, files: vscode.TestItem[], signal: AbortSignal): Promise<void> {
+  async #runFiles(testRun: vscode.TestRun, root: vscode.TestItem, files: vscode.TestItem[], signal: AbortSignal, covered?: CoveredFile[][]): Promise<void> {
     const meta = this.#roots.get(root);
     if (!meta) return;
     const { project, profile, version } = meta;
@@ -116,8 +130,10 @@ export class TestExplorer implements vscode.Disposable {
     try {
       const report = await runPester({
         ...this.#context, readRules: () => this.#context.rules.read(), project: project.folder.uri.fsPath, profile, version, log: (text) => log.info(`${name} ${text}`),
+        coverage: covered !== undefined,
         files: files.flatMap((f) => (f.uri ? [f.uri.fsPath] : [])),
       }, { signal, onOutput: print, onStep: (step) => print(`${step} ...\n`) });
+      if (report.coverage) covered?.push(report.coverage);
       for (const line of describeModules(report.modules)) log.info(`${name} ${line}`);
       const warning = outsideWarning(report.modules);
       if (warning !== undefined) {

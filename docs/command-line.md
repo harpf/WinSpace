@@ -9,7 +9,7 @@ for scheduled scripts and for agents. For daily work, the extension stays the ma
 **Not tested:** Windows 11, a real Forgejo runner, ScriptRunner, and Ctrl+C in a real console.
 
 Contents: [Installing](#installing) · [Commands](#commands) · [Options](#options) ·
-[Exit codes](#exit-codes) · [JSON](#json) · [CI](#ci) · [Agents](#agents) · [Limits](#limits)
+[Exit codes](#exit-codes) · [JSON](#json) · [CI](#ci) · [Logins](#logins) · [Coverage](#coverage) · [Agents](#agents) · [Limits](#limits)
 
 > A space is not a security sandbox. Programs in it have your rights. Calling `winspace` in a
 > project runs its code, like `npm test`. There is no question whether you trust the project.
@@ -69,6 +69,8 @@ Options stand before the script or program. Everything behind it is passed on un
 | `--locked` | `test`, `run`, `exec` | Loads only what the lock file names and never changes it, see [CI](#ci) |
 | `--json` | `check`, `test` | Writes the result as [JSON](#json) |
 | `--junit <file>` | `test` | Also writes the result as JUnit, after a complete run |
+| `--coverage <file>` | `test` | Also writes which commands were executed, see [coverage](#coverage) |
+| `--login <address>=<name>` | `test`, `run`, `exec` | Login for a repository, see [logins](#logins). Can be repeated |
 | `--root <folder>` | all | Folder for spaces and downloads. Default: `%LOCALAPPDATA%\winspace`, shared with VS Code. The setting `winspace.root` does not apply here |
 | `--allow-http <host>` | all | Allows a host without HTTPS. Can be repeated |
 | `--quiet` | all | No messages about the progress |
@@ -117,6 +119,8 @@ appear at any time.
 
 - `result` is `passed`, `failed` or `skipped`. `errors` lists problems outside of single tests.
 - `origin` is `space`, `system`, `project` or `outside`. `outside` means that a module of the computer was used.
+- With `--coverage`, `coverage` contains `percent`, `commands`, `executed` and `files`, each with its `missedLines`,
+  for all versions together.
 - `check` returns `problems` with `file`, `message` and, if known, `line`, `column` and `code`.
 - If WinSpace itself fails, `error` contains `code` and `message`. The codes are explained in the
   [technical plan](technical-plan.md#12-errors-and-logging). `runs` then has only the versions that were finished.
@@ -148,6 +152,40 @@ jobs:
 - Two jobs can run at the same time. They share only verified downloads.
 - If a job is killed, its space stays. The next call of `winspace` or VS Code deletes it.
 
+## Logins
+
+VS Code asks for logins and keeps them, see [logins for repositories](configuration.md#logins-for-repositories). The
+command line cannot ask, so it takes them from environment variables, for example from the secrets of a CI server:
+
+```yaml
+      - run: winspace test --locked --login "https://feed.example/nuget/v3/index.json=FEED_LOGIN"
+        env:
+          FEED_LOGIN: ${{ secrets.FEED_LOGIN }}
+```
+
+- The variable contains `user:token`. What services expect as user name is in the
+  [table](configuration.md#logins-for-repositories).
+- The address must be the same as under `powershell.repositories`. WinSpace takes it from the call, so a changed
+  `winspace.yaml` alone cannot send the token to another address.
+- The token is sent only to the host of this address and only through HTTPS. WinSpace stores it nowhere and shows it in no
+  message, and the space does not get the variable.
+- **Limit:** programs in the space run with your rights and could read the memory of WinSpace. Use a token that
+  can only read packages, and do not give it to runs with code that you do not trust.
+
+## Coverage
+
+`winspace test --coverage out\coverage.xml` counts which commands of the module were executed by the tests. The file has the
+format of Cobertura. It needs `powershell.module`. What is counted is described under
+[coverage in the configuration reference](configuration.md#coverage).
+
+```text
+PowerShell 5.1: 10 passed, 0 failed, 0 skipped
+PowerShell 7.6.11: 10 passed, 0 failed, 0 skipped
+Coverage: 100 % (26 of 26 commands)
+```
+
+The percentage does not change the exit code.
+
 ## Agents
 
 An agent can use the same commands. This keeps its work reproducible and the computer clean.
@@ -167,8 +205,6 @@ Nothing in TEMP or $HOME survives a call. Keep results in the project folder.
 
 ## Limits
 
-- **Logins:** repositories with a login do not work yet. The start ends with `REPOSITORY_LOGIN`. A way is
-  proposed in [work package 1.36](work-packages.md#m1-core).
 - **No lasting space:** each call takes the time for a new one, see [measurements](measurements.md).
 - **No terminal:** for interactive work use VS Code.
 - `Install-SpaceModule` exists only in terminals of VS Code.

@@ -278,6 +278,7 @@ any address.
 
 - WinSpace stores a login only after the repository has accepted it, in the secret storage of VS Code
   and for exactly this address. Other projects with the same address use it too.
+- The command line takes logins from environment variables instead, see [there](command-line.md#logins).
 - It is sent only to the host of this address, not to others after a redirect, and only through HTTPS.
 - It does not reach the space, its environment variables, the project, the lock file or the log. Code in
   a space can therefore not use it, but it still has your rights on the computer.
@@ -357,6 +358,20 @@ the active profile. Single tests appear after their first run.
   comes from: `space`, `system` (Windows and PowerShell), `project` (loaded by a path from the
   project folder) or `outside`. Modules from `outside` also cause a warning in the output of the
   tests, because they exist only on this computer. The results of the tests do not change.
+
+### Coverage
+
+"Run in a Fresh Space with Coverage" in the Test Explorer also shows which commands of the module were executed. VS Code
+marks them in the editor and lists the files in the view "Test Coverage".
+
+- Counted are all `.ps1` and `.psm1` files in the folder of `powershell.module`, except tests. Without this
+  setting the run stops.
+- All versions of a run are added up. Code that only 5.1 needs counts as executed if the tests in 5.1 reach it.
+- Tests must load the module by its name. If they load it by a path, they use the project folder and not the counted copy, and
+  nothing seems to be executed.
+- The run takes longer. Pester counts commands, not lines, so a line can be executed in part.
+
+On the command line, use [`--coverage`](command-line.md#coverage).
 
 ## Profiles
 

@@ -87,7 +87,7 @@ outside the scope.
 | 13a | Accepted | With a list, dependencies of modules must be named too. If one is missing, the start stops and offers to add it. | Otherwise modules would be available that nobody listed. |
 | 14 | Accepted | PowerShell modules can come from a path or from any PowerShell repository, not only from the PowerShell Gallery. | Requested by the project owner. |
 | 14a | Accepted | A module comes only from the source named for it. There is no fallback to the PowerShell Gallery. | A public package with the same name must not replace an internal one. |
-| 14b | Accepted | Credentials are kept in the secret storage of VS Code, never in `winspace.yaml`. | The file is committed. |
+| 14b | Changed | The extension keeps credentials in the secret storage of VS Code. The command line takes them from environment variables that the call names together with the address, and stores nothing. They are never in `winspace.yaml`. Before 2026-12-27: only the secret storage. | The file is committed. A CI server has no VS Code but secrets of its own. |
 | 14c | Accepted | A module from a path is not pinned. Changed content with the same version causes a warning, not a stop. | Paths are meant for modules under development. |
 | 15 | Changed | Protection for agents and untrusted code comes after version 1, as an option for each kind of computer, see section 17. Before 2026-12-27: only test runs in Windows Sandbox. | Requested by the project owner. Spaces must keep working without virtualization and admin rights. |
 | 15a | Accepted | On Windows Server, an account with few rights comes first. MXC and Windows Sandbox are options for Windows 11. | The project owner works on a server, and Microsoft names only Windows 11 for both. |
@@ -103,7 +103,7 @@ outside the scope.
 | 18d | Accepted | `winspace.yaml` can be changed as text and in a form. Text opens by default. | Requested by the project owner. |
 | 18e | Accepted | An administrator can set rules in the registry, see [rules for companies](company-rules.md). Rules that cannot be read stop every start. | Requested by the project owner. |
 | 19 | Accepted | GitHub keeps the 5 newest builds, releases and runs of each kind and runs of the last 14 days. A weekly workflow deletes the rest. | Requested by the project owner, to save storage. |
-| 20 | Accepted | Order after M1: command line, test matrix, ending detached programs, then M2 with .NET, then the debugger. | Accepted by the project owner on 2026-12-27, after comparing the plan with a development concept. |
+| 20 | Accepted | Order after M1: command line, coverage, test matrix, ending detached programs, then M2 with .NET, then the debugger. | Accepted by the project owner on 2026-12-27, after comparing the plan with a development concept. |
 | 21 | Accepted | New tools start with supported versions: PowerShell 7.6 and .NET 10. Others can be configured but get no tests of their own. | Support for PowerShell 7.4, .NET 8 and .NET 9 ended on 2026-11-10. |
 
 ## 3. Architecture

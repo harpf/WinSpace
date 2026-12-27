@@ -9,6 +9,7 @@
 | `extension/src/vscode/` | Everything that uses the VS Code API |
 | `extension/test/unit/` | Tests that run in Node |
 | `extension/test/integration/` | Test that runs in a real VS Code |
+| `extension/test/machine/` | Tests that change settings of the whole computer. They run after the others, never beside them |
 | `extension/test/remote/` | Test in the VS Code server with a browser |
 | `schema/` | JSON schema for `winspace.yaml`, source for checks and completion |
 | `examples/` | Sample projects; `Real sources` runs their tests in all profiles |
@@ -42,6 +43,7 @@
 | `systemCheck.ts` | Looks for reasons why spaces do not work on a computer |
 | `pester.ts` | Runs Pester in a test space and reads its report |
 | `testFiles.ts`, `junit.ts` | Finds test files and writes results for CI servers |
+| `coverage.ts` | Adds up the coverage of several versions and writes it as Cobertura |
 | `moduleCopy.ts` | Copies the module of the project into a test space |
 | `space.ts` | Creates and ends spaces, removes leftovers |
 | `environment.ts` | Builds the variables of a space |

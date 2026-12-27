@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
-import { execFileSync, spawnSync } from "node:child_process";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
 import * as fs from "node:fs/promises";
 import { tmpdir } from "node:os";
 import * as path from "node:path";
 import { it } from "node:test";
+import { startRepository } from "../repositoryServer.ts";
+import { makeZip } from "../unit/zip.ts";
 
 const extension = path.resolve(import.meta.dirname, "../..");
 const cli = path.join(extension, "dist", "cli");
@@ -27,9 +29,15 @@ it("the command line works as a folder of its own with the example", { skip: pro
     assert.match(version.stdout, /^\d+\.\d+\.\d+/);
     assert.equal(call(["check"]).code, 0);
 
-    const test = call(["test", "--locked", "--json", "--junit", "out/results.xml"]);
+    const test = call(["test", "--locked", "--json", "--junit", "out/results.xml", "--coverage", "out/coverage.xml"]);
     const result = JSON.parse(test.out) as { ok: boolean; runs: { powershell: string; tests: unknown[] }[] };
     assert.deepEqual([test.code, result.ok, result.runs.map((r) => [r.powershell, r.tests.length])], [0, true, [["5.1", 10], ["7.6.11", 10]]]);
+    // 5.1 and 7 have executed the same lines; the message for a missing setting is one of them
+    const { coverage } = JSON.parse(test.out) as { coverage: { percent: number; commands: number; files: { file: string; missedLines: number[] }[] } };
+    assert.deepEqual(coverage.files.map((f) => f.file), [path.join(project, "SettingsFile", "SettingsFile.psm1")]);
+    assert.ok(coverage.percent > 80 && coverage.commands > 10, JSON.stringify(coverage));
+    const reading = spawnSync("powershell.exe", ["-NoProfile", "-Command", `$c = ([xml] [IO.File]::ReadAllText('${path.join(project, "out", "coverage.xml")}')).coverage; $c.packages.package.classes.class.filename; [int] $c.'lines-valid' -gt 10`], { encoding: "utf8" });
+    assert.deepEqual(reading.stdout.trim().split(/\r?\n/), ["SettingsFile/SettingsFile.psm1", "True"]);
     const junit = path.join(project, "out", "results.xml");
     // The XML reader of Windows decides whether the file is valid
     const count = spawnSync("powershell.exe", ["-NoProfile", "-Command", `([xml] [IO.File]::ReadAllText('${junit}')).SelectNodes('//testcase').Count`], { encoding: "utf8" });
@@ -66,6 +74,30 @@ it("the command line works as a folder of its own with the example", { skip: pro
       assert.equal(stopped.code, 1);
       assert.match(stopped.out + stopped.err, /stopped/);
       assert.match(run("-c", "try { Install-Module Pester } catch { \"$_\" }").out, /blocked in a space/);
+    }
+
+    const nuspec = "<package><metadata><id>Company.Tools</id><version>1.0.0</version></metadata></package>";
+    const repository = await startRepository({ "Company.Tools": { "1.0.0": makeZip([{ name: "Company.Tools.nuspec", content: nuspec }, { name: "Company.Tools.psd1", content: "@{ ModuleVersion = '1.0.0' }" }]) } }, "me:s3cret-t0ken");
+    try {
+      await fs.writeFile(path.join(project, "winspace.private.yaml"), `version: 1\npowershell:\n  dependencies:\n    Company.Tools: { version: "1.0.0", repository: company }\n  repositories: { company: "${repository.v3}" }\n`);
+      // Not spawnSync: the repository runs in this process
+      const load = (...login: string[]) => new Promise<{ code: number | null; text: string }>((resolve) => {
+        const child = spawn(process.execPath, [path.join(tool, "winspace.cjs"), "run", "--root", root, "--profile", "private", "--allow-http", "127.0.0.1", ...login, "-c", "(Get-Module -ListAvailable Company.Tools).Version.ToString(); Get-ChildItem env: | ForEach-Object { $_.Value }"], { cwd: project, env: { ...process.env, FEED: "me:s3cret-t0ken" } });
+        let text = "";
+        for (const stream of [child.stdout, child.stderr]) stream.on("data", (d: Buffer) => (text += d.toString()));
+        child.on("close", (code) => resolve({ code, text }));
+      });
+      const refused = await load();
+      assert.equal(refused.code, 125, refused.text);
+      assert.match(refused.text, /REPOSITORY_LOGIN: .*given with --login/);
+      const loaded = await load("--login", `${repository.v3}=FEED`);
+      assert.equal(loaded.code, 0, loaded.text);
+      assert.match(loaded.text, /^1\.0\.0\r?$/m);
+      const secrets = ["s3cret-t0ken", Buffer.from("me:s3cret-t0ken").toString("base64")];
+      const lockText = await fs.readFile(path.join(project, "winspace.private.lock"), "utf8");
+      assert.ok(!secrets.some((s) => loaded.text.includes(s) || lockText.includes(s)));
+    } finally {
+      repository.close();
     }
 
     const exec = call(["exec", "--quiet", "--", "cmd", "/d", "/c", "more & echo %USERPROFILE%& exit 5"], "from the input\n");

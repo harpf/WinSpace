@@ -1,10 +1,12 @@
 import * as fs from "node:fs/promises";
 import { homedir } from "node:os";
 import * as path from "node:path";
+import { mergeCoverage, missedLines, summarize, toCobertura, type CoveredFile } from "../core/coverage.ts";
 import { WinSpaceError } from "../core/errors.ts";
 import { HttpClient } from "../core/http.ts";
 import { onEndRequest } from "../core/inventory.ts";
 import { toJUnit } from "../core/junit.ts";
+import { Logins, type Login } from "../core/logins.ts";
 import { describeModules, outsideWarning, type LoadedModule } from "../core/loadedModules.ts";
 import { runPester, type TestReport } from "../core/pester.ts";
 import { callScript, commandArguments } from "../core/powershell.ts";
@@ -24,6 +26,8 @@ export interface Io {
   signal: AbortSignal;
   scripts: string;
   version: string;
+  /** Default: the variables of this process. */
+  env?: NodeJS.ProcessEnv;
   /** Default: from the registry. */
   readRules?: () => Promise<Rules>;
 }
@@ -48,6 +52,9 @@ Options, before the script or program
   --locked                    Not with check: loads only what the lock file names, and does not change it
   --json                      Only with check and test: the result as JSON
   --junit <file>              Only with test: also writes the result for CI servers
+  --coverage <file>           Only with test: which commands of the module were executed, as Cobertura
+  --login <address>=<name>    Not with check: login for a repository from the environment variable
+                              <name>, which contains user:token. Can be repeated
   --root <folder>             Folder for spaces and downloads
   --allow-http <host>         Allows this host without HTTPS. Can be repeated
   --quiet                     No messages about the progress
@@ -88,7 +95,7 @@ export async function main(args: string[], io: Io): Promise<number> {
   } catch (e) {
     const cancelled = io.signal.aborted;
     const code = e instanceof WinSpaceError ? e.code : undefined;
-    const message = cancelled ? "Cancelled" : (e instanceof Error ? e.message : String(e)) + (code === "REPOSITORY_LOGIN" ? " The command line cannot log in to repositories yet." : "");
+    const message = cancelled ? "Cancelled" : (e instanceof Error ? e.message : String(e)) + (code === "REPOSITORY_LOGIN" ? " On the command line, a login is given with --login." : "");
     if (options.json) io.out(json({ ok: false, ...(options.command === "test" && { runs }), error: { code: cancelled ? "CANCELLED" : code ?? "UNKNOWN", message } }));
     io.err(`${code ? `${code}: ` : ""}${message}\n`);
     return cancelled ? CANCELLED : FAILED;
@@ -108,6 +115,7 @@ async function execute(options: Options, io: Io, runs: TestRun[]): Promise<numbe
     if (!options.quiet) io.err(`${text}\n`);
   };
   if (command === "check") return check(options, project, await rules.read(), io);
+  if (options.logins.length > 0) http.logins = await loginsOf(options, project, io.env ?? process.env);
   const { signal } = io;
   await cleanLeftovers(root);
   const input: PrepareInput = { project, profile, root, scripts: io.scripts, http, readRules: () => rules.read(), log: say, locked: options.locked };
@@ -132,6 +140,20 @@ async function execute(options: Options, io: Io, runs: TestRun[]): Promise<numbe
     stop();
     if (!(await space.dispose())) say("The space is still in use and will be deleted later");
   }
+}
+
+/** Logins count only for addresses that the caller names, never for whatever a project writes into winspace.yaml. */
+async function loginsOf({ logins, profile }: Options, project: string, env: NodeJS.ProcessEnv): Promise<Logins> {
+  const { powershell } = await readConfig(project, profile);
+  const known = new Map<string, Login>();
+  for (const { address, variable } of logins) {
+    // Otherwise a typing error would only show as a missing login
+    if (!Object.values(powershell.repositories).includes(address)) throw new WinSpaceError("REPOSITORY_LOGIN", `${profileFile(profile)} names no repository with the address ${address}.`);
+    const [, user, token] = /^([^:]*):(.+)$/s.exec((env[variable] ?? "").trim()) ?? [];
+    if (user === undefined || token === undefined) throw new WinSpaceError("REPOSITORY_LOGIN", `The environment variable ${variable} is missing or does not contain user:token.`);
+    known.set(address, { user, token });
+  }
+  return new Logins({ get: (address) => Promise.resolve(known.get(address)), store: () => Promise.resolve() }, () => Promise.resolve(undefined));
 }
 
 const notListed = (version: string | undefined, listed: string[], profile: string) =>
@@ -163,24 +185,32 @@ async function test(options: Options, input: PrepareInput, control: { signal: Ab
   const wrong = versions.find((v) => !tools.powershell.includes(v));
   if (versions.length === 0 || wrong !== undefined) throw notListed(wrong, tools.powershell, profile);
   const files = await testFiles(options.rest.map((f) => path.resolve(io.cwd, f)), path.join(project, powershell.tests ?? ""));
+  const covered: CoveredFile[][] = [];
   for (const version of versions) {
     say(`PowerShell ${version}`);
-    const report = await runPester({ ...input, version, files }, { ...control, onOutput: options.json ? (options.quiet ? () => undefined : io.err) : io.out });
+    const report = await runPester({ ...input, version, files, coverage: options.coverage !== undefined }, { ...control, onOutput: options.json ? (options.quiet ? () => undefined : io.err) : io.out });
     for (const line of describeModules(report.modules)) say(line);
     const warning = outsideWarning(report.modules);
     if (warning !== undefined) io.err(`Warning: ${warning}\n`);
-    runs.push({ powershell: version, ok: report.errors.length === 0 && report.tests.every((t) => t.result !== "failed"), ...report });
+    const { coverage, ...rest } = report;
+    if (coverage) covered.push(coverage);
+    runs.push({ powershell: version, ok: report.errors.length === 0 && report.tests.every((t) => t.result !== "failed"), ...rest });
   }
-  if (options.junit !== undefined) {
-    const file = path.resolve(io.cwd, options.junit);
+  const write = async (name: string, text: string) => {
+    const file = path.resolve(io.cwd, name);
     await fs.mkdir(path.dirname(file), { recursive: true });
-    await fs.writeFile(file, toJUnit(project, runs));
-  }
+    await fs.writeFile(file, text);
+  };
+  if (options.junit !== undefined) await write(options.junit, toJUnit(project, runs));
+  const coverage = mergeCoverage(covered);
+  const total = summarize(coverage);
+  if (options.coverage !== undefined) await write(options.coverage, toCobertura(project, coverage, new Date()));
   const ok = runs.every((r) => r.ok);
-  if (options.json) io.out(json({ ok, project, profile, runs }));
+  if (options.json) io.out(json({ ok, project, profile, runs, ...(options.coverage !== undefined && { coverage: { ...total, files: coverage.map((f) => ({ file: f.file, ...summarize([f]), missedLines: missedLines(f) })) } }) }));
   else {
     const count = (r: TestRun, result: string) => r.tests.filter((t) => t.result === result).length;
     io.out(`\n${runs.map((r) => `PowerShell ${r.powershell}: ${count(r, "passed")} passed, ${count(r, "failed")} failed, ${count(r, "skipped")} skipped${r.errors.length > 0 ? `, ${r.errors.length} errors outside of tests` : ""}`).join("\n")}\n`);
+    if (options.coverage !== undefined) io.out(`Coverage: ${total.percent} % (${total.executed} of ${total.commands} commands)\n`);
   }
   return ok ? 0 : 1;
 }

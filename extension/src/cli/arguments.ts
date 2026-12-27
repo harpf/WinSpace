@@ -11,6 +11,9 @@ export interface Options {
   allowHttp: string[];
   json: boolean;
   junit: string | undefined;
+  coverage: string | undefined;
+  /** Address of a repository and the variable with its login. */
+  logins: { address: string; variable: string }[];
   quiet: boolean;
   locked: boolean;
   /** Text for "run". */
@@ -21,11 +24,12 @@ export interface Options {
 
 const COMMANDS: Record<string, string[]> = {
   check: ["json"],
-  test: ["powershell", "json", "junit", "locked"],
-  run: ["powershell", "command", "locked"],
-  exec: ["locked"],
+  test: ["powershell", "json", "junit", "coverage", "locked", "login"],
+  run: ["powershell", "command", "locked", "login"],
+  exec: ["locked", "login"],
 };
 const COMMON = ["project", "profile", "root", "allow-http", "quiet"];
+const REPEATED = new Set(["allow-http", "login"]);
 const FLAGS = new Set(["json", "quiet", "locked"]);
 
 /** Behind the first word of "run" and "exec", everything belongs to the called program. */
@@ -52,7 +56,7 @@ export function parseArguments(args: string[]): Options {
       }
       const value = inline ?? left.shift();
       if (value === undefined || value === "") throw new UsageError(`--${long} needs a value.`);
-      if (long !== "allow-http" && values.has(long)) throw new UsageError(`--${long} is given twice.`);
+      if (!REPEATED.has(long) && values.has(long)) throw new UsageError(`--${long} is given twice.`);
       values.set(long, [...(values.get(long) ?? []), value]);
     }
   }
@@ -61,8 +65,15 @@ export function parseArguments(args: string[]): Options {
   if (command === "run" && (text === undefined) === (rest.length === 0)) throw new UsageError("\"run\" needs either a script or -c with a text.");
   if (command === "exec" && rest.length === 0) throw new UsageError("\"exec\" needs a program.");
   if (command === "check" && rest.length > 0) throw new UsageError(`Unexpected "${rest[0] ?? ""}".`);
+  const logins = (values.get("login") ?? []).map((value) => {
+    // An address can contain "=" too
+    const [, address = "", variable = ""] = /^(.+)=([A-Za-z_][A-Za-z0-9_]*)$/.exec(value) ?? [];
+    // The value is not repeated, in case somebody has written the token itself
+    if (address === "") throw new UsageError("--login needs the form <address>=<name of an environment variable>.");
+    return { address, variable };
+  });
   return {
-    command, text, rest, project: one("project"), profile: one("profile") ?? "", powershell: one("powershell"), root: one("root"),
+    command, text, logins, coverage: one("coverage"), rest, project: one("project"), profile: one("profile") ?? "", powershell: one("powershell"), root: one("root"),
     allowHttp: values.get("allow-http") ?? [], json: values.has("json"), junit: one("junit"), quiet: values.has("quiet"), locked: values.has("locked"),
   };
 }
