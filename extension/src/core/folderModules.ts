@@ -5,7 +5,7 @@ import type { Config } from "./config.ts";
 import { WinSpaceError } from "./errors.ts";
 import { decodeManifest } from "./generator.ts";
 import { copyFolder } from "./moduleCopy.ts";
-import type { LockedDownload, LockedFolder } from "./lock.ts";
+import { outdatedLock, type LockedDownload, type LockedFolder } from "./lock.ts";
 import type { PackageInfo } from "./nuspec.ts";
 import { readManifest, type ScriptFolder, type Shell } from "./powershell.ts";
 import { errorCode } from "./removeTree.ts";
@@ -19,6 +19,11 @@ import { compareVersions } from "./versions.ts";
 export interface FolderModule {
   info: PackageInfo;
   entry: LockedFolder;
+}
+
+function isInside(project: string, folder: string): boolean {
+  const relative = path.relative(project, folder);
+  return !path.isAbsolute(relative) && relative.split(path.sep)[0] !== "..";
 }
 
 const isManifest = (name: string) => /\.psd1$/i.test(name);
@@ -50,8 +55,8 @@ async function findFolder(folder: string, name: string, version: string): Promis
 }
 
 /** Copies all modules with a "path" into the space and reads there what they need. */
-export async function copyFolderModules({ space, config, shell, scripts, lock, signal, log }: {
-  space: Space; config: Config; shell: Shell; scripts: ScriptFolder; lock: Record<string, LockedDownload | LockedFolder>; signal?: AbortSignal; log?: (text: string) => void;
+export async function copyFolderModules({ space, config, shell, scripts, lock, locked, signal, log }: {
+  space: Space; config: Config; shell: Shell; scripts: ScriptFolder; lock: Record<string, LockedDownload | LockedFolder>; locked?: string; signal?: AbortSignal; log?: (text: string) => void;
 }): Promise<FolderModule[]> {
   const result: FolderModule[] = [];
   for (const { name, version, source } of config.powershell.dependencies) {
@@ -67,7 +72,13 @@ export async function copyFolderModules({ space, config, shell, scripts, lock, s
     }
     const sha256 = await hashFolder(target);
     const old = Object.entries(lock).find(([n]) => n.toLowerCase() === name.toLowerCase())?.[1];
-    if (old && "path" in old && old.path === source.path && old.version === version && old.sha256 !== sha256) {
+    const fits = old !== undefined && "path" in old && old.path === source.path && old.version === version;
+    if (locked !== undefined && !fits) throw outdatedLock(locked, `${id} ${version} from ${source.path}`, old);
+    if (fits && old.sha256 !== sha256) {
+      // Inside the project, Git decides on the content. It also changes line endings, and so the checksum
+      if (locked !== undefined && !isInside(space.project, folder)) {
+        throw new WinSpaceError("LOCK_OUTDATED", `The content of ${id} in ${folder} is not the one in ${locked}, but its version is still ${version}. Raise the version of the module, or start once without --locked and commit ${locked}.`);
+      }
       log?.(`Warning: the content of ${id} in ${folder} has changed since the last start, but its version is still ${version}`);
     }
     log?.(`Module ${id} ${version} from ${folder}`);

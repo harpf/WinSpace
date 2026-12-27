@@ -615,6 +615,7 @@ passes its schema on to it. The checks also work without it.
 | Message | What to do |
 | --- | --- |
 | `Install-Module is blocked in a space ...` | See [trying a module in a terminal](#trying-a-module-in-a-terminal) |
+| `winspace.lock does not match the configuration ...` | Only on the command line with `--locked`, see [CI](command-line.md#ci) |
 | `... needs a login`, `... has refused the login` | Renew the space and enter it, see [logins](#logins-for-repositories) |
 | `... both need ...` | Add the named module with its source under `powershell.dependencies` |
 | `... comes from a folder and needs ...` | Add the named module under `powershell.dependencies`, with `path` if it is internal |

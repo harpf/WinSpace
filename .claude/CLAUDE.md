@@ -14,7 +14,7 @@ the start with `NOT_SUPPORTED`; remove them from `unsupported` in `prepare.ts` w
 built. The command line `winspace` (`src/cli/`) offers `check`, `test`, `run` and `exec` without VS Code.
 `examples/` holds sample projects.
 
-Done: 0.1 to 0.3, 1.1 to 1.31. Next: 1.32.
+Done: 0.1 to 0.3, 1.1 to 1.32. Next: 1.33.
 Open: 0.4, a manual test by the project owner, see
 `docs/remote.md` (checklist). Its result can change decision 2, so tools are
 unpacked only in `placeTools` in `space.ts`. Work on packages one at a time and in order.

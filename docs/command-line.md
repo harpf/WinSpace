@@ -2,7 +2,8 @@
 
 `winspace` does without VS Code what the extension does in it: it creates a fresh space from
 `winspace.yaml`, runs something in it and deletes it. It is meant for CI servers such as Forgejo,
-for scheduled scripts and for agents.
+for scheduled scripts and for agents. For daily work, the extension stays the main way. Both use the same
+`winspace.yaml` and lock files, and can run at the same time.
 
 **State:** early version, tested automatically on Windows Server 2022 and 2025 with PowerShell 5.1 and 7.
 **Not tested:** Windows 11, a real Forgejo runner, ScriptRunner, and Ctrl+C in a real console.
@@ -31,6 +32,7 @@ The folder contains `winspace.cmd`, `winspace.cjs` and the folder `scripts`. All
 ```powershell
 winspace check
 winspace test
+winspace test --locked --junit results.xml
 winspace test tests\Module.Tests.ps1 --powershell 5.1
 winspace run Build.ps1 -Configuration Release
 winspace run -c "Get-Module -ListAvailable"
@@ -52,7 +54,8 @@ winspace exec -- cmd /d /c build.cmd
   can see modules for all users, see [P01](problems.md#p01-new-powershell-processes-see-modules-of-the-computer).
 - `run` cannot ask questions, so `Read-Host` fails instead of waiting forever.
 - `exec` does not start batch files itself. Use `cmd /d /c`.
-- `winspace.lock` is written as in VS Code. Commit it, so that all computers load the same.
+- `winspace.lock` is written as in VS Code. Commit it, so that all computers load the same. With `--locked` it
+  is only read, see [CI](#ci).
 
 ## Options
 
@@ -63,6 +66,7 @@ Options stand before the script or program. Everything behind it is passed on un
 | `--project <folder>` | all | Folder with `winspace.yaml`. Default: the current folder |
 | `--profile <name>` | all | Uses `winspace.<name>.yaml`, see [profiles](configuration.md#profiles) |
 | `--powershell <version>` | `test`, `run` | One version from `winspace.yaml` |
+| `--locked` | `test`, `run`, `exec` | Loads only what the lock file names and never changes it, see [CI](#ci) |
 | `--json` | `check`, `test` | Writes the result as [JSON](#json) |
 | `--junit <file>` | `test` | Also writes the result as JUnit, after a complete run |
 | `--root <folder>` | all | Folder for spaces and downloads. Default: `%LOCALAPPDATA%\winspace`, shared with VS Code. The setting `winspace.root` does not apply here |
@@ -128,8 +132,17 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: winspace check
-      - run: winspace test --junit results.xml
+      - run: winspace test --locked --junit results.xml
 ```
+
+**`--locked`** makes sure that a CI run uses exactly what was committed:
+
+- If a tool or module is missing in the lock file, or has another version or source, the run stops with
+  `LOCK_OUTDATED` before it looks for it. Entries that are not needed do not matter.
+- Downloads are compared with their checksums, with and without this option.
+- A module with a `path` outside of the project must have the content that the lock file names. Inside the project,
+  Git decides on the content, so only its version and path are compared.
+- To update the file, start the space in VS Code or run `winspace test` without the option, then commit it.
 
 - Runners need access to the addresses named in `winspace.lock`, or [mirrors](company-rules.md#mirrors).
 - Two jobs can run at the same time. They share only verified downloads.
@@ -147,14 +160,15 @@ administrator rights. Useful instructions for an agent:
 
 ```text
 Run PowerShell only with: winspace run -c "<commands>"
-Run tests with: winspace test --json --quiet
+Run tests with: winspace test --locked --json --quiet
 Exit code 125 means that WinSpace failed, not the test.
 Nothing in TEMP or $HOME survives a call. Keep results in the project folder.
 ```
 
 ## Limits
 
-- **Logins:** repositories with a login do not work yet. The start ends with `REPOSITORY_LOGIN`.
+- **Logins:** repositories with a login do not work yet. The start ends with `REPOSITORY_LOGIN`. A way is
+  proposed in [work package 1.36](work-packages.md#m1-core).
 - **No lasting space:** each call takes the time for a new one, see [measurements](measurements.md).
 - **No terminal:** for interactive work use VS Code.
 - `Install-SpaceModule` exists only in terminals of VS Code.

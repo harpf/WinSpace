@@ -18,7 +18,7 @@ The steps for 0.4 are in the [checklist](remote.md#checklist).
 
 ## M1 Core
 
-Done: 1.1 to 1.31. Next: 1.32. The project owner asked for profiles (1.21) before 1.11
+Done: 1.1 to 1.32. Next: 1.33. The project owner asked for profiles (1.21) before 1.11
 and for 1.22 to 1.29 before 1.13. The project owner agreed on 2026-12-25 to start them before M0 is
 finished. The results of 0.4 decide only whether tools are unpacked for every space.
 Until then decision 2 applies; a change affects one function in `space.ts`.
@@ -55,7 +55,8 @@ Until then decision 2 applies; a change affects one function in `space.ts`.
 | 1.29 | Rules for companies: implementation | As decided in 1.28 | 1.28 |
 | 1.30 | Shared templates of a company from a network folder | Templates appear in the view and cannot be changed there | 1.29 |
 | 1.31 | Command line: `check`, `test`, `run`, `exec`; JSON and JUnit, see [command line](command-line.md) | The example passes on both servers without VS Code; no space stays behind | 1.29 |
-| 1.32 | Command line for CI: stop instead of changing the lock file; logins without a window, after agreeing on a way with the project owner | A CI run loads only what is in the lock file | 1.31 |
+| 1.32 | Command line for CI: `--locked` stops instead of changing the lock file | A CI run loads only what is in the lock file | 1.31 |
+| 1.36 | Command line: logins for repositories, **proposal, not decided**: `--login <address>=<name>`, where `<name>` is an environment variable with `user:token`. The address comes from the call and not from `winspace.yaml`, the token is not visible in the list of processes, and a space does not get the variable | Agreed with the project owner; token reaches neither space, log nor another address | 1.32 |
 | 1.33 | Test matrix: several versions of PowerShell 7 and of a module in one run; code coverage | Results are separate for each combination, in VS Code and on the command line | 1.31 |
 | 1.34 | End detached programs with a Windows job object (P20); decide how the native part is built and signed | A program that detaches itself ends with its space | 1.31 |
 | 1.35 | Command line: a space that serves several calls, for agents | It starts empty, ends on request or after a time limit, and is never reused after that | 1.34 |
