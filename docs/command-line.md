@@ -42,7 +42,7 @@ winspace exec -- cmd /d /c build.cmd
 | Command | Effect |
 | --- | --- |
 | `check` | Checks `winspace.yaml` or a profile and the [rules of the company](company-rules.md). Creates no space |
-| `test [file or folder ...]` | Runs Pester tests as the Test Explorer does: every version of PowerShell in a space of its own. Without names all tests of the project |
+| `test [file or folder ...]` | Runs Pester tests as the Test Explorer does: every version of PowerShell, or every combination of the [test matrix](configuration.md#testmatrix), in a space of its own. Without names all tests of the project |
 | `run <script.ps1> [arguments]` | Runs a script in PowerShell. The module of the project is loaded as in a terminal |
 | `run -c <text>` | Runs commands in the same way |
 | `exec -- <program> [arguments]` | Runs any program that is in the space or belongs to Windows |
@@ -65,7 +65,7 @@ Options stand before the script or program. Everything behind it is passed on un
 | --- | --- | --- |
 | `--project <folder>` | all | Folder with `winspace.yaml`. Default: the current folder |
 | `--profile <name>` | all | Uses `winspace.<name>.yaml`, see [profiles](configuration.md#profiles) |
-| `--powershell <version>` | `test`, `run` | One version from `winspace.yaml` |
+| `--powershell <version>` | `test`, `run` | One version from `winspace.yaml`; with `test` also from the [test matrix](configuration.md#testmatrix) |
 | `--locked` | `test`, `run`, `exec` | Loads only what the lock file names and never changes it, see [CI](#ci) |
 | `--json` | `check`, `test` | Writes the result as [JSON](#json) |
 | `--junit <file>` | `test` | Also writes the result as JUnit, after a complete run |
@@ -105,6 +105,7 @@ appear at any time.
   "profile": "",
   "runs": [
     {
+      "label": "PowerShell 5.1",
       "powershell": "5.1",
       "ok": false,
       "tests": [
@@ -119,6 +120,8 @@ appear at any time.
 
 - `result` is `passed`, `failed` or `skipped`. `errors` lists problems outside of single tests.
 - `origin` is `space`, `system`, `project` or `outside`. `outside` means that a module of the computer was used.
+- With a [test matrix](configuration.md#testmatrix), `runs` has an entry for each combination, and `matrix` in it names the
+  versions of its modules, for example `{ "dbatools": "1.1.145" }`. `label` is meant for people.
 - With `--coverage`, `coverage` contains `percent`, `commands`, `executed` and `files`, each with its `missedLines`,
   for all versions together.
 - `check` returns `problems` with `file`, `message` and, if known, `line`, `column` and `code`.

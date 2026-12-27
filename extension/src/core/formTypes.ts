@@ -26,6 +26,8 @@ export interface FormState {
   systemNames: string[];
   manifests: string[];
   modules: { name: string; version: string; source: string; folder: boolean; origin: Origin; before?: string }[];
+  /** Versions for tests. "modules" has every module that can be listed. */
+  matrix: { powershell: Field<string[]>; modules: { name: string; versions: Field<string[]> }[] };
   repositories: { name: string; value: string; origin: Origin }[];
   env: { name: string; value: string; origin: Origin }[];
   /** Entries that only the text shows. */

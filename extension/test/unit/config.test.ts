@@ -20,7 +20,7 @@ describe("valid configuration", () => {
   it("fills in the defaults", () => {
     assert.deepEqual(parseConfig(base).config, {
       name: "demo", autostart: true, tools: { powershell: [] },
-      powershell: { systemModules: "all", repositories: {}, dependencies: [] },
+      powershell: { systemModules: "all", repositories: {}, dependencies: [], testMatrix: { dependencies: {} } },
       clean: [], env: {}, setup: [], tasks: {},
     });
   });

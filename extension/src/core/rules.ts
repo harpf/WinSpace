@@ -162,6 +162,8 @@ export function violations(config: Config, rules: Rules): Violation[] {
   return [
     ...config.tools.powershell.flatMap((v, i): Violation[] => (isPowerShellAllowed(v, rules) ? []
       : [{ path: ["tools", "powershell", i], message: withContact(`PowerShell ${v} is too old. A rule of your company requires ${rules.minimumPowerShell ?? ""} or later.`, rules) }])),
+    ...(config.powershell.testMatrix.powershell ?? []).flatMap((v, i): Violation[] => (isPowerShellAllowed(v, rules) ? []
+      : [{ path: ["powershell", "testMatrix", "powershell", i], message: withContact(`PowerShell ${v} is too old. A rule of your company requires ${rules.minimumPowerShell ?? ""} or later.`, rules) }])),
     ...config.powershell.dependencies.filter((d) => !isModuleAllowed(d.name, rules)).map((d): Violation => ({ path: ["powershell", "dependencies", d.name], message: blockedModule(d.name, rules).message })),
     ...Object.entries(config.powershell.repositories).filter(([, a]) => !isRepositoryAllowed(a, rules)).map(([name, a]): Violation => ({ path: ["powershell", "repositories", name], message: blockedRepository(a, rules) })),
     ...(isRepositoryAllowed(GALLERY_ADDRESS, rules) ? [] : config.powershell.dependencies.filter((d) => d.source.kind === "repository" && d.source.repository === GALLERY))

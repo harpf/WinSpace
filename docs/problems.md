@@ -51,6 +51,8 @@ and what was decided. Read it before working on the affected part.
 | [P17](#p17-checksum-file-of-powershell-has-changing-encoding) | Checksum file of PowerShell has changing encoding | solved | confirmed | |
 | [P18](#p18-synced-project-copy-breaks-the-editor) | Synced project copy breaks the editor | solved | expected | |
 | [P19](#p19-git-distinguishes-upper-and-lower-case) | Git distinguishes upper and lower case | solved | confirmed | 1.3 |
+| [P35](#p35-powershell-7-did-not-find-a-command-once) | PowerShell 7 did not find a command once | open | expected | 1.37 |
+| [P36](#p36-first-test-runs-at-the-same-time-disturb-each-other) | First test runs at the same time disturb each other | solved | confirmed | 1.37 |
 
 ## Open
 
@@ -154,6 +156,16 @@ Solved in M1 except for one folder.
 - **State:** in the integration test on both servers (1.9), terminals, renewals, a cancelled
   start and closing the window left no space behind. Programs that detach themselves on
   purpose are not part of that test. A Windows job object would solve it, but needs native code.
+
+### P35 PowerShell 7 did not find a command once
+
+- **Effect:** a space did not start: `MODULE_INVALID`, "The term 'Import-PowerShellDataFile' is not recognized".
+  Seen once with 7.6.11 on Windows Server 2025, in one of many starts of the same test. The next start works.
+- **Cause:** not known. The command belongs to `Microsoft.PowerShell.Utility`, which PowerShell loads automatically
+  at the first use. This probably failed for a moment.
+- **Change in 1.37:** WinSpace now loads this module explicitly before it reads a manifest, as it did in 5.1.
+- **Open:** the failure cannot be repeated on purpose, so it is not proven that this helps. Terminals and
+  tests in 7 still rely on automatic loading. If it appears there, load the module in `Enter-Space.ps1` too.
 
 ## Accepted limitations
 
@@ -368,3 +380,17 @@ the next Windows release brings PowerShell 7 as the upgrade for 5.1; versions up
   [installing](command-line.md#installing). WinSpace does not switch the policy off.
 - **State:** follows from the documentation of PowerShell; not seen here. The VSIX is not affected as far as known,
   because VS Code unpacks it.
+
+### P36 First test runs at the same time disturb each other
+
+- **Effect:** a test run ends with `Was not able to create a Pester Registry key for TestRegistry`, and all its
+  tests fail. Seen in the tests of WinSpace. It could also happen with parallel profiles, windows or calls of the
+  command line, above all on new CI servers.
+- **Cause:** Pester creates `HKEY_CURRENT_USER\Software\Pester` at its first run for a user. It first looks whether
+  the key exists and then creates it. If two runs do this at the same moment, one of them fails. The registry
+  is shared by all spaces.
+- **Solution:** WinSpace creates the key before it loads Pester, in a way that accepts an existing key. It is the
+  same key that Pester creates and leaves behind anyway.
+- **How sure:** the error was seen in two runs on new servers, and its text names the cause. It could not be repeated
+  on purpose: a test that starts six first runs at once, four times, also passes without the solution. So the
+  test only shows that such runs work, not that the solution is needed.

@@ -14,8 +14,7 @@ the start with `NOT_SUPPORTED`; remove them from `unsupported` in `prepare.ts` w
 built. The command line `winspace` (`src/cli/`) offers `check`, `test`, `run` and `exec` without VS Code.
 `examples/` holds sample projects.
 
-Done: 0.1 to 0.3, 1.1 to 1.33 and 1.36. Next: 1.37, after the project
-owner has agreed on its setting.
+Done: 0.1 to 0.3, 1.1 to 1.33, 1.36 and 1.37. Next: 1.34.
 Open: 0.4, a manual test by the project owner, see
 `docs/remote.md` (checklist). Its result can change decision 2, so tools are
 unpacked only in `placeTools` in `space.ts`. Work on packages one at a time and in order.
@@ -65,6 +64,7 @@ changed decisions there. In short:
   describe additions in `docs/command-line.md`.
 - Tasks run in a pseudoterminal owned by WinSpace, not as VS Code process tasks.
 - `winspace.yaml` accepts exact versions only.
+- `powershell.testMatrix` applies only to tests, never to terminals. Each combination is a space of its own (`matrix.ts`).
 - Only the newest generation of Pester is supported, at the moment 6.x.
 - `powershell.systemModules` is `all` or a list. With a list, nothing else may be
   available except the three core modules.

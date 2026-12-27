@@ -152,6 +152,7 @@ Needs at least one version under `tools.powershell`.
 | `systemModules` | `all` or a list of names | `all` | Which modules of Windows and PowerShell may be used |
 | `repositories` | name and address | none | Further sources beside the PowerShell Gallery |
 | `dependencies` | name and version or source | none | Modules that are loaded into the space |
+| [`testMatrix`](#testmatrix) | versions of PowerShell and modules | none | Runs the tests with every combination |
 
 Modules installed on the computer are never available in a space, neither from the user
 profile nor from `C:\Program Files`. A space can therefore use version 2 of a module
@@ -242,6 +243,44 @@ powershell:
   warning. The space starts anyway, because such modules are often under development.
 - What the module needs must be listed too, unless it belongs to Windows or PowerShell. WinSpace
   stops with `MODULE_NOT_LISTED` instead of searching the Gallery, because the name could be internal.
+
+### `testMatrix`
+
+Runs the tests with several versions, for example to check whether a module works with an older version of
+another one. Without it, tests run once for each version under `tools.powershell`.
+
+```yaml
+version: 1
+name: my-module
+tools:
+  powershell: ["5.1", "7.6.11"]
+powershell:
+  dependencies:
+    Pester: "6.3.0"
+    dbatools: "2.1.0"
+  testMatrix:
+    powershell: ["5.1", "7.6.11", "7.7.0"]
+    dependencies:
+      dbatools: ["1.1.145", "2.1.0"]
+```
+
+| Entry | Meaning |
+| --- | --- |
+| `powershell` | Versions for tests, also several 7.x. Default: those under `tools.powershell` |
+| `dependencies` | For each module a list of versions. The module must also be listed under `powershell.dependencies` |
+
+- **Every combination is a test run of its own** with a fresh space. This example has 3 x 2 = 6 runs. The Test
+  Explorer shows each as an entry, such as "PowerShell 5.1, dbatools 1.1.145".
+- **Terminals do not change.** They keep the versions under `tools` and `dependencies`. If a list does not contain
+  the usual version, it is not tested.
+- **Time and space:** the runs follow one another, because tests can write to the project folder. Each version of
+  PowerShell 7 needs about 100 MB for its archive. At most 50 combinations are possible.
+- **Not every combination has to work.** An old module may need modules that contradict others; this run then
+  stops with `MODULE_CONFLICT`, and the command line ends. Single combinations cannot be excluded yet.
+- **Lock file:** under `testMatrix`, it contains for each combination only what differs from the usual entries. WinSpace
+  before 0.24.0 removes this part when it writes the file.
+- **Profiles** change single entries. `testMatrix:` without a value removes the whole matrix, and a module without a
+  value takes only this one out of it.
 
 ### `repositories`
 
@@ -339,7 +378,7 @@ Names follow the same rule as `name`.
 ## Tests with Pester
 
 The Test Explorer of VS Code lists all `*.Tests.ps1` files for each version of PowerShell in
-the active profile. Single tests appear after their first run.
+the active profile, or for each combination of the [test matrix](#testmatrix). Single tests appear after their first run.
 
 - **Every run gets a new space for each version** and deletes it afterwards. It does not
   touch the space of your terminals. The versions run one after the other.
@@ -451,7 +490,7 @@ You can change `winspace.yaml` and profiles in two views and switch at any time:
 
 - **Text** is the normal editor and opens by default.
 - **Form** shows fields for name, automatic start, PowerShell versions, module, tests, system
-  modules, modules, repositories and variables. Open it with the button at the top right of the editor, with "Open Form" in the
+  modules, modules, test matrix, repositories and variables. Open it with the button at the top right of the editor, with "Open Form" in the
   context menu of a profile, or with the command **WinSpace: Open Form**.
 
 Both show the same file. The form stores nothing itself and changes only the lines concerned, so

@@ -72,6 +72,26 @@
               }
             }
           }
+        },
+        "testMatrix": {
+          "type": "object",
+          "description": "Runs the tests with several versions, each combination in a space of its own. Terminals do not change.",
+          "additionalProperties": false,
+          "properties": {
+            "powershell": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": { "type": "string", "pattern": "^(5\\.1|7\\.\\d+\\.\\d+)$", "x-expected": "\"5.1\" or an exact version such as \"7.6.11\"" },
+              "description": "Versions of PowerShell for tests, also several 7.x. Default: those under \"tools\"."
+            },
+            "dependencies": {
+              "type": "object",
+              "description": "Versions of modules that are listed under \"dependencies\".",
+              "propertyNames": { "$ref": "#/definitions/moduleName" },
+              "additionalProperties": { "type": "array", "minItems": 1, "uniqueItems": true, "items": { "$ref": "#/definitions/moduleVersion" }, "description": "Versions of this module to test with." }
+            }
+          }
         }
       }
     },

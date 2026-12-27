@@ -1,6 +1,7 @@
 import * as path from "node:path";
 import * as vscode from "vscode";
 import type { CompanyTemplates } from "../core/companyTemplates.ts";
+import { combinationsOf } from "../core/matrix.ts";
 import type { Config } from "../core/config.ts";
 import { formatSize, takeInventory, type ArchiveInfo, type SpaceInfo } from "../core/inventory.ts";
 import { BASE, listProjects, listTemplates, templateFolder, type KnownProject } from "../core/profiles.ts";
@@ -29,6 +30,8 @@ export function details(config: Config): Map<string, { text: string; icon: strin
     const from = d.source.kind === "path" ? d.source.path : d.source.repository === "PSGallery" ? "" : d.source.repository;
     lines.set(d.name, { text: [d.version, from].filter(Boolean).join(" · "), icon: "library" });
   }
+  const { testMatrix } = powershell;
+  if (testMatrix.powershell || Object.keys(testMatrix.dependencies).length > 0) lines.set("Test matrix", { text: `${combinationsOf(config).length} test runs`, icon: "beaker" });
   for (const name of Object.keys(config.env)) lines.set(name, { text: "variable", icon: "symbol-variable" });
   return lines;
 }

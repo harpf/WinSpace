@@ -18,7 +18,7 @@ The steps for 0.4 are in the [checklist](remote.md#checklist).
 
 ## M1 Core
 
-Done: 1.1 to 1.33 and 1.36. Next: 1.37. The project owner asked for profiles (1.21) before 1.11
+Done: 1.1 to 1.33, 1.36 and 1.37. Next: 1.34. The project owner asked for profiles (1.21) before 1.11
 and for 1.22 to 1.29 before 1.13. The project owner agreed on 2026-12-25 to start them before M0 is
 finished. The results of 0.4 decide only whether tools are unpacked for every space.
 Until then decision 2 applies; a change affects one function in `space.ts`.
@@ -58,29 +58,10 @@ Until then decision 2 applies; a change affects one function in `space.ts`.
 | 1.32 | Command line for CI: `--locked` stops instead of changing the lock file | A CI run loads only what is in the lock file | 1.31 |
 | 1.36 | Command line: logins for repositories with `--login <address>=<environment variable>` | Token reaches neither space, log, lock file nor another address | 1.32 |
 | 1.33 | Code coverage in the Test Explorer and on the command line | Commands of both versions are added up and belong to the files of the project | 1.31 |
-| 1.37 | Test matrix: several versions of PowerShell 7 and of a module in one run. **The setting is a proposal, not decided**, see [below](#proposal-for-the-test-matrix) | Results are separate for each combination, in VS Code and on the command line | 1.33 |
+| 1.37 | [Test matrix](configuration.md#testmatrix): several versions of PowerShell 7 and of a module in one run | Results are separate for each combination, in VS Code and on the command line | 1.33 |
 | 1.34 | End detached programs with a Windows job object (P20); decide how the native part is built and signed | A program that detaches itself ends with its space | 1.31 |
 | 1.35 | Command line: a space that serves several calls, for agents | It starts empty, ends on request or after a time limit, and is never reused after that | 1.34 |
 | 1.20 | Remove `prototype/`, add `examples/powershell-module` | Only the new code remains | 1.11 to 1.19 |
-
-### Proposal for the test matrix
-
-```yaml
-powershell:
-  dependencies:
-    Pester: "6.3.0"
-    dbatools: "2.1.0"
-  testMatrix:
-    powershell: ["5.1", "7.6.11", "7.7.0"]
-    dependencies:
-      dbatools: ["1.1.145", "2.1.0"]
-```
-
-- Applies only to tests. Terminals keep the versions under `tools` and `dependencies`.
-- This example has 3 x 2 = 6 combinations. Each gets its own space and its own entry in the Test Explorer.
-- The lock file needs a new part, because it can contain only one version of a module today.
-- Open: whether combinations can be excluded, for example a module that does not support 5.1, and how many
-  are allowed.
 
 ## M2 Tools
 

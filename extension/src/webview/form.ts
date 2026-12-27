@@ -131,6 +131,32 @@ function modules(list: FormState["modules"]): HTMLElement {
     button("Add from folder", "Add module from a folder", () => send({ op: "addFolder" }), "add-folder"));
 }
 
+/** Versions separated by commas. */
+function versionList(path: FormPath, { value }: Field<string[]>, placeholder: string): HTMLInputElement {
+  const key = keyOf(path);
+  const text = value.join(", ");
+  const error = refused.get(key);
+  const input = h("input", { type: "text", id: key, value: error?.value ?? text, placeholder, spellcheck: false, attrs: error ? { "aria-invalid": "true", "aria-describedby": `${key}-error` } : {} });
+  input.addEventListener("change", () => {
+    if (input.value !== text || error) change({ op: "set", path, value: input.value.split(",").map((v) => v.trim().replace(/^"|"$/g, "")).filter(Boolean) }, input.value);
+  });
+  return input;
+}
+
+function matrix({ powershell, modules: list }: FormState["matrix"], { value: usual }: Field<string[]>): HTMLElement {
+  const base: FormPath = ["powershell", "testMatrix"];
+  // Nothing is set here and nothing in winspace.yaml either
+  const from = ({ value, origin }: Field<string[]>) => (origin === "base" && value.length === 0 ? undefined : origin);
+  const runs = [powershell.value.length > 0 ? powershell.value : usual, ...list.map((m) => m.versions.value).filter((v) => v.length > 0)].reduce((n, v) => n * v.length, 1);
+  return section("Test matrix",
+    h("p", { className: "help" }, `Tests can run with several versions, each combination in a space of its own. Separate versions with commas, leave fields empty for the usual version. Now: ${runs} test ${runs === 1 ? "run" : "runs"}.`),
+    row("PowerShell", versionList([...base, "powershell"], powershell, usual.join(", ")), [...base, "powershell"], "Also several versions of PowerShell 7.", from(powershell)),
+    ...list.map((m) => {
+      const path: FormPath = [...base, "dependencies", m.name];
+      return row(m.name, versionList(path, m.versions, "Usual version"), path, "", from(m.versions));
+    }));
+}
+
 interface PairOptions {
   title: string;
   help: string;
@@ -210,6 +236,7 @@ function render(): void {
         row("Tests", textInput(["powershell", "tests"], s.tests.value), ["powershell", "tests"], "Folder with *.Tests.ps1 files. Empty: the whole project.", shown(s.tests)), list),
       systemModules(s.systemModules, s.systemNames),
       modules(s.modules),
+      matrix(s.matrix, s.shells),
       pairs(REPOSITORIES, s.repositories),
       pairs(VARIABLES, s.env),
       ...(s.others.length > 0 ? [h("p", { className: "help" }, `Only visible in the text: ${s.others.join(", ")}`)] : []),

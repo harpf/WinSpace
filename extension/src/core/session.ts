@@ -20,6 +20,9 @@ export class CancelledError extends Error {
   }
 }
 
+/** The test matrix does not concern the space of a session. */
+const forSpace = (config: Config): Config => ({ ...config, powershell: { ...config.powershell, testMatrix: { dependencies: {} } } });
+
 export type Prepare = (control: { signal: AbortSignal; onStep: (step: string) => void }) => Promise<Prepared>;
 
 /**
@@ -83,7 +86,7 @@ export class Session {
   configChanged(config: Config | undefined): void {
     if (this.#starting) this.#saved = { config };
     if (!this.#prepared || this.#starting) return;
-    const same = config !== undefined && isDeepStrictEqual(config, this.#prepared.config);
+    const same = config !== undefined && isDeepStrictEqual(forSpace(config), forSpace(this.#prepared.config));
     if (same !== (this.#state.kind === "ready")) this.#set({ kind: same ? "ready" : "outdated" });
   }
 

@@ -145,7 +145,7 @@ describe("parts of the command line", () => {
 
   it("writes JUnit that stays valid with any message", () => {
     const file = path.join(project, "a", "A.Tests.ps1");
-    const xml = toJUnit(project, [{ powershell: "5.1", tests: [
+    const xml = toJUnit(project, [{ label: "PowerShell 5.1", tests: [
       { file, line: 1, name: "good \"one\" & <two>", result: "passed", milliseconds: 1500 },
       { file, line: 2, name: "bad", result: "failed", milliseconds: 1, message: "\u001b[31mred\u001b[0m \u0000 ä ]]>\nline 2" },
       { file, line: 3, name: "later", result: "skipped", milliseconds: 0 },
