@@ -1,4 +1,5 @@
 import { spawn } from "node:child_process";
+import * as fs from "node:fs/promises";
 import * as path from "node:path";
 import type { Space } from "./space.ts";
 
@@ -10,6 +11,8 @@ export interface Command {
 }
 
 export interface ProcessIO {
+  /** The program uses input and output of this process directly. "onOutput" gets nothing then. */
+  inherit?: boolean;
   onOutput?: (text: string) => void;
   signal?: AbortSignal;
 }
@@ -21,23 +24,23 @@ const OUTPUT_GRACE_MS = 2000;
  * Runs a program in a space without a window and waits for its end. A cancel ends the
  * program with everything it started and rejects with the reason of the signal.
  */
-export async function run(space: Space, command: Command, { onOutput, signal }: ProcessIO = {}): Promise<{ code: number }> {
+export async function run(space: Space, command: Command, { inherit = false, onOutput, signal }: ProcessIO = {}): Promise<{ code: number }> {
   signal?.throwIfAborted();
   if (!path.isAbsolute(command.file)) throw new Error(`"${command.file}" is not a full path.`);
   if (space.disposed) throw new Error("The space has already ended.");
   const child = spawn(command.file, command.args, {
     cwd: command.cwd,
     env: space.env,
-    windowsHide: true,
-    stdio: ["ignore", "pipe", "pipe"],
+    windowsHide: !inherit,
+    stdio: inherit ? "inherit" : ["ignore", "pipe", "pipe"],
     // Elsewhere a group is needed to end the children too
     detached: process.platform !== "win32",
   });
   const pid = child.pid;
   if (pid !== undefined) space.track(pid);
   for (const stream of [child.stdout, child.stderr]) {
-    stream.setEncoding("utf8");
-    stream.on("data", (text: string) => onOutput?.(text));
+    stream?.setEncoding("utf8");
+    stream?.on("data", (text: string) => onOutput?.(text));
   }
   let killed: Promise<void> | undefined;
   const cancel = () => {
@@ -49,8 +52,8 @@ export async function run(space: Space, command: Command, { onOutput, signal }: 
       child.once("error", reject);
       child.once("exit", () => {
         setTimeout(() => {
-          child.stdout.destroy();
-          child.stderr.destroy();
+          child.stdout?.destroy();
+          child.stderr?.destroy();
         }, OUTPUT_GRACE_MS).unref();
       });
       child.once("close", (exitCode) => resolve(exitCode ?? -1));
@@ -62,6 +65,21 @@ export async function run(space: Space, command: Command, { onOutput, signal }: 
     signal?.removeEventListener("abort", cancel);
     if (pid !== undefined) space.untrack(pid);
   }
+}
+
+/** Finds a program in PATH of the space as Windows does, but never in the current folder. */
+export async function findProgram(env: Readonly<Record<string, string>>, name: string, cwd: string): Promise<string | undefined> {
+  const windows = process.platform === "win32";
+  const variable = (key: string) => Object.entries(env).find(([n]) => n.toUpperCase() === key)?.[1] ?? "";
+  const folders = /[\\/]/.test(name) ? [cwd] : variable("PATH").split(path.delimiter).filter(Boolean);
+  const endings = windows && path.extname(name) === "" ? variable("PATHEXT").split(";").filter(Boolean) : [""];
+  for (const folder of folders) {
+    for (const ending of endings) {
+      const file = path.resolve(folder, name + ending);
+      if (await fs.stat(file).then((s) => s.isFile(), () => false)) return file;
+    }
+  }
+  return undefined;
 }
 
 /** Ends a process and everything it started. Does nothing if it has already ended. */

@@ -99,6 +99,21 @@ export function testArguments(space: Space, shell: Shell, scripts: ScriptFolder,
   ];
 }
 
+/** Arguments to run a text without a terminal. "request" is the file with the text. */
+export function commandArguments(space: Space, shell: Shell, scripts: ScriptFolder, request: string, module?: string): string[] {
+  return [
+    "-NoLogo", "-NoProfile", "-NonInteractive",
+    ...scriptArguments(scripts, "Invoke-InSpace.ps1", { WinSpaceRequest: request, Modules: space.paths.modules, SystemModules: shell.systemModules.join(path.delimiter), Load: shell.load?.join("|"), Module: module }),
+  ];
+}
+
+/** Text that calls a script. Like "-File", it takes "-Name" for parameters and everything else as plain text. */
+export function callScript(file: string, args: string[]): string {
+  // PowerShell also accepts typographic quotes as the end of a text
+  const quote = (text: string) => `'${text.replace(/['\u2018-\u201b]/g, "$&$&")}'`;
+  return ["&", quote(file), ...args.map((a) => (/^-[a-z_]\w*:?$/i.test(a) ? a : quote(a)))].join(" ");
+}
+
 export interface Manifest {
   version: string;
   required: { name: string; range: VersionRange }[];

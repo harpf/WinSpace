@@ -54,3 +54,10 @@ jobs:
           path: extension/winspace.vsix
           if-no-files-found: error
           retention-days: 14
+      - uses: actions/upload-artifact@v7
+        if: matrix.os == 'windows-2025'
+        with:
+          name: winspace-cli
+          path: extension/dist/cli
+          if-no-files-found: error
+          retention-days: 14

@@ -5,6 +5,7 @@
 | Path | Content |
 | --- | --- |
 | `extension/src/core/` | Logic without VS Code |
+| `extension/src/cli/` | [Command line](command-line.md): `arguments.ts` reads the call, `main.ts` carries it out, `index.ts` connects it with the process |
 | `extension/src/vscode/` | Everything that uses the VS Code API |
 | `extension/test/unit/` | Tests that run in Node |
 | `extension/test/integration/` | Test that runs in a real VS Code |
@@ -40,6 +41,7 @@
 | `sources.ts` | Public addresses that rules can replace |
 | `systemCheck.ts` | Looks for reasons why spaces do not work on a computer |
 | `pester.ts` | Runs Pester in a test space and reads its report |
+| `testFiles.ts`, `junit.ts` | Finds test files and writes results for CI servers |
 | `moduleCopy.ts` | Copies the module of the project into a test space |
 | `space.ts` | Creates and ends spaces, removes leftovers |
 | `environment.ts` | Builds the variables of a space |
@@ -89,17 +91,18 @@ Needs Node 24.5 or later (22.18 or later also works, except for the integration 
 | `npm run test:tools` | Tests with real downloads; behind a proxy set `NODE_USE_ENV_PROXY=1` |
 | `npm run test:integration` | Build and test in a downloaded VS Code; `VSCODE_VERSION` selects another version |
 | `npm run test:remote` | Test in a downloaded VS Code server with Chrome or Edge; `SERVER_PATH` and `BROWSER_PATH` name own copies |
+| `npm run build` | Bundles the extension and, in `dist/cli`, the command line |
 | `npm run package` | Build `winspace.vsix` |
 
 To try the package: Extensions, `...`, "Install from VSIX". Every run of the workflow
-`CI` also offers the VSIX for download as `winspace-vsix`, for 14 days at most. Only the 5 newest builds stay.
+`CI` also offers the VSIX for download as `winspace-vsix`, and the command line as `winspace-cli`, for 14 days at most. Only the 5 newest builds stay.
 
 ## Automatic tests
 
 | Workflow | When | What |
 | --- | --- | --- |
 | `CI` | pull requests and `main`; a new commit cancels the checks of the old one | Types, lint and unit tests on Windows Server 2022, 2025 and Linux; on Windows also VS Code in the current version and 1.90, and the remote test |
-| `Real sources` | every night, pull requests that change `src/core/`, `scripts/` or `examples/` | Real downloads on both servers |
+| `Real sources` | every night, pull requests that change `src/core/`, `src/cli/`, `scripts/` or `examples/` | Real downloads on both servers |
 | `Clean up` | every Sunday, or by hand | Deletes old runs, builds, caches and releases; a pull request that changes it only shows what would happen |
 
 Windows 11, real SSH connections and tunnels are not tested automatically. The remote test uses

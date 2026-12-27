@@ -13,6 +13,8 @@ The space exists as soon as the folder is complete. Processes come and go in it.
 If a project has several [profiles](configuration.md#profiles), each has its own space. They
 can run side by side and share only the project folder.
 
+Each call of the [command line](command-line.md) creates a space for one command and deletes it afterwards.
+
 ## Session
 
 Planned behaviour, see the [technical plan](technical-plan.md#7-lifecycle).
@@ -56,6 +58,52 @@ sequenceDiagram
     P-->>E: ends
     E->>D: reads the result, deletes the folder
 ```
+
+## Extended flow
+
+Green parts with solid borders are built. Yellow parts with dashed borders are planned for after version 1, see
+[section 17 of the technical plan](technical-plan.md#17-after-version-1-protection-for-agents-and-untrusted-code). Until then there is no choice and
+everything runs with your rights.
+
+### Windows computer
+
+```mermaid
+flowchart TD
+    V["VS Code<br/>terminals and tests"]:::built --> C
+    L["Command line<br/>scripts, agents"]:::built --> C
+    C["Check winspace.yaml and<br/>rules of the company"]:::built --> P
+    P{"Choose protection"}:::planned
+    P --> N["None<br/>your rights"]:::built
+    P -.-> A["MXC<br/>chosen folders and addresses"]:::planned
+    P -.-> B["Windows Sandbox<br/>virtual machine"]:::planned
+    N --> S
+    A -.-> S
+    B -.-> S
+    S["Create an empty space, run commands or tests"]:::built --> R["Show the result, or write JSON and JUnit<br/>Delete the space"]:::built
+    classDef built fill:#e1f5ee,stroke:#0f6e56,color:#04342c
+    classDef planned fill:#faeeda,stroke:#854f0b,color:#412402,stroke-dasharray:4 3
+```
+
+### Windows Server
+
+```mermaid
+flowchart TD
+    V["VS Code<br/>directly, SSH or tunnel"]:::built --> C
+    L["Command line<br/>Forgejo, ScriptRunner, agents"]:::built --> C
+    C["Check winspace.yaml and<br/>rules of the company on the server"]:::built --> P
+    P{"Choose protection"}:::planned
+    P --> N["None<br/>your rights"]:::built
+    P -.-> A["Account with few rights"]:::planned
+    P -.-> B["Virtual machine<br/>through vCenter"]:::planned
+    N --> S
+    A -.-> S
+    B -.-> S
+    S["Create an empty space, run commands or tests"]:::built --> R["Show the result, or write JSON and JUnit<br/>Delete the space"]:::built
+    classDef built fill:#e1f5ee,stroke:#0f6e56,color:#04342c
+    classDef planned fill:#faeeda,stroke:#854f0b,color:#412402,stroke-dasharray:4 3
+```
+
+With Windows Sandbox or a virtual machine, the space is created inside of it and not on the computer itself.
 
 ## What isolates and what does not
 

@@ -19,7 +19,8 @@ session and test run in a clean space. No WSL, no Docker, no admin rights.
 > | Managing modules, spaces and storage in the side bar | works, tested on Windows Server 2022 and 2025 |
 > | [Rules for companies](docs/company-rules.md): allowed modules, mirrors, shared templates | works, tested on Windows Server 2022 and 2025; group policy template not tested |
 > | Own module sources: folders, NuGet v2 and v3, with login | works, tested on Windows Server 2022 and 2025; private feeds of real services not tested |
-> | Node, Python, Git | planned (M2) |
+> | [Command line](docs/command-line.md) for CI servers, scripts and agents | works, tested on Windows Server 2022 and 2025; Forgejo not tested |
+> | Node, Python, Git, .NET | planned (M2) |
 > | Debugger | planned (M3) |
 
 ## Why
@@ -37,6 +38,7 @@ an environment that is defined in the repository and starts empty every time.
 - **More than PowerShell:** Node, Python and Git as further tools.
 - **Reproducible:** pinned versions, shared through your repository.
 - **Part of VS Code:** terminals, tasks and tests run inside the space.
+- **Also without VS Code:** the same tests on a CI server or for an agent.
 
 ## Configuration
 
@@ -78,7 +80,8 @@ machine or connect through VS Code Remote-SSH or Remote Tunnels, see
 
 WinSpace separates environments, not permissions. Programs run with your user rights, and
 the registry, installed programs and services are shared with your machine. Only open
-projects you trust. Known limits are in the [problem log](docs/problems.md).
+projects you trust. Protection for agents and untrusted code is
+[planned](docs/technical-plan.md#17-after-version-1-protection-for-agents-and-untrusted-code) for after version 1. Known limits are in the [problem log](docs/problems.md).
 
 ## Documentation and development
 

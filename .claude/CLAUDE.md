@@ -11,9 +11,10 @@ PowerShell 5.1, 7 and modules from the Gallery, a folder or other repositories f
 it and runs Pester tests in spaces of their own. A generator proposes `winspace.yaml` for
 PowerShell projects. Valid settings that are not built yet stop
 the start with `NOT_SUPPORTED`; remove them from `unsupported` in `prepare.ts` when they are
-built. `examples/` holds sample projects.
+built. The command line `winspace` (`src/cli/`) offers `check`, `test`, `run` and `exec` without VS Code.
+`examples/` holds sample projects.
 
-Done: 0.1 to 0.3, 1.1 to 1.30. Next: 2.1.
+Done: 0.1 to 0.3, 1.1 to 1.31. Next: 1.32.
 Open: 0.4, a manual test by the project owner, see
 `docs/remote.md` (checklist). Its result can change decision 2, so tools are
 unpacked only in `placeTools` in `space.ts`. Work on packages one at a time and in order.
@@ -43,8 +44,8 @@ sources` runs `test:tools`. `Clean up` deletes old runs, builds, caches and rele
   Git. Go follows after version 1.
 - Users configure `winspace.yaml` and optional profiles `winspace.<name>.yaml` that contain
   only the differences. WinSpace can generate `winspace.yaml` and writes the lock files itself.
-- WinSpace is not a security sandbox. Never describe it as one. Optional test runs in
-  Windows Sandbox come after version 1; do not build anything for them before.
+- WinSpace is not a security sandbox. Never describe it as one. Protection for agents and untrusted code
+  comes after version 1 (section 17 of the plan); do not build anything for it before.
 
 ## Decisions
 
@@ -57,7 +58,10 @@ changed decisions there. In short:
   space. Packages are always downloaded again.
 - Work happens in the project folder. Folders under `clean` are removed at start.
 - Workflows use `windows-2022` and `windows-2025`, not `windows-latest`.
-- The extension is written in TypeScript. Version 1 has no CLI.
+- Extension and command line are written in TypeScript and share `src/core`. Logic belongs there, not in
+  `src/cli` or `src/vscode`.
+- The JSON, options and exit codes of the command line are used by other programs. Do not change their meaning;
+  describe additions in `docs/command-line.md`.
 - Tasks run in a pseudoterminal owned by WinSpace, not as VS Code process tasks.
 - `winspace.yaml` accepts exact versions only.
 - Only the newest generation of Pester is supported, at the moment 6.x.
