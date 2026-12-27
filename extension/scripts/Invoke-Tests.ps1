@@ -37,6 +37,11 @@ $WinSpaceRequest = & {
     $ErrorActionPreference = 'Stop'
     $request = [IO.File]::ReadAllText($Before.file) | ConvertFrom-Json
     $state = @{ loaded = $Before.loaded; collect = $Before.collect; result = $request.result; error = $null; config = $null; run = $null }
+    if ([Environment]::OSVersion.Platform -eq 'Win32NT') {
+        # Pester creates this key itself, but fails if another run does so at the same moment. This call
+        # does not mind an existing key. See P36.
+        try { [Microsoft.Win32.Registry]::CurrentUser.CreateSubKey('Software\Pester').Dispose() } catch { $null = $_ }
+    }
     try {
         Import-Module Pester -Global
         $c = New-PesterConfiguration

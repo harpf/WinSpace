@@ -52,6 +52,7 @@ and what was decided. Read it before working on the affected part.
 | [P18](#p18-synced-project-copy-breaks-the-editor) | Synced project copy breaks the editor | solved | expected | |
 | [P19](#p19-git-distinguishes-upper-and-lower-case) | Git distinguishes upper and lower case | solved | confirmed | 1.3 |
 | [P35](#p35-powershell-7-did-not-find-a-command-once) | PowerShell 7 did not find a command once | open | expected | 1.37 |
+| [P36](#p36-first-test-runs-at-the-same-time-disturb-each-other) | First test runs at the same time disturb each other | solved | confirmed | 1.37 |
 
 ## Open
 
@@ -379,3 +380,14 @@ the next Windows release brings PowerShell 7 as the upgrade for 5.1; versions up
   [installing](command-line.md#installing). WinSpace does not switch the policy off.
 - **State:** follows from the documentation of PowerShell; not seen here. The VSIX is not affected as far as known,
   because VS Code unpacks it.
+
+### P36 First test runs at the same time disturb each other
+
+- **Effect:** a test run ends with `Was not able to create a Pester Registry key for TestRegistry`, and all its
+  tests fail. Seen in the tests of WinSpace. It could also happen with parallel profiles, windows or calls of the
+  command line, above all on new CI servers.
+- **Cause:** Pester creates `HKEY_CURRENT_USER\Software\Pester` at its first run for a user. It first looks whether
+  the key exists and then creates it. If two runs do this at the same moment, one of them fails. The registry
+  is shared by all spaces.
+- **Solution:** WinSpace creates the key before it loads Pester, in a way that accepts an existing key. It is the
+  same key that Pester creates and leaves behind anyway. A test starts six first runs at once, four times.
