@@ -10,6 +10,8 @@ export interface SpaceInfo {
   /** "own": this window. "left": its window has ended, so it can be deleted. */
   owner: "own" | "other" | "left";
   kind: "session" | "test";
+  /** Started by "winspace start" for several calls, see kept.ts. */
+  kept: boolean;
   project: string;
   profile: string;
   created: Date | undefined;
@@ -57,6 +59,7 @@ async function readSpace(root: string, id: string): Promise<SpaceInfo> {
     id, kind: raw.kind === "test" ? "test" : "session", project: text("project"), profile: text("profile"),
     owner: pid === process.pid ? "own" : isRunning(pid) ? "other" : "left",
     created: Number.isNaN(created.getTime()) ? undefined : created,
+    kept: (await kindOf(path.join(folder, "kept.json"))) === "file",
     size: await folderSize(folder),
   };
 }

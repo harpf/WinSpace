@@ -21,6 +21,7 @@ export type ErrorCode =
   | "RULES_INVALID"
   | "FILE_EXISTS"
   | "SPACE_BUSY"
+  | "SPACE_NOT_FOUND"
   | "TEST_RUN_FAILED"
   | "TOOL_NOT_AVAILABLE"
   | "VERSION_NOT_FOUND";

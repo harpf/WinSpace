@@ -14,6 +14,12 @@ export interface ProcessIO {
   /** The program uses input and output of this process directly. "onOutput" gets nothing then. */
   inherit?: boolean;
   onOutput?: (text: string) => void;
+  /** Passes on input and output unchanged. "onOutput" gets nothing then. */
+  relay?: {
+    input: (stdin: NodeJS.WritableStream) => void;
+    /** The program waits until a returned promise resolves. */
+    output: (stream: "stdout" | "stderr", data: Buffer) => Promise<void> | undefined;
+  };
   signal?: AbortSignal;
 }
 
@@ -24,7 +30,7 @@ const OUTPUT_GRACE_MS = 2000;
  * Runs a program in a space without a window and waits for its end. A cancel ends the
  * program with everything it started and rejects with the reason of the signal.
  */
-export async function run(space: Space, command: Command, { inherit = false, onOutput, signal }: ProcessIO = {}): Promise<{ code: number }> {
+export async function run(space: Space, command: Command, { inherit = false, onOutput, relay, signal }: ProcessIO = {}): Promise<{ code: number }> {
   signal?.throwIfAborted();
   if (!path.isAbsolute(command.file)) throw new Error(`"${command.file}" is not a full path.`);
   await space.guarded();
@@ -34,15 +40,35 @@ export async function run(space: Space, command: Command, { inherit = false, onO
     cwd: command.cwd,
     env: space.env,
     windowsHide: !inherit,
-    stdio: inherit ? "inherit" : ["ignore", "pipe", "pipe"],
+    stdio: inherit ? "inherit" : [relay ? "pipe" : "ignore", "pipe", "pipe"],
     // Elsewhere a group is needed to end the children too
     detached: process.platform !== "win32",
   });
   const pid = child.pid;
   if (pid !== undefined) space.track(pid);
-  for (const stream of [child.stdout, child.stderr]) {
+  let waiting = 0;
+  for (const name of ["stdout", "stderr"] as const) {
+    const stream = child[name];
+    if (relay) {
+      stream?.on("data", (data: Buffer) => {
+        const wait = relay.output(name, data);
+        if (!wait) return;
+        waiting++;
+        stream.pause();
+        void wait.then(() => {
+          waiting--;
+          stream.resume();
+        });
+      });
+      continue;
+    }
     stream?.setEncoding("utf8");
     stream?.on("data", (text: string) => onOutput?.(text));
+  }
+  if (relay && child.stdin) {
+    // The program can end before it has read everything
+    child.stdin.on("error", () => undefined);
+    relay.input(child.stdin);
   }
   let killed: Promise<void> | undefined;
   const cancel = () => {
@@ -53,10 +79,12 @@ export async function run(space: Space, command: Command, { inherit = false, onO
     const code = await new Promise<number>((resolve, reject) => {
       child.once("error", reject);
       child.once("exit", () => {
-        setTimeout(() => {
+        const stop = () => {
+          if (waiting > 0) return void setTimeout(stop, OUTPUT_GRACE_MS).unref();
           child.stdout?.destroy();
           child.stderr?.destroy();
-        }, OUTPUT_GRACE_MS).unref();
+        };
+        setTimeout(stop, OUTPUT_GRACE_MS).unref();
       });
       child.once("close", (exitCode) => resolve(exitCode ?? -1));
     });

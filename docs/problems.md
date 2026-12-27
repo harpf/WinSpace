@@ -199,7 +199,7 @@ the next Windows release brings PowerShell 7 as the upgrade for 5.1; versions up
   programs then survive. Seen in every call of a trial on both servers.
 - **Cause:** Node puts each program it starts into a job object of its own. Windows allows a process in several jobs only if
   they are nested, and the job of the guard already belongs to the first Node process.
-- **Consequence:** all programs of a space must be started by the process that owns it. Terminals are an
+- **Consequence (1.35):** all programs of a space must be started by the process that owns it. Terminals are an
   exception that works: VS Code starts them outside of such a job. This is tested in VS Code on both servers.
 - **Not tested:** terminals through real Remote-SSH, where the SSH server could use a job too. If a process cannot be added, the
   log names it.

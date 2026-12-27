@@ -82,6 +82,52 @@ it("the command line works as a folder of its own with the example", { skip: pro
     assert.match(locked.out, /PowerShell 7\.5\.4, Pester 6\.2\.0: 10 passed/);
     assert.equal(await fs.readFile(matrixLock, "utf8"), written);
 
+    // A space for several calls
+    const timed = (args: string[]) => {
+      const begin = performance.now();
+      return { ...call(args), ms: Math.round(performance.now() - begin) };
+    };
+    const kept = timed(["start", "--quiet"]);
+    assert.deepEqual([kept.code, kept.err], [0, ""]);
+    const id = kept.out;
+    const times: number[] = [];
+    for (const powershell of ["5.1", "7.6.11"]) {
+      const run = (...args: string[]) => {
+        const r = timed(["run", "--space", id, "--powershell", powershell, ...args]);
+        times.push(r.ms);
+        return r;
+      };
+      const text = run("-c", "Set-Setting -Path $env:TEMP\\kept.conf -Name city -Value \"M$([char]0xFC)nchen\"; $left = 1; exit 3");
+      assert.equal(text.code, 3, text.err);
+      assert.equal(run("-c", "Get-Setting -Path $env:TEMP\\kept.conf -Name city; $PSVersionTable.PSVersion.Major; $null -eq $left").out.replaceAll("\r", ""), `München\n${powershell.slice(0, 1)}\nTrue`);
+      await fs.writeFile(path.join(project, "Kept.ps1"), "param([string] $Name)\n\"$Name $PWD\"\n[Console]::Error.WriteLine('to error')\n");
+      const file = run("Kept.ps1", "-Name", "a \"b\" 'c'");
+      assert.deepEqual([file.out, file.err.trim(), file.code], [`a "b" 'c' ${project}`, "to error", 0]);
+      assert.match(run("-c", "try { Install-Module Pester } catch { \"$_\" }").out, /blocked in a space/);
+    }
+    console.log(`::notice title=kept space::start ${kept.ms} ms, calls ${times.join(", ")} ms`);
+    assert.equal(call(["exec", "--space", id, "--", "cmd", "/d", "/c", "exit 9"]).code, 9);
+    // As from an agent: the input stays open, and nobody writes to it
+    const open = spawn(process.execPath, [path.join(tool, "winspace.cjs"), "run", "--root", root, "--space", id, "-c", "exit 8"], { cwd: project, stdio: ["pipe", "ignore", "inherit"] });
+    assert.equal(await new Promise((resolve) => open.once("exit", resolve)), 8);
+    const background = Number(call(["run", "--space", id, "-c", "(Start-Process ping.exe -ArgumentList '-n 300 127.0.0.1' -WindowStyle Hidden -PassThru).Id"]).out);
+    assert.ok(isRunning(background), "programs in the background stay between calls");
+    assert.match(call(["list"]).out, new RegExp(id));
+    assert.equal(call(["test", "--quiet", "--powershell", "5.1"]).code, 0);
+    assert.equal(call(["end", id]).code, 0);
+    for (let i = 0; i < 50 && isRunning(background); i++) await new Promise((r) => setTimeout(r, 100));
+    assert.equal(isRunning(background), false);
+    assert.equal(call(["run", "--space", id, "-c", "1"]).code, 125);
+    // Through cmd, whose output must not stay open for the process in the background
+    const viaCmd = spawnSync(process.env.ComSpec ?? "cmd.exe", ["/d", "/c", path.join(tool, "winspace.cmd"), "start", "--quiet", "--root", root], { cwd: project, encoding: "utf8", timeout: 120_000 });
+    assert.equal(viaCmd.status, 0, viaCmd.stderr);
+    // A keeper that is ended by force takes its programs with it, and the next call cleans up
+    const orphan = Number(call(["run", "--space", viaCmd.stdout.trim(), "-c", "(Start-Process ping.exe -ArgumentList '-n 300 127.0.0.1' -WindowStyle Hidden -PassThru).Id"]).out);
+    assert.ok(isRunning(orphan));
+    process.kill(Number(viaCmd.stdout.split("-")[0]));
+    for (let i = 0; i < 100 && isRunning(orphan); i++) await new Promise((r) => setTimeout(r, 100));
+    assert.equal(isRunning(orphan), false);
+
     // A program that detaches itself ends with the call
     const detached = call(["run", "--quiet", "-c", "(Start-Process ping.exe -ArgumentList '-n 300 127.0.0.1' -WindowStyle Hidden -PassThru).Id"]);
     assert.equal(detached.code, 0);

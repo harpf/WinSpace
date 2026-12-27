@@ -18,6 +18,7 @@ If a project has several [profiles](configuration.md#profiles), each has its own
 can run side by side and share only the project folder.
 
 Each call of the [command line](command-line.md) creates a space for one command and deletes it afterwards.
+Only `winspace start` leaves one behind for [several calls](command-line.md#several-calls-in-one-space), with a hidden Node process that owns it.
 
 ## Session
 

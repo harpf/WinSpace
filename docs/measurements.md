@@ -9,6 +9,16 @@ unless stated otherwise.
 active protection will be slower, especially when unpacking. Windows 11 was not
 measured. Both follow in work package 0.4.
 
+## Kept space of the command line
+
+Trial on 2026-12-27 on Windows Server 2022 and 2025, before package 1.35 was built. Each call prints one line with the module of the example.
+
+| | Own space for each call | Kept space |
+| --- | --- | --- |
+| `run` with 5.1 | 5.5 to 10.8 s | 0.6 to 1.2 s |
+| `run` with 7 | 6.9 to 9.6 s | 0.7 to 2.0 s |
+| `start`, once | | 8.4 to 10.8 s |
+
 ## Test space, create to delete
 
 Four runs each, including the download of Pester. Target: 5 s.

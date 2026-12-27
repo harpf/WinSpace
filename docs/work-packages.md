@@ -18,7 +18,7 @@ The steps for 0.4 are in the [checklist](remote.md#checklist).
 
 ## M1 Core
 
-Done: 1.1 to 1.34, 1.36 and 1.37. Next: 1.35. The project owner asked for profiles (1.21) before 1.11
+Done: 1.1 to 1.37. Next: M2, starting with 2.1. The project owner asked for profiles (1.21) before 1.11
 and for 1.22 to 1.29 before 1.13. The project owner agreed on 2026-12-25 to start them before M0 is
 finished. The results of 0.4 decide only whether tools are unpacked for every space.
 Until then decision 2 applies; a change affects one function in `space.ts`.
@@ -60,54 +60,8 @@ Until then decision 2 applies; a change affects one function in `space.ts`.
 | 1.33 | Code coverage in the Test Explorer and on the command line | Commands of both versions are added up and belong to the files of the project | 1.31 |
 | 1.37 | [Test matrix](configuration.md#testmatrix): several versions of PowerShell 7 and of a module in one run | Results are separate for each combination, in VS Code and on the command line | 1.33 |
 | 1.34 | End detached programs with a Windows job object, held by a hidden PowerShell 5.1 (P20, decision 23) | A program that detaches itself ends with its space | 1.31 |
-| 1.35 | Command line: a space that serves several calls, for agents | It starts empty, ends on request or after a time limit, and is never reused after that | 1.34 |
+| 1.35 | Command line: [a space that serves several calls](command-line.md#several-calls-in-one-space), for agents | It starts empty, ends on request or after a time limit, and is never reused after that | 1.34 |
 | 1.20 | Remove `prototype/`, add `examples/powershell-module` | Only the new code remains | 1.11 to 1.19 |
-
-### Proposal for a space that serves several calls
-
-For package 1.35. **Not decided yet.**
-
-```powershell
-winspace start                          # creates a space and prints its ID
-winspace run --space <id> -c "Get-Setting -Name host"
-winspace exec --space <id> -- cmd /d /c build.cmd
-winspace list                           # kept spaces: ID, project, profile, last use
-winspace end <id>
-```
-
-- **Nothing changes without `--space`.** Such a call still creates its own empty space. A kept space is used only if a call names
-  it, so nobody gets an old state by accident.
-- **What stays between calls:** files in `TEMP` and `$HOME`, and programs in the background. Variables and loaded modules do not
-  stay, because every call starts a new PowerShell.
-- **End:** with `winspace end`, or by itself after 30 minutes without a call. `winspace start --idle <minutes>` changes this. A
-  running call counts as use. After its end, a space cannot be used again.
-- **Tests stay separate:** `winspace test` always uses new spaces and has no `--space`.
-- **Changed files:** if `winspace.yaml` or the lock file has changed since the start, each call says so in the error output and
-  still runs in the old state.
-- `start` and `list` offer `--json`. `start` takes `--profile`, `--locked` and `--login` as `run` does.
-- **VS Code** shows kept spaces under "Spaces and storage", where they can be ended.
-
-How it works: `start` leaves a hidden process behind that owns the space and its guard. It starts all programs itself and
-passes input, output and exit code through a named pipe with a random name and a secret, both stored in the folder of the space. If a
-call is cancelled, its program ends.
-
-Trial on 2026-12-27 on Windows Server 2022 and 2025:
-
-| | Own space for each call | Kept space |
-| --- | --- | --- |
-| `run` with 5.1 | 5.5 to 10.8 s | 0.6 to 1.2 s |
-| `run` with 7 | 6.9 to 9.6 s | 0.7 to 2.0 s |
-| `start`, once | | 8.4 to 10.8 s |
-
-- `start` returned at once when the space was ready, also with redirected output. The space kept running.
-- A file in `TEMP` was there in the next call, a variable was not.
-- A program ended when its call was killed, and a detached one ended with the space.
-- **Rejected:** each call starts its program itself and only names it to the owner. This is up to 0.4 s faster, but the guard cannot take
-  such processes, so detached programs survived. Node puts them into a job of its own, and Windows does not
-  allow a process in two jobs that do not belong together.
-
-Limits: about 90 MB for the guard and one Node process for each kept space. Programs see redirected output and no console. If the
-tool that calls `winspace start` ends everything it has started, the space ends too; a CI server usually does this at the end of a job.
 
 ## M2 Tools
 
