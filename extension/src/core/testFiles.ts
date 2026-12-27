@@ -1,0 +1,19 @@
+import * as fs from "node:fs/promises";
+import * as path from "node:path";
+
+const SKIPPED = new Set(["node_modules", ".git", ".venv"]);
+
+export const isTestFile = (name: string): boolean => /\.tests\.ps1$/i.test(name);
+
+/** All *.Tests.ps1 files below a folder, sorted. Links are not followed. */
+export async function findTests(folder: string): Promise<string[]> {
+  const files: string[] = [];
+  const search = async (inner: string): Promise<void> => {
+    for (const entry of await fs.readdir(inner, { withFileTypes: true })) {
+      if (entry.isDirectory() && !SKIPPED.has(entry.name.toLowerCase())) await search(path.join(inner, entry.name));
+      else if (entry.isFile() && isTestFile(entry.name)) files.push(path.join(inner, entry.name));
+    }
+  };
+  await search(folder);
+  return files.sort((a, b) => a.localeCompare(b));
+}

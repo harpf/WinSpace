@@ -5,7 +5,7 @@ on:
     - cron: "17 3 * * *"
   workflow_dispatch:
   pull_request:
-    paths: ["extension/src/core/**", "extension/scripts/**", "examples/**", "extension/test/tools/**", "extension/package-lock.json", ".github/workflows/nightly.yml"]
+    paths: ["extension/src/core/**", "extension/src/cli/**", "extension/build.mjs", "extension/scripts/**", "examples/**", "extension/test/tools/**", "extension/package-lock.json", ".github/workflows/nightly.yml"]
 permissions:
   contents: read
 concurrency:

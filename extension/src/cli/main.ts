@@ -1,0 +1,220 @@
+import * as fs from "node:fs/promises";
+import { homedir } from "node:os";
+import * as path from "node:path";
+import { WinSpaceError } from "../core/errors.ts";
+import { HttpClient } from "../core/http.ts";
+import { onEndRequest } from "../core/inventory.ts";
+import { toJUnit } from "../core/junit.ts";
+import { describeModules, outsideWarning, type LoadedModule } from "../core/loadedModules.ts";
+import { runPester, type TestReport } from "../core/pester.ts";
+import { callScript, commandArguments } from "../core/powershell.ts";
+import { prepareSpace, readConfig, unsupported, type Prepared, type PrepareInput } from "../core/prepare.ts";
+import { findProgram, run, type Command } from "../core/processes.ts";
+import { isProfileName, loadConfig, profileFile } from "../core/profiles.ts";
+import { checkRules, CompanyRules, type Rules } from "../core/rules.ts";
+import { cleanLeftovers } from "../core/space.ts";
+import { findTests, isTestFile } from "../core/testFiles.ts";
+import { parseArguments, UsageError, type Options } from "./arguments.ts";
+
+export interface Io {
+  cwd: string;
+  /** Results. Messages about the progress go to "err", so that a result can be read by programs. */
+  out: (text: string) => void;
+  err: (text: string) => void;
+  signal: AbortSignal;
+  scripts: string;
+  version: string;
+  /** Default: from the registry. */
+  readRules?: () => Promise<Rules>;
+}
+
+/** Not 1 or 2, because "run" and "exec" return the code of the program. Docker does the same. */
+export const FAILED = 125;
+export const CANCELLED = 130;
+
+export const HELP = `Usage: winspace <command> [options]
+
+Commands
+  check                       Checks winspace.yaml and the rules of the company
+  test [file or folder ...]   Runs Pester tests, each version of PowerShell in a fresh space
+  run <script.ps1> [args]     Runs a PowerShell script in a fresh space
+  run -c <text>               Runs PowerShell commands in a fresh space
+  exec -- <program> [args]    Runs any program in a fresh space
+
+Options, before the script or program
+  --project <folder>          Folder with winspace.yaml. Default: the current folder
+  --profile <name>            Uses winspace.<name>.yaml
+  --powershell <version>      Only with test and run: one version of winspace.yaml
+  --json                      Only with check and test: the result as JSON
+  --junit <file>              Only with test: also writes the result for CI servers
+  --root <folder>             Folder for spaces and downloads
+  --allow-http <host>         Allows this host without HTTPS. Can be repeated
+  --quiet                     No messages about the progress
+  --help, --version
+
+Exit codes: 0 success, 1 failed tests or an invalid configuration, 125 WinSpace could not do it, 130 cancelled.
+"run" and "exec" otherwise return the code of the script or program.
+A space is not a security sandbox: programs in it have your rights.
+`;
+
+interface TestRun extends TestReport {
+  powershell: string;
+  ok: boolean;
+  modules: LoadedModule[];
+}
+
+export async function main(args: string[], io: Io): Promise<number> {
+  if (args.length === 0 || ["--help", "-h", "help"].includes(args[0] ?? "")) {
+    io.out(HELP);
+    return args.length === 0 ? FAILED : 0;
+  }
+  if (args[0] === "--version") {
+    io.out(`${io.version}\n`);
+    return 0;
+  }
+  let options: Options;
+  try {
+    options = parseArguments(args);
+    if (options.profile !== "" && !isProfileName(options.profile)) throw new UsageError(`"${options.profile}" is not the name of a profile.`);
+  } catch (e) {
+    if (!(e instanceof UsageError)) throw e;
+    io.err(`${e.message} "winspace --help" shows all commands.\n`);
+    return FAILED;
+  }
+  const runs: TestRun[] = [];
+  try {
+    return await execute(options, io, runs);
+  } catch (e) {
+    const cancelled = io.signal.aborted;
+    const code = e instanceof WinSpaceError ? e.code : undefined;
+    const message = cancelled ? "Cancelled" : (e instanceof Error ? e.message : String(e)) + (code === "REPOSITORY_LOGIN" ? " The command line cannot log in to repositories yet." : "");
+    if (options.json) io.out(json({ ok: false, ...(options.command === "test" && { runs }), error: { code: cancelled ? "CANCELLED" : code ?? "UNKNOWN", message } }));
+    io.err(`${code ? `${code}: ` : ""}${message}\n`);
+    return cancelled ? CANCELLED : FAILED;
+  }
+}
+
+/** "version" changes only if programs that read the result have to change. */
+const json = (result: object) => `${JSON.stringify({ version: 1, ...result }, null, 2)}\n`;
+
+async function execute(options: Options, io: Io, runs: TestRun[]): Promise<number> {
+  const { command, profile } = options;
+  const project = path.resolve(io.cwd, options.project ?? "");
+  const root = options.root === undefined ? path.join(process.env.LOCALAPPDATA ?? path.join(homedir(), ".local", "share"), "winspace") : path.resolve(io.cwd, options.root);
+  const http = new HttpClient({ allowHttpFor: options.allowHttp });
+  const rules = new CompanyRules(http, io.readRules);
+  const say = (text: string) => {
+    if (!options.quiet) io.err(`${text}\n`);
+  };
+  if (command === "check") return check(options, project, await rules.read(), io);
+  const { signal } = io;
+  await cleanLeftovers(root);
+  const input: PrepareInput = { project, profile, root, scripts: io.scripts, http, readRules: () => rules.read(), log: say };
+  const control = { signal, onStep: (step: string) => say(`${step} ...`) };
+  if (command === "test") return test(options, input, control, io, runs, say);
+
+  const { tools } = await readConfig(project, profile);
+  const version = options.powershell ?? tools.powershell.find((v) => v !== "5.1") ?? tools.powershell[0];
+  if (command === "run" && (version === undefined || !tools.powershell.includes(version))) throw notListed(version, tools.powershell, profile);
+  const file = options.text === undefined && command === "run" ? await script(path.resolve(io.cwd, options.rest[0] ?? "")) : undefined;
+  const prepared = await prepareSpace(input, control);
+  const { space } = prepared;
+  // Another window of WinSpace can ask to end the space, as with the spaces of VS Code
+  const ended = new AbortController();
+  const stop = onEndRequest(space.paths.root, () => ended.abort(new Error("Another window has ended the space.")));
+  try {
+    const called = file === undefined ? options.text ?? "" : callScript(file, options.rest.slice(1));
+    const start = command === "run" ? await powerShell(prepared, version ?? "", called, input) : await program(prepared, options.rest);
+    say(`Running ${file ?? (command === "run" ? "commands" : start.file)} ...`);
+    return (await run(space, start, { inherit: true, signal: AbortSignal.any([signal, ended.signal]) })).code;
+  } finally {
+    stop();
+    if (!(await space.dispose())) say("The space is still in use and will be deleted later");
+  }
+}
+
+const notListed = (version: string | undefined, listed: string[], profile: string) =>
+  new WinSpaceError("CONFIG_INVALID", version === undefined ? `${profileFile(profile)} names no version of PowerShell.` : `PowerShell ${version} is not listed in ${profileFile(profile)}. Listed: ${listed.join(", ") || "none"}.`);
+
+async function check(options: Options, project: string, rules: Rules, io: Io): Promise<number> {
+  const { config, problems } = await loadConfig(project, options.profile);
+  const file = profileFile(options.profile);
+  const found: { file: string; line?: number; column?: number; code?: string; message: string }[] = problems.map((p) => ({ file, line: p.start.line + 1, column: p.start.column + 1, message: p.message }));
+  if (config) {
+    try {
+      checkRules(config, rules);
+    } catch (e) {
+      if (!(e instanceof WinSpaceError)) throw e;
+      found.push({ file, code: e.code, message: e.message });
+    }
+    const missing = unsupported(config);
+    if (missing.length > 0) found.push({ file, code: "NOT_SUPPORTED", message: `This version of WinSpace does not support: ${missing.join(", ")}.` });
+  }
+  if (options.json) io.out(json({ ok: found.length === 0, problems: found }));
+  else io.out(found.length === 0 ? `${file} is valid.\n` : found.map((p) => `${p.file}${p.line === undefined ? "" : `:${p.line}:${p.column ?? 1}`}: ${p.message}\n`).join(""));
+  return found.length === 0 ? 0 : 1;
+}
+
+async function test(options: Options, input: PrepareInput, control: { signal: AbortSignal; onStep: (step: string) => void }, io: Io, runs: TestRun[], say: (text: string) => void): Promise<number> {
+  const { project, profile } = input;
+  const { powershell, tools } = await readConfig(project, profile);
+  const versions = options.powershell === undefined ? tools.powershell : [options.powershell];
+  const wrong = versions.find((v) => !tools.powershell.includes(v));
+  if (versions.length === 0 || wrong !== undefined) throw notListed(wrong, tools.powershell, profile);
+  const files = await testFiles(options.rest.map((f) => path.resolve(io.cwd, f)), path.join(project, powershell.tests ?? ""));
+  for (const version of versions) {
+    say(`PowerShell ${version}`);
+    const report = await runPester({ ...input, version, files }, { ...control, onOutput: options.json ? (options.quiet ? () => undefined : io.err) : io.out });
+    for (const line of describeModules(report.modules)) say(line);
+    const warning = outsideWarning(report.modules);
+    if (warning !== undefined) io.err(`Warning: ${warning}\n`);
+    runs.push({ powershell: version, ok: report.errors.length === 0 && report.tests.every((t) => t.result !== "failed"), ...report });
+  }
+  if (options.junit !== undefined) {
+    const file = path.resolve(io.cwd, options.junit);
+    await fs.mkdir(path.dirname(file), { recursive: true });
+    await fs.writeFile(file, toJUnit(project, runs));
+  }
+  const ok = runs.every((r) => r.ok);
+  if (options.json) io.out(json({ ok, project, profile, runs }));
+  else {
+    const count = (r: TestRun, result: string) => r.tests.filter((t) => t.result === result).length;
+    io.out(`\n${runs.map((r) => `PowerShell ${r.powershell}: ${count(r, "passed")} passed, ${count(r, "failed")} failed, ${count(r, "skipped")} skipped${r.errors.length > 0 ? `, ${r.errors.length} errors outside of tests` : ""}`).join("\n")}\n`);
+  }
+  return ok ? 0 : 1;
+}
+
+async function testFiles(named: string[], folder: string): Promise<string[]> {
+  const files: string[] = [];
+  for (const place of named.length > 0 ? named : [folder]) {
+    const kind = await fs.stat(place).catch(() => undefined);
+    if (!kind) throw new WinSpaceError("TEST_RUN_FAILED", `${place} does not exist.`);
+    if (kind.isFile() && !isTestFile(place)) throw new WinSpaceError("TEST_RUN_FAILED", `${place} is not a file with tests, its name must end with .Tests.ps1.`);
+    files.push(...(kind.isFile() ? [place] : await findTests(place)));
+  }
+  if (files.length === 0) throw new WinSpaceError("TEST_RUN_FAILED", `There are no *.Tests.ps1 files in ${named.length > 0 ? named.join(", ") : folder}.`);
+  return [...new Set(files)];
+}
+
+async function script(file: string): Promise<string> {
+  if (!/\.ps1$/i.test(file)) throw new WinSpaceError("TOOL_NOT_AVAILABLE", `${file} is not a PowerShell script. Use "exec" for other programs.`);
+  if (await fs.stat(file).then((s) => s.isFile(), () => false)) return file;
+  throw new WinSpaceError("TOOL_NOT_AVAILABLE", `${file} does not exist.`);
+}
+
+async function powerShell({ space, shells, config }: Prepared, version: string, text: string, { project, scripts }: PrepareInput): Promise<Command> {
+  const shell = shells.find((s) => s.version === version);
+  if (!shell) throw new Error(`PowerShell ${version} is missing in the space.`);
+  const request = path.join(space.paths.root, "command.txt");
+  await fs.writeFile(request, text);
+  const { module } = config.powershell;
+  return { file: shell.file, args: commandArguments(space, shell, scripts, request, module === undefined ? undefined : path.join(project, module)), cwd: project };
+}
+
+async function program({ space }: Prepared, [name = "", ...args]: string[]): Promise<Command> {
+  const file = await findProgram(space.env, name, space.project);
+  if (file === undefined) throw new WinSpaceError("TOOL_NOT_AVAILABLE", `The program "${name}" does not exist in the space. Only tools from winspace.yaml and programs of Windows are available.`);
+  // Windows starts these only through cmd, which reads arguments by its own rules
+  if (/\.(cmd|bat)$/i.test(file)) throw new WinSpaceError("TOOL_NOT_AVAILABLE", `${file} is a batch file. Start it with: winspace exec -- cmd /d /c ${name}`);
+  return { file, args, cwd: space.project };
+}
