@@ -43,6 +43,13 @@ $WinSpaceRequest = & {
         $c.Run.Path = [string[]] @($request.files)
         $c.Run.PassThru = $true
         $c.Output.Verbosity = 'Detailed'
+        if ($request.PSObject.Properties['code']) {
+            $c.CodeCoverage.Enabled = $true
+            $c.CodeCoverage.Path = [string[]] @($request.code)
+            # Pester always writes a file of its own and judges the result. Neither is wanted.
+            $c.CodeCoverage.OutputPath = [IO.Path]::Combine($env:TEMP, 'winspace-coverage.xml')
+            $c.CodeCoverage.CoveragePercentTarget = 0
+        }
         $state.config = $c
     }
     catch { $state.error = "Pester cannot be loaded: $($_.Exception.Message)" }
@@ -94,6 +101,11 @@ if (-not $WinSpaceRequest.error) {
             $text = Get-ErrorText $b.ErrorRecord
             if ($text) { @{ file = [string] $b.BlockContainer.Item; message = "$($b.ExpandedPath): $text" } }
         })
-    [IO.File]::WriteAllText($State.result, (ConvertTo-Json @{ error = $State.error; tests = $tests; errors = $errors; modules = @($State.loaded.Values) } -Depth 4))
+    $covered = @(if ($run.CodeCoverage) {
+            foreach ($c in @($run.CodeCoverage.CommandsExecuted) + @($run.CodeCoverage.CommandsMissed)) {
+                if ($c) { @{ file = [string] $c.File; line = [int] $c.StartLine; column = [int] $c.StartColumn; endLine = [int] $c.EndLine; endColumn = [int] $c.EndColumn; hits = [int] $c.HitCount } }
+            }
+        })
+    [IO.File]::WriteAllText($State.result, (ConvertTo-Json @{ error = $State.error; tests = $tests; errors = $errors; modules = @($State.loaded.Values); coverage = $covered } -Depth 4))
 } $WinSpaceRequest
 exit 0

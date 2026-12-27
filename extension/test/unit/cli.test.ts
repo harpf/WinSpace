@@ -38,12 +38,13 @@ describe("arguments of the command line", () => {
     assert.deepEqual(parseArguments(["exec", "--quiet", "--", "git", "--version"]).rest, ["git", "--version"]);
     assert.equal(parseArguments(["run", "-c", "Get-Date"]).text, "Get-Date");
     assert.deepEqual([parseArguments(["exec", "--locked", "a", "--locked"]).locked, parseArguments(["test"]).locked], [true, false]);
+    assert.deepEqual(parseArguments(["test", "--login", "https://a.example/?x=1=FEED", "--login=https://b.example=B_1"]).logins, [{ address: "https://a.example/?x=1", variable: "FEED" }, { address: "https://b.example", variable: "B_1" }]);
     const test = parseArguments(["test", "a", "--junit=x=y.xml", "b", "--allow-http", "h1", "--allow-http", "h2"]);
     assert.deepEqual([test.rest, test.junit, test.allowHttp], [["a", "b"], "x=y.xml", ["h1", "h2"]]);
   });
 
   it("refuses what it does not understand", () => {
-    for (const args of [[], ["toString"], ["test", "--foo"], ["test", "--profile"], ["test", "--json=1"], ["check", "x"], ["check", "--locked"], ["run"], ["run", "-c", "a", "b.ps1"], ["exec"], ["exec", "--json", "a"], ["test", "--root", "a", "--root", "b"]]) {
+    for (const args of [[], ["toString"], ["test", "--foo"], ["test", "--profile"], ["test", "--json=1"], ["check", "x"], ["check", "--locked"], ["run"], ["run", "-c", "a", "b.ps1"], ["exec"], ["exec", "--json", "a"], ["test", "--root", "a", "--root", "b"], ["test", "--login", "https://a.example"], ["test", "--login", "https://a.example=my:token"], ["check", "--login", "https://a.example=X"]]) {
       assert.throws(() => parseArguments(args), UsageError, args.join(" "));
     }
   });
@@ -76,6 +77,20 @@ describe("command line", () => {
     assert.match((await call(["run", "--powershell", "7.6.11", "--root", root, "-c", "1"])).err, /7\.6\.11 is not listed in winspace\.yaml\. Listed: 5\.1/);
     const { out } = await call(["test", "--json", "--root", root]);
     assert.deepEqual((JSON.parse(out) as { error: { code: string } }).error.code, "TEST_RUN_FAILED");
+  });
+
+  it("takes logins only for named addresses and never shows them", async () => {
+    const wrong = await call(["test", "--login", "https://a.example=me:s3cret"]);
+    assert.match(wrong.err, /--login needs the form/);
+    assert.doesNotMatch(wrong.err, /s3cret/);
+    const login = (address: string, value?: string) => call(["exec", "--root", root, "--login", `${address}=FEED`, process.execPath, "-e", "process.exit(Object.values(process.env).some((v) => v.includes('s3cret')) ? 1 : 0)"], { env: value === undefined ? {} : { FEED: value } });
+    assert.match((await login("https://a.example", "me:s3cret")).err, /REPOSITORY_LOGIN: winspace\.yaml names no repository with the address https:\/\/a\.example/);
+    await fs.writeFile(path.join(project, "winspace.yaml"), "version: 1\nname: x\npowershell:\n  repositories:\n    company: https://a.example\n");
+    for (const value of [undefined, "", "s3cret", "me:"]) {
+      const { code, err } = await login("https://a.example", value);
+      assert.deepEqual([code, err.trim().replace(/ On the command line.*/, "")], [FAILED, "REPOSITORY_LOGIN: The environment variable FEED is missing or does not contain user:token."]);
+    }
+    assert.equal((await login("https://a.example", "me:s3cret\n")).code, 0);
   });
 
   it("returns the code of the program and leaves no space behind", async () => {

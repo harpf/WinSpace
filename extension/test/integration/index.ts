@@ -254,7 +254,7 @@ async function profiles(project: Project, browser: Browser, step: (text: string)
 }
 
 /** Runs everything and returns "state name" for each result, as the Test Explorer gets it. */
-async function results(explorer: TestExplorer, request?: vscode.TestRunRequest, token?: vscode.CancellationToken): Promise<{ found: string[]; messages: vscode.TestMessage[]; output: string }> {
+async function results(explorer: TestExplorer, request?: vscode.TestRunRequest, token?: vscode.CancellationToken, coverage?: vscode.FileCoverage[]): Promise<{ found: string[]; messages: vscode.TestMessage[]; output: string }> {
   const found: string[] = [];
   const messages: vscode.TestMessage[] = [];
   let output = "";
@@ -271,6 +271,11 @@ async function results(explorer: TestExplorer, request?: vscode.TestRunRequest, 
         original(item, ...rest);
       } });
     }
+    const add = run.addCoverage.bind(run);
+    Object.defineProperty(run, "addCoverage", { value: (file: vscode.FileCoverage) => {
+      coverage?.push(file);
+      add(file);
+    } });
     const append = run.appendOutput.bind(run);
     Object.defineProperty(run, "appendOutput", { value: (text: string) => {
       output += text;
@@ -279,7 +284,7 @@ async function results(explorer: TestExplorer, request?: vscode.TestRunRequest, 
     return run;
   };
   try {
-    await explorer.run(request ?? new vscode.TestRunRequest(), token ?? new vscode.CancellationTokenSource().token);
+    await explorer.run(request ?? new vscode.TestRunRequest(), token ?? new vscode.CancellationTokenSource().token, coverage !== undefined);
   } finally {
     controller.createTestRun = create;
   }
@@ -314,6 +319,13 @@ async function pester(project: Project, explorer: TestExplorer, step: (text: str
     assert.doesNotMatch(output, /do not belong to the space/);
   }
   step("Pester tests run in 5.1 and 7, each in a fresh space");
+
+  const coverage: vscode.FileCoverage[] = [];
+  const { output: covered } = await results(explorer, undefined, undefined, coverage);
+  assert.deepEqual(coverage.map((c) => [path.basename(c.uri.fsPath), c.statementCoverage.covered, c.statementCoverage.total]), [["Demo.psm1", 1, 1]], covered);
+  assert.equal(path.relative(path.join(project.folder.uri.fsPath, "Demo", "Demo.psm1"), coverage[0]?.uri.fsPath ?? ""), "");
+  assert.deepEqual(await fs.readdir(spacesFolder), before);
+  step("coverage of both versions belongs to the module of the project");
 
   const one = roots[1];
   let test: vscode.TestItem | undefined;
