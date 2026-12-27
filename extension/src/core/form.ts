@@ -49,7 +49,7 @@ export function readForm(text: string, { file, base, sevens = [], manifests = []
   });
   const versions = (value: unknown) => (Array.isArray(value) ? value.map(textOf).filter(Boolean) : []);
   const shells = field(["tools", "powershell"], versions);
-  const known = new Set(["version", "name", "space.autostart", "tools.powershell", "powershell.module", "powershell.tests", "powershell.systemModules", "powershell.dependencies", "powershell.repositories", "env"]);
+  const known = new Set(["version", "name", "space.autostart", "tools.powershell", "powershell.module", "powershell.tests", "powershell.systemModules", "powershell.dependencies", "powershell.repositories", "powershell.testMatrix", "env"]);
   const others = Object.entries(all).flatMap(([name, value]) => (["space", "tools", "powershell"].includes(name) ? Object.keys(group(value)).map((k) => `${name}.${k}`) : [name])).filter((n) => !known.has(n));
   const version = (value: unknown) => textOf(typeof value === "object" ? group(value).version : value);
   return {
@@ -74,19 +74,25 @@ export function readForm(text: string, { file, base, sevens = [], manifests = []
       const before = origin === "own" && old.found ? version(old.value) : "";
       return { name, version: version(shown), origin, folder: textOf(folder) !== "", source: textOf(folder) || (textOf(repository).toLowerCase() === GALLERY.toLowerCase() ? "" : textOf(repository)), ...(before !== "" && before !== version(shown) && { before }) };
     }),
+    matrix: {
+      powershell: field(["powershell", "testMatrix", "powershell"], versions),
+      modules: names(["powershell", "dependencies"]).filter((n) => field(["powershell", "dependencies", n], () => "").origin !== "removed")
+        .map((name) => ({ name, versions: field(["powershell", "testMatrix", "dependencies", name], versions) })),
+    },
     repositories: pairs(["powershell", "repositories"]),
     env: pairs(["env"]),
     others,
   };
 }
 
-const FIXED = ["name", "space.autostart", "tools.powershell", "powershell.module", "powershell.tests", "powershell.systemModules"];
+const FIXED = ["name", "space.autostart", "tools.powershell", "powershell.module", "powershell.tests", "powershell.systemModules", "powershell.testMatrix.powershell"];
 
 /** Only entries that the form shows. Everything else is refused, whatever the form sends. */
 function check(change: FormChange): void {
   const { path } = change;
   const joined = path.join(".");
-  const free = (path.length === 2 && path[0] === "env") || (path.length === 3 && path[0] === "powershell" && (path[1] === "dependencies" || path[1] === "repositories"));
+  const free = (path.length === 2 && path[0] === "env") || (path.length === 3 && path[0] === "powershell" && (path[1] === "dependencies" || path[1] === "repositories"))
+    || (path.length === 4 && joined.startsWith("powershell.testMatrix.dependencies."));
   if (!path.every((p) => typeof p === "string" && p !== "") || !(FIXED.includes(joined) || free)) throw new WinSpaceError("CONFIG_INVALID", `"${joined}" cannot be changed in the form.`);
 }
 
@@ -103,7 +109,7 @@ export function applyForm(text: string, change: FormChange, base?: string, rules
     const value = typeof change.value === "string" && path[0] !== "env" ? change.value.trim() : change.value;
     // A profile contains only differences
     if (below?.found && isDeepStrictEqual(below.value, value)) after = removeEntry(text, path);
-    else if (value === "" && path[0] === "powershell") after = remove();
+    else if ((value === "" && path[0] === "powershell") || (path[1] === "testMatrix" && Array.isArray(value) && value.length === 0)) after = remove();
     else if (path[1] === "dependencies" && typeof value === "object" && !Array.isArray(value)) after = setModule(text, path[2] ?? "", value);
     else if (path[1] === "dependencies" && typeof value === "string") after = setDependency(text, path[2] ?? "", value);
     // "all" is the default and needs no entry

@@ -61,6 +61,26 @@ it("the command line works as a folder of its own with the example", { skip: pro
     assert.equal(failed.code, 1);
     assert.match(failed.out, /PowerShell 7\.6\.11: 0 passed, 1 failed, 0 skipped$/);
 
+    // Two versions of PowerShell 7 and of Pester, one of each not in winspace.yaml
+    await fs.writeFile(path.join(project, "winspace.matrix.yaml"), "version: 1\npowershell:\n  testMatrix:\n    powershell: [\"5.1\", \"7.5.4\"]\n    dependencies:\n      Pester: [\"6.2.0\", \"6.3.0\"]\n");
+    interface MatrixRun { label: string; ok: boolean; matrix: { Pester: string }; modules: { name: string; version: string }[] }
+    const matrix = () => {
+      const { code, out } = call(["test", "--profile", "matrix", "--json", "--quiet", "--junit", "out/matrix.xml"]);
+      return { code, runs: (JSON.parse(out) as { runs: MatrixRun[] }).runs };
+    };
+    const first = matrix();
+    assert.deepEqual([first.code, first.runs.map((r) => r.label)], [0, ["PowerShell 5.1, Pester 6.2.0", "PowerShell 5.1, Pester 6.3.0", "PowerShell 7.5.4, Pester 6.2.0", "PowerShell 7.5.4, Pester 6.3.0"]]);
+    for (const r of first.runs) assert.equal(r.modules.find((m) => m.name === "Pester")?.version, r.matrix.Pester);
+    const matrixLock = path.join(project, "winspace.matrix.lock");
+    const written = await fs.readFile(matrixLock, "utf8");
+    const sections = (JSON.parse(written) as { testMatrix: Record<string, { tools: object; powershellModules: object }> }).testMatrix;
+    // Only what differs from the usual versions; 5.1 with Pester 6.3.0 is usual
+    assert.deepEqual(Object.entries(sections).map(([id, s]) => [id, Object.keys(s.tools).length, Object.keys(s.powershellModules).length]), [["5.1, Pester 6.2.0", 0, 1], ["7.5.4, Pester 6.2.0", 1, 1], ["7.5.4, Pester 6.3.0", 1, 0]]);
+    const locked = call(["test", "--profile", "matrix", "--locked", "--quiet", "--powershell", "7.5.4"]);
+    assert.equal(locked.code, 0);
+    assert.match(locked.out, /PowerShell 7\.5\.4, Pester 6\.2\.0: 10 passed/);
+    assert.equal(await fs.readFile(matrixLock, "utf8"), written);
+
     for (const powershell of ["5.1", "7.6.11"]) {
       const run = (...args: string[]) => call(["run", "--powershell", powershell, ...args]);
       // The module of the project is loaded, umlauts arrive, and the own exit code counts

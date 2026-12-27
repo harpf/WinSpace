@@ -3,7 +3,8 @@ import * as path from "node:path";
 import type { Config } from "./config.ts";
 import { WinSpaceError } from "./errors.ts";
 import type { HttpClient } from "./http.ts";
-import { extendLock, loadLocked, lockFile, readLock, writeLock, type Lock } from "./lock.ts";
+import { extendLock, extendMatrix, loadLocked, lockFile, lockFor, readLock, replaceLock, type Lock } from "./lock.ts";
+import { applyCombination, combinationsOf } from "./matrix.ts";
 import { copyModule } from "./moduleCopy.ts";
 import { REQUEST_FOLDER } from "./moduleRequests.ts";
 import { checkModules, installModules } from "./modules.ts";
@@ -27,7 +28,7 @@ export interface PrepareInput {
   log: (text: string) => void;
   /** Loads only what the lock file names and does not change it. */
   locked?: boolean;
-  /** Version of PowerShell for a test run. Without it, the space is for a session. */
+  /** Combination for a test run, see combinationsOf. Without it, the space is for a session. */
   test?: string;
 }
 
@@ -70,15 +71,19 @@ export async function prepareSpace({ project, profile, root, scripts, http, read
     log(`${name}: ${((performance.now() - start) / 1000).toFixed(1)} s`);
     return result;
   };
-  const [config, rules] = await Promise.all([readConfig(project, profile), readRules()]);
-  checkRules(config, rules);
+  const [usual, rules] = await Promise.all([readConfig(project, profile), readRules()]);
+  checkRules(usual, rules);
+  const combinations = combinationsOf(usual);
+  const combination = combinations.find((c) => c.id === test);
+  const config = combination ? applyCombination(usual, combination) : usual;
   const missing = unsupported(config);
   if (missing.length > 0) throw new WinSpaceError("NOT_SUPPORTED", `This version of WinSpace does not support: ${missing.join(", ")}. Remove it from ${profileFile(profile)} for now.`);
-  if (test !== undefined && !config.tools.powershell.includes(test)) throw new WinSpaceError("CONFIG_INVALID", `PowerShell ${test} is not listed in ${profileFile(profile)}.`);
-  const lock = await readLock(project, profile);
+  if (test !== undefined && !combination) throw new WinSpaceError("CONFIG_INVALID", `PowerShell ${test} is not listed in ${profileFile(profile)}.`);
+  const stored = await readLock(project, profile);
+  const lock = combination && !combination.usual ? lockFor(stored, combination.id) : stored;
   // 5.1 stays in the list for tests in 7: it decides too which modules are loaded, and test
   // spaces should contain the same ones as a session
-  const versions = test === "5.1" ? ["5.1"] : config.tools.powershell;
+  const versions = combination?.powershell === "5.1" ? ["5.1"] : config.tools.powershell;
 
   const listed = config.powershell.systemModules === "all" ? undefined : config.powershell.systemModules;
   const store = new Store(root, http);
@@ -109,9 +114,16 @@ export async function prepareSpace({ project, profile, root, scripts, http, read
     await checkModules(space, [...Object.keys(next.powershellModules), ...own]);
     if (test === undefined) await fs.mkdir(path.join(space.paths.root, REQUEST_FOLDER));
     signal.throwIfAborted();
-    const write = test === undefined ? writeLock : extendLock;
-    if (!locked && (Object.keys(next.tools).length > 0 || Object.keys(next.powershellModules).length > 0) && (await write(project, next, profile))) log(`${lockFile(profile)} was updated`);
-    return { profile, config, space, shells: test === undefined ? shells : shells.filter((s) => s.version === test), lock: next, added: {} };
+    const ids = combinations.filter((c) => !c.usual).map((c) => c.id);
+    const write = () => {
+      if (!combination) return replaceLock(project, next, profile, ids);
+      if (combination.usual) return extendLock(project, next, profile, ids);
+      // Named in the file with this version, so terminals will need exactly this
+      const isCommon = (name: string) => usual.powershell.dependencies.some((d) => d.name.toLowerCase() === name.toLowerCase() && !(d.name in combination.modules));
+      return extendMatrix(project, combination.id, next, profile, ids, isCommon);
+    };
+    if (!locked && (Object.keys(next.tools).length > 0 || Object.keys(next.powershellModules).length > 0) && (await write())) log(`${lockFile(profile)} was updated`);
+    return { profile, config, space, shells: test === undefined ? shells : shells.filter((s) => s.version === combination?.powershell), lock: next, added: {} };
   } catch (e) {
     await space.dispose();
     throw e;

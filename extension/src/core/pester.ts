@@ -36,6 +36,7 @@ export interface TestRunReport extends TestReport {
 }
 
 export interface TestRunInput extends Omit<PrepareInput, "test"> {
+  /** Combination of the test matrix, see combinationsOf. Without a matrix the version of PowerShell. */
   version: string;
   files: string[];
   /** Also counts which commands of the module are executed. Takes longer. */
@@ -48,7 +49,7 @@ export interface TestRunControl {
   onStep: (step: string) => void;
 }
 
-/** Runs test files with one version of PowerShell in a space of their own, which is deleted afterwards. */
+/** Runs test files with one combination of versions in a space of their own, which is deleted afterwards. */
 export async function runPester(input: TestRunInput, { signal, onOutput, onStep }: TestRunControl): Promise<TestRunReport> {
   const { project, profile, scripts, log, version, files, coverage = false } = input;
   const { powershell } = await readConfig(project, profile);

@@ -1,6 +1,7 @@
 import { randomBytes } from "node:crypto";
 import * as fs from "node:fs/promises";
 import * as path from "node:path";
+import { isDeepStrictEqual } from "node:util";
 import { deleteDraft } from "./delete.ts";
 import { WinSpaceError } from "./errors.ts";
 import { errorCode, whileBusy } from "./removeTree.ts";
@@ -26,9 +27,14 @@ export interface LockedFolder {
   sha256: string;
 }
 
-export interface Lock {
+export interface LockEntries {
   tools: Record<string, LockedDownload>;
   powershellModules: Record<string, LockedDownload | LockedFolder>;
+}
+
+export interface Lock extends LockEntries {
+  /** For combinations of "testMatrix": only what differs from the entries above. */
+  testMatrix?: Record<string, LockEntries>;
 }
 
 export const emptyLock = (): Lock => ({ tools: {}, powershellModules: {} });
@@ -56,29 +62,43 @@ export function parseLock(text: string, name = LOCK_FILE): Lock {
     if (e.path !== undefined) return { version: text("version"), path: text("path"), sha256 };
     return { version: text("version"), ...(e.repository !== undefined && { repository: text("repository") }), url: text("url"), sha256 };
   };
-  const lock = emptyLock();
-  for (const [name, value] of Object.entries(object(top.tools ?? {}, "tools"))) {
-    const e = entry(value, name);
-    lock.tools[name] = "url" in e ? e : fail(`the tool "${name}" has no "url"`);
-  }
-  for (const [name, value] of Object.entries(object(top.powershellModules ?? {}, "powershellModules"))) lock.powershellModules[name] = entry(value, name);
+  const entries = (from: Record<string, unknown>): LockEntries => {
+    const result: LockEntries = { tools: {}, powershellModules: {} };
+    for (const [name, value] of Object.entries(object(from.tools ?? {}, "tools"))) {
+      const e = entry(value, name);
+      result.tools[name] = "url" in e ? e : fail(`the tool "${name}" has no "url"`);
+    }
+    for (const [name, value] of Object.entries(object(from.powershellModules ?? {}, "powershellModules"))) result.powershellModules[name] = entry(value, name);
+    return result;
+  };
+  const lock: Lock = entries(top);
+  if (top.testMatrix !== undefined) lock.testMatrix = Object.fromEntries(Object.entries(object(top.testMatrix, "testMatrix")).map(([id, value]) => [id, entries(object(value, id))]));
   return lock;
 }
 
 /** Sorted, so that changes stay readable in Git. */
 export function formatLock(lock: Lock): string {
   const sorted = <T>(group: Record<string, T>) => Object.fromEntries(Object.entries(group).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
-  return `${JSON.stringify({ version: 1, tools: sorted(lock.tools), powershellModules: sorted(lock.powershellModules) }, null, 2)}\n`;
+  const entries = (e: LockEntries) => ({ tools: sorted(e.tools), powershellModules: sorted(e.powershellModules) });
+  const matrix = Object.entries(lock.testMatrix ?? {}).filter(([, e]) => Object.keys(e.tools).length + Object.keys(e.powershellModules).length > 0);
+  return `${JSON.stringify({ version: 1, ...entries(lock), ...(matrix.length > 0 && { testMatrix: sorted(Object.fromEntries(matrix.map(([id, e]) => [id, entries(e)]))) }) }, null, 2)}\n`;
 }
 
 /** A profile starts with the entries of winspace.lock, so both use the same downloads. */
 export async function readLock(project: string, profile = ""): Promise<Lock> {
   if (profile !== "") {
     const [base, own] = [await readFile(project, LOCK_FILE), await readFile(project, lockFile(profile))];
-    return { tools: { ...base.tools, ...own.tools }, powershellModules: { ...base.powershellModules, ...own.powershellModules } };
+    const matrix = { ...base.testMatrix, ...own.testMatrix };
+    return { ...overlay(base, own), ...(Object.keys(matrix).length > 0 && { testMatrix: matrix }) };
   }
   return readFile(project, LOCK_FILE);
 }
+
+const overlay = (below: LockEntries, above: LockEntries | undefined): LockEntries =>
+  ({ tools: { ...below.tools, ...above?.tools }, powershellModules: { ...below.powershellModules, ...above?.powershellModules } });
+
+/** What a combination of the test matrix has to use. */
+export const lockFor = (lock: Lock, id: string): LockEntries => overlay(lock, lock.testMatrix?.[id]);
 
 async function readFile(project: string, name: string): Promise<Lock> {
   try {
@@ -89,10 +109,34 @@ async function readFile(project: string, name: string): Promise<Lock> {
   }
 }
 
+/** Combinations that no longer exist would stay forever. */
+const known = (own: Lock, ids: string[]) => Object.fromEntries(Object.entries(own.testMatrix ?? {}).filter(([id]) => ids.includes(id)));
+
+/** Entries of a session, which uses everything that is not only for the test matrix. "ids": combinations that exist. */
+export async function replaceLock(project: string, entries: LockEntries, profile = "", ids: string[] = []): Promise<boolean> {
+  return writeLock(project, { ...entries, testMatrix: known(await readFile(project, lockFile(profile)), ids) }, profile);
+}
+
 /** Adds entries, but removes none: a test run does not use everything that a session needs. */
-export async function extendLock(project: string, lock: Lock, profile = ""): Promise<boolean> {
+export async function extendLock(project: string, entries: LockEntries, profile = "", ids: string[] = []): Promise<boolean> {
   const own = await readFile(project, lockFile(profile));
-  return writeLock(project, { tools: { ...own.tools, ...lock.tools }, powershellModules: { ...own.powershellModules, ...lock.powershellModules } }, profile);
+  return writeLock(project, { ...overlay(own, entries), testMatrix: known(own, ids) }, profile);
+}
+
+/**
+ * Entries of a combination that terminals do not use. What is the same for all goes to the
+ * common entries, if "isCommon" says so and nobody has added it yet.
+ */
+export async function extendMatrix(project: string, id: string, entries: LockEntries, profile: string, ids: string[], isCommon: (module: string) => boolean): Promise<boolean> {
+  const own = await readFile(project, lockFile(profile));
+  const usual = await readLock(project, profile);
+  const all: Lock = { ...overlay(own, undefined), testMatrix: known(own, ids) };
+  const differs = <T>(mine: Record<string, T>, common: Record<string, T>) => Object.fromEntries(Object.entries(mine).filter(([name, e]) => !isDeepStrictEqual(e, common[name])));
+  for (const [name, entry] of Object.entries(entries.powershellModules)) {
+    if (usual.powershellModules[name] === undefined && isCommon(name)) usual.powershellModules[name] = all.powershellModules[name] = entry;
+  }
+  all.testMatrix = { ...all.testMatrix, [id]: { tools: differs(entries.tools, usual.tools), powershellModules: differs(entries.powershellModules, usual.powershellModules) } };
+  return writeLock(project, all, profile);
 }
 
 /** Writes the file only if its content changes. Returns whether it was written. */

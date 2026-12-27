@@ -78,7 +78,7 @@ async function archiveTitles(root: string): Promise<Map<string, string>> {
   for (const { path: project } of await listProjects(root)) {
     for (const profile of await listProfiles(project)) {
       const lock = await readLock(project, profile).catch(() => undefined);
-      for (const [name, entry] of Object.entries(lock?.tools ?? {})) titles.set(entry.sha256, `${name} ${entry.version}`);
+      for (const [name, entry] of [lock, ...Object.values(lock?.testMatrix ?? {})].flatMap((l) => Object.entries(l?.tools ?? {}))) titles.set(entry.sha256, `${name} ${entry.version}`);
     }
   }
   return titles;

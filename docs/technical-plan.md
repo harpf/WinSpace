@@ -104,6 +104,7 @@ outside the scope.
 | 18e | Accepted | An administrator can set rules in the registry, see [rules for companies](company-rules.md). Rules that cannot be read stop every start. | Requested by the project owner. |
 | 19 | Accepted | GitHub keeps the 5 newest builds, releases and runs of each kind and runs of the last 14 days. A weekly workflow deletes the rest. | Requested by the project owner, to save storage. |
 | 20 | Accepted | Order after M1: command line, coverage, test matrix, ending detached programs, then M2 with .NET, then the debugger. | Accepted by the project owner on 2026-12-27, after comparing the plan with a development concept. |
+| 22 | Accepted | `powershell.testMatrix` lists versions of PowerShell and of modules; tests run with every combination. It never changes the space of terminals. | Accepted by the project owner on 2026-12-27. |
 | 21 | Accepted | New tools start with supported versions: PowerShell 7.6 and .NET 10. Others can be configured but get no tests of their own. | Support for PowerShell 7.4, .NET 8 and .NET 9 ended on 2026-11-10. |
 
 ## 3. Architecture
@@ -447,6 +448,8 @@ JSON, written by WinSpace, sorted by name so that changes stay readable.
   to continue.
 - Without a published checksum, the first download defines the entry. This
   protects against later changes, not against a bad first download.
+- `testMatrix` contains for each combination only the entries that differ from the common ones. Combinations with
+  exactly the versions of terminals have none. Entries of combinations that no longer exist are removed.
 - npm and pip packages are not listed. Their own lock files are responsible.
 
 ## 7. Lifecycle

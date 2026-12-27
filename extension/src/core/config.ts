@@ -1,6 +1,7 @@
 import { Ajv, type ErrorObject, type ValidateFunction } from "ajv";
 import { isMap, isPair, isScalar, LineCounter, parseDocument, type Document, type Node } from "yaml";
 import schema from "../../../schema/winspace.schema.json" with { type: "json" };
+import { combinationsOf, MAX_COMBINATIONS } from "./matrix.ts";
 import { profileSchema } from "./profileSchema.ts";
 import { parseCleanPath, parseProjectPath } from "./projectPath.ts";
 
@@ -30,6 +31,8 @@ export interface Config {
     systemModules: "all" | string[];
     repositories: Record<string, string>;
     dependencies: ModuleDependency[];
+    /** Names as under "dependencies". Without "powershell", tests use the versions under "tools". */
+    testMatrix: { powershell?: string[]; dependencies: Record<string, string[]> };
   };
   clean: string[];
   env: Record<string, string>;
@@ -57,6 +60,7 @@ interface RawConfig {
     systemModules?: "all" | string[];
     repositories?: Record<string, string>;
     dependencies?: Record<string, string | { version: string; repository?: string; path?: string }>;
+    testMatrix?: { powershell?: string[]; dependencies?: Record<string, string[]> };
   };
   clean?: string[];
   env?: Record<string, string>;
@@ -129,14 +133,14 @@ const isGroup = (value: unknown): value is Group => typeof value === "object" &&
 const sameName = (group: Group, name: string) => Object.keys(group).find((k) => k.toLowerCase() === name.toLowerCase());
 
 /** A module with a source is one entry, so that its parts are never mixed. */
-function mergeGroups(base: Group, changes: Group, depth = 0): Group {
+function mergeGroups(base: Group, changes: Group, depth = 0, inMatrix = false): Group {
   const result: Group = { ...base };
   for (const [name, value] of Object.entries(changes)) {
     const key = sameName(result, name);
     const old = key === undefined ? undefined : result[key];
     if (key !== undefined) delete result[key];
     // Depth 0: tools, powershell, env ...; depth 1: powershell.dependencies ...
-    result[name] = depth < 2 && isGroup(value) ? mergeGroups(isGroup(old) ? old : {}, value, depth + 1) : value;
+    result[name] = (depth < 2 || inMatrix) && isGroup(value) ? mergeGroups(isGroup(old) ? old : {}, value, depth + 1, inMatrix || (depth === 1 && name === "testMatrix")) : value;
   }
   return result;
 }
@@ -147,10 +151,11 @@ function takeRemovals(value: unknown, path: Path, removals: Path[]): void {
   for (const [name, child] of Object.entries(value)) {
     const at = [...path, name];
     // At the top level and inside a module, an empty entry is a mistake
-    if (child === null && (path.length === 1 || (path.length === 2 && path[0] === "powershell"))) {
+    const inMatrix = path[0] === "powershell" && path[1] === "testMatrix";
+    if (child === null && (path.length === 1 || (path.length === 2 && path[0] === "powershell") || inMatrix)) {
       removals.push(at);
       delete value[name];
-    } else if (path.length < 2) takeRemovals(child, at, removals);
+    } else if (path.length < 2 || inMatrix) takeRemovals(child, at, removals);
   }
 }
 
@@ -309,7 +314,7 @@ function checkRules(raw: RawConfig, report: Report): void {
   };
   const ps = raw.powershell;
   const seven = (raw.tools?.powershell ?? []).flatMap((v, i) => (v.startsWith("7") ? [i] : []));
-  if (seven[1] !== undefined) report(["tools", "powershell", seven[1]], "Only one version of PowerShell 7 is possible.");
+  if (seven[1] !== undefined) report(["tools", "powershell", seven[1]], "Only one version of PowerShell 7 is possible here. To test with several, use \"powershell.testMatrix\".");
   if (ps && !raw.tools?.powershell) report(["powershell"], "\"powershell\" needs a version under \"tools.powershell\".", "key");
   inside(["powershell", "module"], ps?.module);
   inside(["powershell", "tests"], ps?.tests);
@@ -340,6 +345,21 @@ function checkRules(raw: RawConfig, report: Report): void {
     if (repository !== undefined && ![GALLERY, ...repositories].some((r) => r.toLowerCase() === repository.toLowerCase())) {
       report([...at, "repository"], `The repository "${repository}" is not listed under "powershell.repositories".`);
     }
+  }
+
+  const matrix = Object.entries(ps?.testMatrix?.dependencies ?? {});
+  uniqueNames(matrix.map(([n]) => n), ["powershell", "testMatrix", "dependencies"], report);
+  for (const [name, versions] of matrix) {
+    const at = ["powershell", "testMatrix", "dependencies", name];
+    if (sameName(dependencies, name) === undefined) report(at, `"${name}" is not listed under "powershell.dependencies". Add it there with the version for terminals.`, "key");
+    if (name.toLowerCase() !== "pester") continue;
+    versions.forEach((v, i) => {
+      if (v.split(".")[0] !== PESTER_MAJOR) report([...at, i], `WinSpace supports only Pester ${PESTER_MAJOR}, for example "${PESTER_EXAMPLE}", but not ${v}.`);
+    });
+  }
+  if (ps?.testMatrix) {
+    const count = combinationsOf(toConfig(raw)).length;
+    if (count > MAX_COMBINATIONS) report(["powershell", "testMatrix"], `This matrix has ${count} combinations, but at most ${MAX_COMBINATIONS} are possible.`, "key");
   }
 
   uniqueNames(Object.keys(raw.env ?? {}), ["env"], report);
@@ -386,6 +406,10 @@ function toConfig(raw: RawConfig): Config {
         const source: ModuleSource = d.path !== undefined ? { kind: "path", path: d.path } : { kind: "repository", repository: spelling(d.repository ?? GALLERY) };
         return { name, version: d.version, source };
       }),
+      testMatrix: {
+        ...(ps.testMatrix?.powershell && { powershell: ps.testMatrix.powershell }),
+        dependencies: Object.fromEntries(Object.entries(ps.testMatrix?.dependencies ?? {}).map(([name, versions]) => [sameName(ps.dependencies ?? {}, name) ?? name, versions])),
+      },
     },
     clean: raw.clean ?? [],
     env: raw.env ?? {},

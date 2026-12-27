@@ -7,6 +7,7 @@ import { HttpClient } from "../core/http.ts";
 import { onEndRequest } from "../core/inventory.ts";
 import { toJUnit } from "../core/junit.ts";
 import { Logins, type Login } from "../core/logins.ts";
+import { combinationsOf } from "../core/matrix.ts";
 import { describeModules, outsideWarning, type LoadedModule } from "../core/loadedModules.ts";
 import { runPester, type TestReport } from "../core/pester.ts";
 import { callScript, commandArguments } from "../core/powershell.ts";
@@ -48,7 +49,7 @@ Commands
 Options, before the script or program
   --project <folder>          Folder with winspace.yaml. Default: the current folder
   --profile <name>            Uses winspace.<name>.yaml
-  --powershell <version>      Only with test and run: one version of winspace.yaml
+  --powershell <version>      Only with test and run: one version of winspace.yaml or its test matrix
   --locked                    Not with check: loads only what the lock file names, and does not change it
   --json                      Only with check and test: the result as JSON
   --junit <file>              Only with test: also writes the result for CI servers
@@ -66,7 +67,11 @@ A space is not a security sandbox: programs in it have your rights.
 `;
 
 interface TestRun extends TestReport {
+  /** For people, for example "PowerShell 5.1, dbatools 2.1.0". */
+  label: string;
   powershell: string;
+  /** Versions of the modules in the test matrix. */
+  matrix?: Record<string, string>;
   ok: boolean;
   modules: LoadedModule[];
 }
@@ -180,21 +185,22 @@ async function check(options: Options, project: string, rules: Rules, io: Io): P
 
 async function test(options: Options, input: PrepareInput, control: { signal: AbortSignal; onStep: (step: string) => void }, io: Io, runs: TestRun[], say: (text: string) => void): Promise<number> {
   const { project, profile } = input;
-  const { powershell, tools } = await readConfig(project, profile);
-  const versions = options.powershell === undefined ? tools.powershell : [options.powershell];
-  const wrong = versions.find((v) => !tools.powershell.includes(v));
-  if (versions.length === 0 || wrong !== undefined) throw notListed(wrong, tools.powershell, profile);
+  const config = await readConfig(project, profile);
+  const { powershell } = config;
+  const all = combinationsOf(config);
+  const chosen = all.filter((c) => options.powershell === undefined || c.powershell === options.powershell);
+  if (chosen.length === 0) throw notListed(options.powershell, [...new Set(all.map((c) => c.powershell))], profile);
   const files = await testFiles(options.rest.map((f) => path.resolve(io.cwd, f)), path.join(project, powershell.tests ?? ""));
   const covered: CoveredFile[][] = [];
-  for (const version of versions) {
-    say(`PowerShell ${version}`);
-    const report = await runPester({ ...input, version, files, coverage: options.coverage !== undefined }, { ...control, onOutput: options.json ? (options.quiet ? () => undefined : io.err) : io.out });
+  for (const { id, label, powershell: version, modules } of chosen) {
+    say(label);
+    const report = await runPester({ ...input, version: id, files, coverage: options.coverage !== undefined }, { ...control, onOutput: options.json ? (options.quiet ? () => undefined : io.err) : io.out });
     for (const line of describeModules(report.modules)) say(line);
     const warning = outsideWarning(report.modules);
     if (warning !== undefined) io.err(`Warning: ${warning}\n`);
     const { coverage, ...rest } = report;
     if (coverage) covered.push(coverage);
-    runs.push({ powershell: version, ok: report.errors.length === 0 && report.tests.every((t) => t.result !== "failed"), ...rest });
+    runs.push({ label, powershell: version, ...(Object.keys(modules).length > 0 && { matrix: modules }), ok: report.errors.length === 0 && report.tests.every((t) => t.result !== "failed"), ...rest });
   }
   const write = async (name: string, text: string) => {
     const file = path.resolve(io.cwd, name);
@@ -209,7 +215,7 @@ async function test(options: Options, input: PrepareInput, control: { signal: Ab
   if (options.json) io.out(json({ ok, project, profile, runs, ...(options.coverage !== undefined && { coverage: { ...total, files: coverage.map((f) => ({ file: f.file, ...summarize([f]), missedLines: missedLines(f) })) } }) }));
   else {
     const count = (r: TestRun, result: string) => r.tests.filter((t) => t.result === result).length;
-    io.out(`\n${runs.map((r) => `PowerShell ${r.powershell}: ${count(r, "passed")} passed, ${count(r, "failed")} failed, ${count(r, "skipped")} skipped${r.errors.length > 0 ? `, ${r.errors.length} errors outside of tests` : ""}`).join("\n")}\n`);
+    io.out(`\n${runs.map((r) => `${r.label}: ${count(r, "passed")} passed, ${count(r, "failed")} failed, ${count(r, "skipped")} skipped${r.errors.length > 0 ? `, ${r.errors.length} errors outside of tests` : ""}`).join("\n")}\n`);
     if (options.coverage !== undefined) io.out(`Coverage: ${total.percent} % (${total.executed} of ${total.commands} commands)\n`);
   }
   return ok ? 0 : 1;

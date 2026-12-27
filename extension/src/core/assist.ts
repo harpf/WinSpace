@@ -1,3 +1,4 @@
+import { ownVersions } from "./edit.ts";
 import schema from "../../../schema/winspace.schema.json" with { type: "json" };
 import { profileSchema } from "./profileSchema.ts";
 
@@ -132,6 +133,17 @@ function isInternal(text: string, line: number, module: string[]): boolean {
   return own.includes("path") || own.includes("repository");
 }
 
+/** Only then its name may be sent there. Unclear cases count as internal. */
+function isFromGallery(name: string, text: string, base: string | undefined): boolean {
+  const same = (n: string) => n.toLowerCase() === name.toLowerCase();
+  const named = [text, base ?? ""].find((t) => keysOf(t, ["powershell", "dependencies"]).some(same));
+  try {
+    return named !== undefined && ownVersions(named).some((o) => o.kind === "module" && same(o.name));
+  } catch {
+    return false;
+  }
+}
+
 interface Schema {
   $ref?: string;
   type?: string | string[];
@@ -212,6 +224,10 @@ export async function suggest({ text, line, column, base }: AssistInput, sources
   const isProfile = base !== undefined;
   const { path } = place;
   const isModules = path.join(".") === "powershell.dependencies";
+  if (place.kind === "key" && path.join(".") === "powershell.testMatrix.dependencies") {
+    const names = new Set([base ?? "", text].flatMap((t) => keysOf(t, ["powershell", "dependencies"])));
+    return { place, incomplete: false, suggestions: [...names].filter((n) => !place.siblings.includes(n)).map((n) => ({ label: n, insert: place.complete ? n : `${n}: ["$0"]`, basic: false })) };
+  }
   if (place.kind === "key") {
     const suggestions = isModules ? await moduleNames(place, base, sources) : groupKeys(place, isProfile);
     return { place, suggestions, incomplete: isModules };
@@ -267,6 +283,11 @@ async function values(place: Place, text: string, line: number, base: string | u
     if (path.length === 3 || path[3] === "version") return isInternal(text, line, path.slice(0, 3)) ? [] : list(await sources.moduleVersions(path[2]), (i) => (i === 0 ? "newest" : ""), true);
     if (path[3] === "repository") return list(["PSGallery", ...new Set([...keysOf(base ?? "", ["powershell", "repositories"]), ...keysOf(text, ["powershell", "repositories"])])]);
     return [];
+  }
+  if (path[1] === "testMatrix" && key.startsWith("powershell.")) {
+    const versions = path.length === 3 && path[2] === "powershell" ? ["5.1", ...(await sources.powershellVersions())]
+      : path.length === 4 && isFromGallery(path[3] ?? "", text, base) ? await sources.moduleVersions(path[3] ?? "") : [];
+    return list(versions, undefined, true).map((v) => (item ? v : { ...v, insert: `[${v.insert}]` }));
   }
   if (key === "powershell.module") return list(await sources.manifests());
   if (key === "powershell.systemModules" && item) return list(await sources.systemModules());

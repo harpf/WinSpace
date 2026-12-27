@@ -3,12 +3,13 @@ import * as vscode from "vscode";
 import { mergeCoverage, type CoveredFile } from "../core/coverage.ts";
 import { WinSpaceError } from "../core/errors.ts";
 import { describeModules, outsideWarning } from "../core/loadedModules.ts";
+import { combinationsOf } from "../core/matrix.ts";
 import { runPester, type TestReport } from "../core/pester.ts";
 import { BASE } from "../core/profiles.ts";
 import { CancelledError } from "../core/session.ts";
 import type { Project, ProjectContext, Projects } from "./projects.ts";
 
-/** One version of PowerShell in a project. Its children are files, their children tests. */
+/** One combination of versions in a project, normally just a version of PowerShell. Its children are files, their children tests. */
 interface Root {
   project: Project;
   profile: string;
@@ -63,9 +64,9 @@ export class TestExplorer implements vscode.Disposable {
       const folder = path.join(project.folder.uri.fsPath, config.powershell.tests ?? "");
       const files = (await vscode.workspace.findFiles(new vscode.RelativePattern(vscode.Uri.file(folder), "**/*.[tT]ests.ps1"), "**/{node_modules,.git,.venv}/**")).sort((a, b) => a.fsPath.localeCompare(b.fsPath));
       if (files.length === 0) continue;
-      for (const version of config.tools.powershell) {
+      for (const { id: version, label } of combinationsOf(config)) {
         const id = `${project.folder.uri.toString()}|${profile}|${version}`;
-        const item = this.controller.items.get(id) ?? this.controller.createTestItem(id, `PowerShell ${version}`);
+        const item = this.controller.items.get(id) ?? this.controller.createTestItem(id, label);
         item.description = [all.length > 1 ? project.folder.name : "", profile === BASE ? "" : profile].filter(Boolean).join(", ");
         this.#roots.set(item, { project, profile, version });
         // Existing entries stay, so that their results stay visible

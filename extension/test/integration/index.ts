@@ -5,6 +5,7 @@ import * as path from "node:path";
 import * as vscode from "vscode";
 import type { Api } from "../../src/vscode/extension.ts";
 import { proposeFolderModule } from "../../src/core/folderModules.ts";
+import { setEntry } from "../../src/core/edit.ts";
 import { openRepository } from "../../src/core/repositories.ts";
 import { HttpClient } from "../../src/core/http.ts";
 import { listProjects } from "../../src/core/profiles.ts";
@@ -334,6 +335,31 @@ async function pester(project: Project, explorer: TestExplorer, step: (text: str
   const { output } = await results(explorer, new vscode.TestRunRequest([test]));
   assert.doesNotMatch(output, /PowerShell 5\.1/);
   step("a single test runs its file in one version");
+
+  const config = project.file("").fsPath;
+  const before2 = await fs.readFile(config, "utf8");
+  const document = await vscode.workspace.openTextDocument(config);
+  const write = async (content: string) => {
+    const edit = new vscode.WorkspaceEdit();
+    edit.replace(document.uri, new vscode.Range(0, 0, document.lineCount, 0), content);
+    assert.ok(await vscode.workspace.applyEdit(edit));
+    await document.save();
+  };
+  const labels = async () => {
+    await explorer.refresh();
+    const found: string[] = [];
+    explorer.controller.items.forEach((i) => found.push(i.label));
+    return found;
+  };
+  await write(setEntry(setEntry(document.getText(), ["powershell", "testMatrix", "powershell"], ["5.1"]), ["powershell", "testMatrix", "dependencies", "Pester"], ["6.2.0", "6.3.0"]));
+  assert.deepEqual(await labels(), ["PowerShell 5.1, Pester 6.2.0", "PowerShell 5.1, Pester 6.3.0"]);
+  const both = await results(explorer);
+  assert.equal(both.found.filter((f) => f === "passed Demo.uses the module of the space").length, 2, both.output);
+  for (const version of ["6.2.0", "6.3.0"]) assert.match(both.output, new RegExp(`Pester v${version.replaceAll(".", "\\.")}`));
+  assert.equal(project.session().state.kind, "ready", "the space of the terminals must not become outdated");
+  await write(before2);
+  assert.deepEqual(await labels(), ["PowerShell 5.1", "PowerShell 7.6.11"]);
+  step("each combination of the test matrix is an entry with its own space");
 
   const source = new vscode.CancellationTokenSource();
   setTimeout(() => source.cancel(), 1500);
