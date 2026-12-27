@@ -1,0 +1,36 @@
+import assert from "node:assert/strict";
+import { execFileSync, spawnSync } from "node:child_process";
+import * as fs from "node:fs";
+import { tmpdir } from "node:os";
+import * as path from "node:path";
+import { it } from "node:test";
+import { isRunning } from "../../src/core/delete.ts";
+it("trial 1.35", { skip: process.platform !== "win32" }, async () => {
+  const ext = path.resolve(import.meta.dirname, "../..");
+  const dir = fs.realpathSync(fs.mkdtempSync(path.join(tmpdir(), "ws ä-")));
+  fs.cpSync(path.join(ext, "../examples/powershell-module"), path.join(dir, "project"), { recursive: true });
+  const out: string[] = [];
+  const call = (name: string, file: string, args: string[]) => {
+    const t = performance.now();
+    const r = spawnSync(process.execPath, [file, ...args], { encoding: "utf8", cwd: path.join(dir, "project"), timeout: 120_000 });
+    out.push(`${name}: ${Math.round(performance.now() - t)} ms, code ${r.status}, ${JSON.stringify(r.stdout.trim())} ${r.stderr.trim().slice(0, 200)}`);
+    return r.stdout.trim();
+  };
+  const keep = path.join(ext, "test/tools/keep.mts");
+  const k = (name: string, mode: string, ...a: string[]) => call(name, keep, [mode, dir, ...a]);
+  execFileSync(process.execPath, ["build.mjs", "--tests"], { cwd: ext });
+  k("start", "start");
+  if (fs.existsSync(path.join(dir, "error"))) out.push(fs.readFileSync(path.join(dir, "error"), "utf8"));
+  for (const v of ["5.1", "7.6.11"]) for (let i = 0; i < 3; i++) k(`run in kept space ${v}`, "run", v, "(Get-Module SettingsFile).Name; exit 3");
+  k("write", "run", "7.6.11", "'x' > $env:TEMP\\a.txt; $v = 1");
+  k("read", "run", "5.1", "Test-Path $env:TEMP\\a.txt; $null -eq $v");
+  const pid = Number(k("background", "run", "7.6.11", "(Start-Process ping.exe -ArgumentList '-n 300 127.0.0.1' -WindowStyle Hidden -PassThru).Id"));
+  out.push(`background program lives after its call: ${isRunning(pid)}`);
+  k("end", "end");
+  for (let i = 0; i < 60 && !fs.existsSync(path.join(dir, "ended")); i++) await new Promise((r) => setTimeout(r, 100));
+  out.push(`ended: ${fs.existsSync(path.join(dir, "ended")) && fs.readFileSync(path.join(dir, "ended"), "utf8")}, background: ${isRunning(pid)}`);
+  const cli = path.join(ext, "dist/cli/winspace.cjs");
+  for (const v of ["5.1", "7.6.11"]) for (let i = 0; i < 2; i++) call(`run as today ${v}`, cli, ["run", "--quiet", "--root", path.join(dir, "root"), "--powershell", v, "-c", "exit 3"]);
+  console.log(out.map((o) => `TRIAL ${o}`).join("\n"));
+  assert.ok(true);
+});
