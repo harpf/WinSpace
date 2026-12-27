@@ -390,4 +390,7 @@ the next Windows release brings PowerShell 7 as the upgrade for 5.1; versions up
   the key exists and then creates it. If two runs do this at the same moment, one of them fails. The registry
   is shared by all spaces.
 - **Solution:** WinSpace creates the key before it loads Pester, in a way that accepts an existing key. It is the
-  same key that Pester creates and leaves behind anyway. A test starts six first runs at once, four times.
+  same key that Pester creates and leaves behind anyway.
+- **How sure:** the error was seen in two runs on new servers, and its text names the cause. It could not be repeated
+  on purpose: a test that starts six first runs at once, four times, also passes without the solution. So the
+  test only shows that such runs work, not that the solution is needed.

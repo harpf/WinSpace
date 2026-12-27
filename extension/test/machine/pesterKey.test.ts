@@ -11,7 +11,7 @@ import { canSetRules } from "../registry.ts";
 const example = path.resolve(import.meta.dirname, "../../../examples/powershell-module");
 const scripts = path.resolve(import.meta.dirname, "../../scripts");
 
-// See P36 in docs/problems.md. Pester creates the key at its first run on a computer.
+// See P36 in docs/problems.md. The collision is rare: this test has also passed without the solution.
 it("the first test runs on a computer can start at the same time", { skip: !canSetRules }, async () => {
   const tmp = await fs.realpath(await fs.mkdtemp(path.join(tmpdir(), "ws-")));
   try {
