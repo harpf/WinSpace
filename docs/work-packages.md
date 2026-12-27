@@ -63,6 +63,41 @@ Until then decision 2 applies; a change affects one function in `space.ts`.
 | 1.35 | Command line: a space that serves several calls, for agents | It starts empty, ends on request or after a time limit, and is never reused after that | 1.34 |
 | 1.20 | Remove `prototype/`, add `examples/powershell-module` | Only the new code remains | 1.11 to 1.19 |
 
+### Proposal for ending detached programs
+
+For package 1.34. **Not decided yet.** It needs no program of our own, so nothing has to be built or signed.
+
+- Each space gets one hidden Windows PowerShell 5.1, the *guard*. It calls Windows directly and creates a job object
+  that ends all its processes as soon as the guard ends.
+- WinSpace names the first process of every terminal, task and test run to the guard. Everything they start belongs to
+  the job automatically, also after their parent has ended.
+- The guard ends when its input closes. This also happens if VS Code crashes, so nothing stays behind then either.
+- If the guard cannot start, WinSpace works as before with `taskkill` and writes a warning to the log.
+
+| Way | For | Against |
+| --- | --- | --- |
+| **Guard in PowerShell 5.1 (proposed)** | Part of Windows, no signature, readable source | One more process for each space |
+| Own small program | Less memory | Needs a build and a signature; companies can block unknown programs |
+| Native module for Node | No further process | Must fit VS Code and Node, same questions about signing |
+
+Measured on 2026-12-27 on Windows Server 2022 and 2025 with a trial, three starts on each server:
+
+| | Result |
+| --- | --- |
+| Start of the guard | 0.2 to 0.9 s, beside the other steps |
+| Memory | 84 and 90 MB |
+| Detached program without guard | survives |
+| Detached program, guard ended normally or by force | ends |
+| Program started through WMI | survives |
+
+What changes for users: **every** program started in a space ends with it, for example a browser or an editor opened from
+its terminal. Until now this depended on whether its parent was still running.
+
+What stays: programs started through WMI, a service or the task scheduler are not children of the space and survive. A
+program that starts between the start of a terminal and its entry in the job can also escape; this is a matter of
+milliseconds. With App Control or AppLocker, PowerShell can refuse the calls; then `taskkill` remains. Neither
+this nor a reconnected remote window has been tried.
+
 ## M2 Tools
 
 | ID | Package | Done when | After |
