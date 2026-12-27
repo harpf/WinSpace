@@ -17,7 +17,7 @@ and `start`, `list` and `end` for a space that serves several calls.
 
 Done: 0.1 to 0.3, 1.1 to 1.37. Next: 2.1.
 Open: 0.4, a manual test by the project owner, see
-`docs/remote.md` (checklist). Its result can change decision 2, so tools are
+`docs/manual-tests.md`, part A. Its result can change decision 2, so tools are
 unpacked only in `placeTools` in `space.ts`. Work on packages one at a time and in order.
 
 Commands, in `extension/`:
@@ -118,5 +118,6 @@ changed decisions there. In short:
 - Setup commands run project code: only run them in a trusted VS Code workspace.
 - Read `docs/problems.md` before working on a part it covers. Record every new
   problem there in the same pull request, including how sure the cause is.
+- Add what only a person can test to `docs/manual-tests.md` in the same pull request.
 - Say so when something was not tested on Windows. Linux results do not cover
   Windows PowerShell 5.1.

@@ -6,7 +6,8 @@ for scheduled scripts and for agents. For daily work, the extension stays the ma
 `winspace.yaml` and lock files, and can run at the same time.
 
 **State:** early version, tested automatically on Windows Server 2022 and 2025 with PowerShell 5.1 and 7.
-**Not tested:** Windows 11, a real Forgejo runner, ScriptRunner, and Ctrl+C in a real console.
+**Not tested:** Windows 11, a real Forgejo runner, ScriptRunner, and Ctrl+C in a real console. See the
+[open manual tests](manual-tests.md#c-command-line).
 
 Contents: [Installing](#installing) · [Commands](#commands) · [Several calls](#several-calls-in-one-space) · [Options](#options) ·
 [Exit codes](#exit-codes) · [JSON](#json) · [CI](#ci) · [Logins](#logins) · [Coverage](#coverage) · [Agents](#agents) · [Limits](#limits)

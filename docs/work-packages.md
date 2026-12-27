@@ -14,7 +14,7 @@ package is about one pull request. "After" names packages that must be done firs
 | 0.5 | Review | Decisions 2 and 12 are confirmed or changed | 0.3, 0.4 |
 
 The prototype was removed in 1.20. Its [last state](https://github.com/harpf/WinSpace/tree/a8f7a26635ce8500bec2d2ca195e5f2ce74e2f2e/prototype) stays in the history of Git.
-The steps for 0.4 are in the [checklist](remote.md#checklist).
+The steps for 0.4 are in the [open manual tests](manual-tests.md), part A.
 
 ## M1 Core
 
@@ -78,6 +78,29 @@ Until then decision 2 applies; a change affects one function in `space.ts`.
 | 2.8 | Generator for Node and Python | Both examples can be generated | 2.5, 2.6 |
 | 2.9 | Mirrors and proxy | Start works against a local mirror only | 2.5, 2.6 |
 | 2.10 | Nightly tool tests | Failures open an issue | 2.5, 2.6, 2.7 |
+
+### Proposal for the checksums of Python and Git
+
+For package 2.1. **Not decided yet.** Tried on 2026-12-27 on Windows Server 2022 and 2025 with real downloads.
+
+| | Python | Git |
+| --- | --- | --- |
+| Download | `python-<version>-amd64.zip` from python.org | `MinGit-<version>-64-bit.zip` from the GitHub release of Git for Windows |
+| Checksum | SHA-256 in `index-windows.json`, the list for the Python install manager | SHA-256 that GitHub calculates for each file; for older releases the table in the release notes |
+| Tried with | 3.12.10 and 3.14.11, both matched | 2.47.1 (table) and 2.56.1.windows.2 (both), all matched |
+| Runs after unpacking | yes, with `pip` and `venv`, also in a folder with spaces and umlauts | yes |
+| Size, time to unpack with `tar` | 32 and 33 MB, 3 to 7 s | 47 and 53 MB, 0.5 to 2 s |
+
+- **Changes the plan:** section 9 names the NuGet package `python`. The ZIP file from python.org has a checksum in SHA-256 as all other tools,
+  and comes from the publisher directly.
+- **Python 3.11 is the oldest version.** The list has no checksums for 3.10 and older. WinSpace would refuse them with a clear message instead of
+  trusting the first download.
+- **Some versions do not exist for Windows,** for example 3.12.11 and later are not in the list. The message then names the newest one of this line.
+- **GitHub allows 60 questions per hour** without a login. WinSpace asks only once for each version; afterwards the lock file has the checksum.
+- If GitHub's checksum and the table are both there, they must be the same. Release notes can be changed later, GitHub's value cannot.
+- **What this does not cover:** list and file of Python come from the same server. Whoever controls it can change both. The list
+  also has a signature; checking it is not planned, because it needs functions of Windows that Node does not offer.
+- **Mirrors** (2.9) need the lists as well as the files.
 
 ## M3 Comfort
 

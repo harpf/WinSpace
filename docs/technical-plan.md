@@ -682,7 +682,7 @@ contains values of `env` or of proxy variables, or credentials.
 | Command line | The bundled folder with the sample project, started as users start it: results, exit codes, JSON, JUnit | Server 2022 and 2025, nightly |
 | Integration | Extension in a real VS Code: start, renew, terminal, tests, close | Server 2022 and 2025 |
 | Remote | VS Code server with a browser and a connection that can be cut: reconnect, reload, close, connection that never comes back, crash | Server 2022 and 2025 |
-| Manual | Fresh Windows 11; Server 2022 and 2025 directly, through SSH and through a tunnel; checklist | before a release |
+| Manual | Fresh Windows 11; Server 2022 and 2025 directly, through SSH and through a tunnel; [open manual tests](manual-tests.md) | before a release |
 
 Workflows name `windows-2022` and `windows-2025` instead of `windows-latest`, so a
 change at GitHub does not silently change the matrix. The runners are servers:

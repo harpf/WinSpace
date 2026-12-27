@@ -97,7 +97,7 @@ winspace start    # a space for several calls, for example from an agent
 | Own module sources: folders, NuGet v2 and v3, with login | works; private feeds of real services not tested |
 | [Rules for companies](docs/company-rules.md): allowed modules, mirrors, shared templates | works; group policy template not tested |
 | [Command line](docs/command-line.md) for CI servers, scripts and agents | works; Forgejo not tested |
-| Windows 11, real connections through Remote-SSH and tunnels | [not tested yet](docs/remote.md) |
+| Windows 11, real connections through Remote-SSH and tunnels | [not tested yet](docs/manual-tests.md) |
 | Node, Python, Git, .NET | planned (M2) |
 | Debugger | planned (M3) |
 

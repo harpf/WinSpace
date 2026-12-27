@@ -58,29 +58,5 @@ cannot be used directly on it.
 ## Checklist
 
 The automatic test uses the real VS Code server and a browser on both Windows servers, but
-no real SSH connection or tunnel, and no Windows 11. This checklist covers the rest. It takes
-about 15 minutes for each way. Use a test machine.
-
-Preparation: install `winspace.vsix` as described above, open an empty folder, trust it, run
-"WinSpace: Create winspace.yaml" and choose a new module with 5.1 and 7.
-
-| No. | Step | Expected |
-| --- | --- | --- |
-| 1 | Wait until the status bar shows WinSpace without a turning icon; "WinSpace: Show Log" | "Space ... is ready"; note the seconds of all steps |
-| 2 | "WinSpace: Open Terminal" with 5.1, then with 7 | Name starts with `Space`; note the seconds until the prompt appears |
-| 3 | `Get-Module -ListAvailable` | No modules that you installed on the machine yourself |
-| 4 | Run all tests in the Test Explorer | Passed in both versions |
-| 5 | In the terminal `$x = 1`. Only remote: interrupt the network for one minute, reconnect, then `$x` | `1` |
-| 6 | "Developer: Reload Window", then look at `%LOCALAPPDATA%\winspace\spaces` on the machine | Exactly one folder, with a new name |
-| 7 | Close the window, wait 10 seconds, look again | Empty |
-| 8 | Only if you use modules from a network share: add one with "WinSpace: Add PowerShell Module from Folder" or with `path` in the text and renew the space | The space starts; if not, note the message |
-| 9 | Open the project, end VS Code in the Task Manager (remote: on the client), open it again | A space starts; remote, the old one may stay for up to 3 hours |
-| 10 | Only if you have a repository with a login: add it under `powershell.repositories` with a module, renew the space, enter the login, renew again | Asked once, the module loads both times; if not, note service and message |
-| 11 | On the machine itself, with the [command line](command-line.md#installing) in the same project: `winspace test`; then `winspace run -c "Start-Sleep 60"` and press Ctrl+C | All tests pass; after Ctrl+C the folder `spaces` contains only the space of VS Code |
-
-| Way | Windows version | Defender active | Seconds: space / 5.1 / 7 | Failed steps |
-| --- | --- | --- | --- | --- |
-| Windows 11, local | | | | |
-| Server, directly | | | | |
-| Server, Remote-SSH | | | | |
-| Server, Remote Tunnels | | | | |
+no real SSH connection or tunnel, and no Windows 11. The steps for these are in part A of the
+[open manual tests](manual-tests.md#a-four-ways-to-work).
