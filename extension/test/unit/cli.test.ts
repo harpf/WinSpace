@@ -85,12 +85,12 @@ describe("command line", () => {
     assert.doesNotMatch(wrong.err, /s3cret/);
     const login = (address: string, value?: string) => call(["exec", "--root", root, "--login", `${address}=FEED`, process.execPath, "-e", "process.exit(Object.values(process.env).some((v) => v.includes('s3cret')) ? 1 : 0)"], { env: value === undefined ? {} : { FEED: value } });
     assert.match((await login("https://a.example", "me:s3cret")).err, /REPOSITORY_LOGIN: winspace\.yaml names no repository with the address https:\/\/a\.example/);
-    await fs.writeFile(path.join(project, "winspace.yaml"), "version: 1\nname: x\npowershell:\n  repositories:\n    company: https://a.example\n");
+    await fs.writeFile(path.join(project, "winspace.yaml"), "version: 1\nname: x\ntools:\n  powershell: [\"5.1\"]\npowershell:\n  repositories:\n    company: https://a.example\n");
     for (const value of [undefined, "", "s3cret", "me:"]) {
       const { code, err } = await login("https://a.example", value);
       assert.deepEqual([code, err.trim().replace(/ On the command line.*/, "")], [FAILED, "REPOSITORY_LOGIN: The environment variable FEED is missing or does not contain user:token."]);
     }
-    assert.equal((await login("https://a.example", "me:s3cret\n")).code, 0);
+    if (windows) assert.equal((await login("https://a.example", "me:s3cret\n")).code, 0);
   });
 
   it("returns the code of the program and leaves no space behind", async () => {

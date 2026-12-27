@@ -42,6 +42,7 @@
 | `systemCheck.ts` | Looks for reasons why spaces do not work on a computer |
 | `pester.ts` | Runs Pester in a test space and reads its report |
 | `testFiles.ts`, `junit.ts` | Finds test files and writes results for CI servers |
+| `coverage.ts` | Adds up the coverage of several versions and writes it as Cobertura |
 | `moduleCopy.ts` | Copies the module of the project into a test space |
 | `space.ts` | Creates and ends spaces, removes leftovers |
 | `environment.ts` | Builds the variables of a space |
