@@ -9,6 +9,7 @@
 | `extension/src/vscode/` | Everything that uses the VS Code API |
 | `extension/test/unit/` | Tests that run in Node |
 | `extension/test/integration/` | Test that runs in a real VS Code |
+| `extension/test/machine/` | Tests that change settings of the whole computer. They run after the others, never beside them |
 | `extension/test/remote/` | Test in the VS Code server with a browser |
 | `schema/` | JSON schema for `winspace.yaml`, source for checks and completion |
 | `examples/` | Sample projects; `Real sources` runs their tests in all profiles |

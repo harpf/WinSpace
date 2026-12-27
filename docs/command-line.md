@@ -181,7 +181,7 @@ format of Cobertura. It needs `powershell.module`. What is counted is described 
 ```text
 PowerShell 5.1: 10 passed, 0 failed, 0 skipped
 PowerShell 7.6.11: 10 passed, 0 failed, 0 skipped
-Coverage: 96 % (27 of 28 commands)
+Coverage: 100 % (26 of 26 commands)
 ```
 
 The percentage does not change the exit code.
