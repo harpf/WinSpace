@@ -37,12 +37,13 @@ describe("arguments of the command line", () => {
     assert.deepEqual([run.profile, run.json, run.rest], ["a", false, ["Build.ps1", "--json", "-Name", "x", "--"]]);
     assert.deepEqual(parseArguments(["exec", "--quiet", "--", "git", "--version"]).rest, ["git", "--version"]);
     assert.equal(parseArguments(["run", "-c", "Get-Date"]).text, "Get-Date");
+    assert.deepEqual([parseArguments(["exec", "--locked", "a", "--locked"]).locked, parseArguments(["test"]).locked], [true, false]);
     const test = parseArguments(["test", "a", "--junit=x=y.xml", "b", "--allow-http", "h1", "--allow-http", "h2"]);
     assert.deepEqual([test.rest, test.junit, test.allowHttp], [["a", "b"], "x=y.xml", ["h1", "h2"]]);
   });
 
   it("refuses what it does not understand", () => {
-    for (const args of [[], ["toString"], ["test", "--foo"], ["test", "--profile"], ["test", "--json=1"], ["check", "x"], ["run"], ["run", "-c", "a", "b.ps1"], ["exec"], ["exec", "--json", "a"], ["test", "--root", "a", "--root", "b"]]) {
+    for (const args of [[], ["toString"], ["test", "--foo"], ["test", "--profile"], ["test", "--json=1"], ["check", "x"], ["check", "--locked"], ["run"], ["run", "-c", "a", "b.ps1"], ["exec"], ["exec", "--json", "a"], ["test", "--root", "a", "--root", "b"]]) {
       assert.throws(() => parseArguments(args), UsageError, args.join(" "));
     }
   });

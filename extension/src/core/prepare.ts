@@ -25,6 +25,8 @@ export interface PrepareInput {
   /** Reads the rules of the company. They are asked for at every start. */
   readRules: () => Promise<Rules>;
   log: (text: string) => void;
+  /** Loads only what the lock file names and does not change it. */
+  locked?: boolean;
   /** Version of PowerShell for a test run. Without it, the space is for a session. */
   test?: string;
 }
@@ -59,7 +61,7 @@ export function unsupported(config: Config): string[] {
 }
 
 /** Carries out all steps from winspace.yaml to a usable space. Nothing stays behind after an error. */
-export async function prepareSpace({ project, profile, root, scripts, http, readRules, log, test }: PrepareInput, { signal, onStep }: { signal: AbortSignal; onStep: (step: string) => void }): Promise<Prepared> {
+export async function prepareSpace({ project, profile, root, scripts, http, readRules, log, locked = false, test }: PrepareInput, { signal, onStep }: { signal: AbortSignal; onStep: (step: string) => void }): Promise<Prepared> {
   const step = async <T>(name: string, action: () => Promise<T>): Promise<T> => {
     signal.throwIfAborted();
     onStep(name);
@@ -84,7 +86,7 @@ export async function prepareSpace({ project, profile, root, scripts, http, read
   const tools: ToolSetup[] = [];
   const seven = versions.find((v) => v !== "5.1");
   if (seven !== undefined) {
-    const { entry, file } = await step(`Loading PowerShell ${seven}`, () => loadLocked(store, lock.tools.powershell, { version: seven }, () => resolvePowerShell(seven, http, signal), { signal }));
+    const { entry, file } = await step(`Loading PowerShell ${seven}`, () => loadLocked(store, lock.tools.powershell, { version: seven }, () => resolvePowerShell(seven, http, signal), { signal, ...(locked && { locked: { file: lockFile(profile), name: "PowerShell" } }) }));
     next.tools.powershell = entry;
     tools.push(powerShellSetup(file, listed && skipUnlisted(listed, test === undefined)));
   }
@@ -93,7 +95,7 @@ export async function prepareSpace({ project, profile, root, scripts, http, read
     const shells = await shellsOf(space, versions);
     if (listed) await checkSystemModules(listed, shells, versions.length === config.tools.powershell.length, log);
     if (config.powershell.module !== undefined || config.powershell.dependencies.length > 0) {
-      next.powershellModules = await step("Loading PowerShell modules", () => installModules({ space, config, shells, scripts, http, rules, lock, signal, log }));
+      next.powershellModules = await step("Loading PowerShell modules", () => installModules({ space, config, shells, scripts, http, rules, lock, signal, log, ...(locked && { locked: lockFile(profile) }) }));
     }
     if (listed) {
       const names = await fs.readdir(space.systemModules);
@@ -108,7 +110,7 @@ export async function prepareSpace({ project, profile, root, scripts, http, read
     if (test === undefined) await fs.mkdir(path.join(space.paths.root, REQUEST_FOLDER));
     signal.throwIfAborted();
     const write = test === undefined ? writeLock : extendLock;
-    if ((Object.keys(next.tools).length > 0 || Object.keys(next.powershellModules).length > 0) && (await write(project, next, profile))) log(`${lockFile(profile)} was updated`);
+    if (!locked && (Object.keys(next.tools).length > 0 || Object.keys(next.powershellModules).length > 0) && (await write(project, next, profile))) log(`${lockFile(profile)} was updated`);
     return { profile, config, space, shells: test === undefined ? shells : shells.filter((s) => s.version === test), lock: next, added: {} };
   } catch (e) {
     await space.dispose();

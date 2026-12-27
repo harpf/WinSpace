@@ -12,6 +12,7 @@ export interface Options {
   json: boolean;
   junit: string | undefined;
   quiet: boolean;
+  locked: boolean;
   /** Text for "run". */
   text: string | undefined;
   /** Everything that is not an option. */
@@ -20,12 +21,12 @@ export interface Options {
 
 const COMMANDS: Record<string, string[]> = {
   check: ["json"],
-  test: ["powershell", "json", "junit"],
-  run: ["powershell", "command"],
-  exec: [],
+  test: ["powershell", "json", "junit", "locked"],
+  run: ["powershell", "command", "locked"],
+  exec: ["locked"],
 };
 const COMMON = ["project", "profile", "root", "allow-http", "quiet"];
-const FLAGS = new Set(["json", "quiet"]);
+const FLAGS = new Set(["json", "quiet", "locked"]);
 
 /** Behind the first word of "run" and "exec", everything belongs to the called program. */
 export function parseArguments(args: string[]): Options {
@@ -62,6 +63,6 @@ export function parseArguments(args: string[]): Options {
   if (command === "check" && rest.length > 0) throw new UsageError(`Unexpected "${rest[0] ?? ""}".`);
   return {
     command, text, rest, project: one("project"), profile: one("profile") ?? "", powershell: one("powershell"), root: one("root"),
-    allowHttp: values.get("allow-http") ?? [], json: values.has("json"), junit: one("junit"), quiet: values.has("quiet"),
+    allowHttp: values.get("allow-http") ?? [], json: values.has("json"), junit: one("junit"), quiet: values.has("quiet"), locked: values.has("locked"),
   };
 }

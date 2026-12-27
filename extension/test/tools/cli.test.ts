@@ -27,13 +27,26 @@ it("the command line works as a folder of its own with the example", { skip: pro
     assert.match(version.stdout, /^\d+\.\d+\.\d+/);
     assert.equal(call(["check"]).code, 0);
 
-    const test = call(["test", "--json", "--junit", "out/results.xml"]);
+    const test = call(["test", "--locked", "--json", "--junit", "out/results.xml"]);
     const result = JSON.parse(test.out) as { ok: boolean; runs: { powershell: string; tests: unknown[] }[] };
     assert.deepEqual([test.code, result.ok, result.runs.map((r) => [r.powershell, r.tests.length])], [0, true, [["5.1", 10], ["7.6.11", 10]]]);
     const junit = path.join(project, "out", "results.xml");
     // The XML reader of Windows decides whether the file is valid
     const count = spawnSync("powershell.exe", ["-NoProfile", "-Command", `([xml] [IO.File]::ReadAllText('${junit}')).SelectNodes('//testcase').Count`], { encoding: "utf8" });
     assert.equal(count.stdout.trim(), "20");
+
+    // Without the entry for Pester nothing is loaded, and the file stays as it is
+    const lock = path.join(project, "winspace.lock");
+    const before = await fs.readFile(lock, "utf8");
+    const { powershellModules, ...others } = JSON.parse(before) as { powershellModules: object };
+    assert.ok("Pester" in powershellModules);
+    const without = JSON.stringify({ ...others, powershellModules: {} });
+    await fs.writeFile(lock, without);
+    const refused = call(["test", "--locked", "--json"]);
+    assert.deepEqual([refused.code, (JSON.parse(refused.out) as { error: { code: string } }).error.code, await fs.readFile(lock, "utf8")], [125, "LOCK_OUTDATED", without]);
+    // Without the option the entry is added again, with the same checksum
+    assert.equal(call(["test", "--quiet", "--powershell", "7.6.11"]).code, 0);
+    assert.equal(await fs.readFile(lock, "utf8"), before.replaceAll("\r\n", "\n"));
 
     await fs.writeFile(path.join(project, "Broken.Tests.ps1"), "Describe 'x' { It 'fails' { 1 | Should -Be 2 } }");
     const failed = call(["test", "--powershell", "7.6.11", "Broken.Tests.ps1"]);

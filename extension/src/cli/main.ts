@@ -45,6 +45,7 @@ Options, before the script or program
   --project <folder>          Folder with winspace.yaml. Default: the current folder
   --profile <name>            Uses winspace.<name>.yaml
   --powershell <version>      Only with test and run: one version of winspace.yaml
+  --locked                    Not with check: loads only what the lock file names, and does not change it
   --json                      Only with check and test: the result as JSON
   --junit <file>              Only with test: also writes the result for CI servers
   --root <folder>             Folder for spaces and downloads
@@ -109,7 +110,7 @@ async function execute(options: Options, io: Io, runs: TestRun[]): Promise<numbe
   if (command === "check") return check(options, project, await rules.read(), io);
   const { signal } = io;
   await cleanLeftovers(root);
-  const input: PrepareInput = { project, profile, root, scripts: io.scripts, http, readRules: () => rules.read(), log: say };
+  const input: PrepareInput = { project, profile, root, scripts: io.scripts, http, readRules: () => rules.read(), log: say, locked: options.locked };
   const control = { signal, onStep: (step: string) => say(`${step} ...`) };
   if (command === "test") return test(options, input, control, io, runs, say);
 

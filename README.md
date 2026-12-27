@@ -37,8 +37,9 @@ an environment that is defined in the repository and starts empty every time.
   modules installed on the computer.
 - **More than PowerShell:** Node, Python and Git as further tools.
 - **Reproducible:** pinned versions, shared through your repository.
-- **Part of VS Code:** terminals, tasks and tests run inside the space.
-- **Also without VS Code:** the same tests on a CI server or for an agent.
+- **Part of VS Code:** terminals, tasks and tests run inside the space. The extension is the main way to use WinSpace.
+- **Also without VS Code:** the same tests on a CI server or for an agent. The command line is an addition; both read
+  the same files and can be used side by side.
 
 ## Configuration
 

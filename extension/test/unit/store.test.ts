@@ -162,6 +162,9 @@ describe("loadLocked", () => {
     const { entry } = await loadLocked(store, undefined, { version: "1.0.0" }, resolve);
     assert.deepEqual(entry, { version: "1.0.0", url: `${base}/a.zip`, sha256: sha });
     assert.deepEqual((await loadLocked(store, entry, { version: "1.0.0" }, never)).entry, entry);
+    const locked = { locked: { file: "winspace.lock", name: "PowerShell" } };
+    assert.deepEqual((await loadLocked(store, entry, { version: "1.0.0" }, never, locked)).entry, entry);
+    await assert.rejects(loadLocked(store, entry, { version: "2.0.0" }, never, locked), code("LOCK_OUTDATED", /PowerShell 2\.0\.0 is needed, but the file names version 1\.0\.0\./));
   });
   it("asks again for another version or repository", async () => {
     const old = { version: "0.9.0", url: `${base}/old.zip`, sha256: "0".repeat(64) };

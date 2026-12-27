@@ -23,7 +23,7 @@
 | `http.ts` | Downloads over HTTPS with redirects and time limit |
 | `store.ts` | Loads archives, checks them and keeps them on disk |
 | `unpack.ts` | Unpacks ZIP files and refuses dangerous names |
-| `lock.ts` | Reads and writes `winspace.lock` |
+| `lock.ts` | Reads and writes `winspace.lock`; decides whether an entry can be used |
 | `session.ts` | States of a project's space: start, renew, cancel, end |
 | `prepare.ts` | All steps from `winspace.yaml` to a usable space |
 | `profiles.ts` | Files of profiles and templates, list of known projects |

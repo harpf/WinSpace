@@ -4,7 +4,7 @@ import { GALLERY, type Config } from "./config.ts";
 import { WinSpaceError } from "./errors.ts";
 import { copyFolderModules, type FolderModule } from "./folderModules.ts";
 import { NotFoundError, type HttpClient } from "./http.ts";
-import { loadLocked, type Lock, type LockedDownload, type LockedFolder } from "./lock.ts";
+import { loadLocked, outdatedLock, type Lock, type LockedDownload, type LockedFolder } from "./lock.ts";
 import { parseNuspec, type PackageInfo } from "./nuspec.ts";
 import { readManifest, type ScriptFolder, type Shell } from "./powershell.ts";
 import { blockedModule, isModuleAllowed, type Rules } from "./rules.ts";
@@ -23,6 +23,8 @@ export interface ModuleOptions {
   rules: Rules;
   /** Content of winspace.lock before the start. */
   lock: Lock;
+  /** Name of the lock file, if nothing may be loaded that it does not name. */
+  locked?: string;
   signal?: AbortSignal;
   log?: (text: string) => void;
   galleryAddress?: string;
@@ -236,8 +238,12 @@ class Resolver {
   }
 
   async #download(demand: Demand, repository: Repository, version: string | undefined, old: LockedDownload | undefined): Promise<Package> {
-    const { signal } = this.#options;
+    const { signal, locked } = this.#options;
     const fits = old !== undefined && old.version === version;
+    if (locked !== undefined && !fits) {
+      const any = Object.entries(this.#options.lock.powershellModules).find(([n]) => n.toLowerCase() === demand.name.toLowerCase())?.[1];
+      throw outdatedLock(locked, `${demand.name}${version === undefined ? "" : ` ${version}`} from ${repository.address} for ${demand.by}`, any);
+    }
     const missing = (cause?: unknown) => {
       const text = `${demand.name}${version === undefined ? "" : ` ${version}`} does not exist in ${repository.title}. It is needed by ${demand.by}.`;
       const named = this.#fixed.has(demand.name.toLowerCase()) || repository.name === GALLERY;

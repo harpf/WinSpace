@@ -113,6 +113,12 @@ export async function writeLock(project: string, lock: Lock, profile = ""): Prom
   return true;
 }
 
+/** For starts that may only use what the lock file names. "file" is the name of the lock file. */
+export function outdatedLock(file: string, wanted: string, old: LockedDownload | LockedFolder | undefined): WinSpaceError {
+  const source = old && ("path" in old ? ` from ${old.path}` : old.repository === undefined ? "" : ` from ${old.repository}`);
+  return new WinSpaceError("LOCK_OUTDATED", `${file} does not match the configuration: ${wanted} is needed, but the file ${old ? `names version ${old.version}${source ?? ""}` : "does not name it"}. Start the space or the tests once without --locked and commit ${file}.`);
+}
+
 /**
  * Loads one download according to the lock file. An entry that fits is used unchanged,
  * so its checksum counts. Otherwise "resolve" names the source, and the result is the
@@ -123,9 +129,10 @@ export async function loadLocked(
   old: LockedDownload | LockedFolder | undefined,
   wanted: { version: string; repository?: string },
   resolve: () => Promise<Artifact>,
-  { fileOf, open, ...options }: DownloadOptions & Pick<Artifact, "open"> & { fileOf?: (url: string) => string | undefined } = {},
+  { fileOf, open, locked, ...options }: DownloadOptions & Pick<Artifact, "open"> & { fileOf?: (url: string) => string | undefined; locked?: { file: string; name: string } } = {},
 ): Promise<{ entry: LockedDownload; file: string }> {
   const fits = old !== undefined && "url" in old && old.version === wanted.version && old.repository === wanted.repository;
+  if (!fits && locked) throw outdatedLock(locked.file, `${locked.name} ${wanted.version}`, old);
   const artifact = fits ? old : await resolve();
   const source = fileOf?.(artifact.url);
   const { file, sha256 } = await store.get({ url: artifact.url, ...(source !== undefined && { source }), ...(open && { open }), ...(artifact.sha256 !== undefined && { sha256: artifact.sha256 }) }, options);

@@ -72,6 +72,7 @@ outside the scope.
 | 4 | Accepted | The extension is written in TypeScript. | The components need clear interfaces. |
 | 5 | Changed | The command line `winspace` is part of version 1. It uses the same core as the extension and offers nothing that the extension does differently. Before 2026-12-27: no CLI in version 1. | Forgejo, ScriptRunner and agents need WinSpace without VS Code. The core does not depend on VS Code, so there is still one implementation. |
 | 5a | Accepted | The command line needs Node on the computer and is a folder with one bundled file and the scripts. | A program of its own would contain Node and need a signature. Can be added later without changing the commands. |
+| 5c | Accepted | CI runs name `--locked` themselves. WinSpace does not guess from variables such as `CI` that it runs on a CI server. | The same call behaves the same everywhere. |
 | 5b | Accepted | Calling `winspace` counts as trust in the project. | There is nobody to ask on a CI server; `npm test` works the same way. |
 | 6 | Accepted | PowerShell comes first, then Node and Python. | It is the original use case. |
 | 7 | Accepted | Windows Server is supported beside Windows 11. | Requested by the project owner. |
@@ -439,6 +440,7 @@ JSON, written by WinSpace, sorted by name so that changes stay readable.
   stays as long as it fits. Direct entries in `winspace.yaml` win.
 - A module entry fits only if version and repository are the same. Another repository
   in `winspace.yaml` is therefore asked again.
+- On the command line, `--locked` stops the start instead of resolving anything. The file is then never written.
 - A lock file that cannot be read stops the start. It is not replaced silently,
   because then every checksum would be lost.
 - If a download does not match the checksum, the start stops. There is no option
@@ -643,6 +645,7 @@ the documentation and for tests.
 | `MODULE_CONFLICT` | Modules need versions that exclude each other | Name all of them and their demands |
 | `ARCHIVE_INVALID` | Archive is damaged or contains forbidden names | Stop, name the entry |
 | `LOCK_INVALID` | Lock file is damaged or from a newer version | Stop, explain how to restore it |
+| `LOCK_OUTDATED` | Only the lock file may be used (`--locked`), but it lacks something | Name it and both versions, load nothing |
 | `CHECKSUM_MISMATCH` | Download was changed | Stop, delete the file |
 | `CLEAN_REFUSED` | A deletion rule is not met | Stop, name the folder and the rule |
 | `SETUP_FAILED` | A command returned an error | Show command, exit code, output |

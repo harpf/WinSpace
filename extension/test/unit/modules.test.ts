@@ -11,7 +11,7 @@ import { windowsModules } from "../../src/core/environment.ts";
 import { HttpClient } from "../../src/core/http.ts";
 import { emptyLock, type Lock } from "../../src/core/lock.ts";
 import { moduleHandler, serveModuleRequests, type Handler } from "../../src/core/moduleRequests.ts";
-import { hashFolder } from "../../src/core/folderModules.ts";
+import { copyFolderModules, hashFolder } from "../../src/core/folderModules.ts";
 import { addModule, checkModules, installModules } from "../../src/core/modules.ts";
 import type { Prepared } from "../../src/core/prepare.ts";
 import { enterSpaceArguments, readManifest, resolvePowerShell, type Shell } from "../../src/core/powershell.ts";
@@ -91,17 +91,40 @@ afterEach(async () => {
 });
 
 const fakeShell: Shell = { edition: "7", version: "7.6.11", file: "", systemModules: [] };
-async function install(dependencies: Record<string, string>, { lock = emptyLock(), use = [fakeShell], module, rules = {}, system }: { system?: string[]; lock?: Lock; use?: Shell[]; module?: string; rules?: Rules } = {}) {
+async function install(dependencies: Record<string, string>, { lock = emptyLock(), use = [fakeShell], module, rules = {}, system, locked }: { system?: string[]; lock?: Lock; locked?: string; use?: Shell[]; module?: string; rules?: Rules } = {}) {
   const list = Object.entries(dependencies).map(([n, v]) => `    ${n}: "${v}"\n`).join("");
   const { config, problems } = parseConfig(`version: 1\nname: x\ntools:\n  powershell: ["7.6.11"]\npowershell:\n${module ? `  module: ${module}\n` : ""}${system ? `  systemModules: [${system.join(", ")}]\n` : ""}  dependencies:${list ? `\n${list}` : " {}\n"}`);
   assert.deepEqual(problems, []);
   assert.ok(config);
-  const entries = await installModules({ space, config, shells: use, scripts, http: new HttpClient({ allowHttpFor: ["127.0.0.1"] }), rules, lock, galleryAddress });
+  const entries = await installModules({ space, config, shells: use, scripts, http: new HttpClient({ allowHttpFor: ["127.0.0.1"] }), rules, lock, galleryAddress, ...(locked !== undefined && { locked }) });
   return { entries, versions: Object.fromEntries(Object.entries(entries).map(([n, e]) => [n, e.version])) };
 }
 const folders = async () => (await fs.readdir(space.paths.modules)).sort();
 
 describe("installModules", () => {
+  it("asks for nothing that a locked file does not name", async () => {
+    gallery = { A: { "1.0.0": [["B", "1.0.0"]], "1.1.0": [] }, B: { "1.0.0": [], "2.0.0": [] } };
+    const { entries } = await install({ A: "1.0.0" });
+    const { A, B } = entries;
+    assert.ok(A && B && "url" in B);
+    const fresh = async () => {
+      await space.dispose();
+      space = await createSpace(path.join(tmp, "root"), { kind: "session", project, tools: [], env: {} });
+      requests = [];
+    };
+    const cases: [string, Lock["powershellModules"], RegExp, string[]][] = [
+      ["1.0.0", {}, /winspace\.lock does not match the configuration: A 1\.0\.0 from .* for winspace\.yaml is needed, but the file does not name it.*without --locked/, []],
+      ["1.1.0", { A, B }, /A 1\.1\.0 .* the file names version 1\.0\.0/, []],
+      ["1.0.0", { A: { ...A, repository: "https://other.example" }, B }, /names version 1\.0\.0 from https:\/\/other\.example/, []],
+      ["1.0.0", { A: { version: "1.0.0", path: "../A", sha256: B.sha256 }, B }, /names version 1\.0\.0 from \.\.\/A/, []],
+    ];
+    for (const [version, powershellModules, message, asked] of cases) {
+      await fresh();
+      await assert.rejects(install({ A: version }, { lock: { tools: {}, powershellModules }, locked: "winspace.lock" }), code("LOCK_OUTDATED", message));
+      assert.deepEqual(requests, asked);
+    }
+  });
+
   it("loads modules with their dependencies and leaves out the packaging", async () => {
     gallery = { A: { "1.0.0": [["B", "[1.0,2.0)"], ["C", ""]] }, B: { "1.0": [], "1.5": [] }, C: { "3.0": [], "4.0": [] } };
     const { entries, versions } = await install({ a: "1.0.0" });
@@ -375,6 +398,19 @@ for (const shell of shells) {
       assert.ok(entries.Common);
       // Without Dep: the Gallery of this test builds a different package each time
       const lock = { tools: {}, powershellModules: { Common: entries.Common } };
+      // Only without --locked a changed module from outside the project is accepted
+      const { config: only } = parseConfig(`version: 1\nname: x\ntools:\n  powershell: ["7.6.11"]\npowershell:\n  dependencies:\n${c}`);
+      assert.ok(only);
+      const locked = { config: only, shell, scripts, locked: "winspace.lock" };
+      await assert.rejects(copyFolderModules({ ...locked, space, lock: lock.powershellModules }), code("LOCK_OUTDATED", /content of Common .* is not the one in winspace\.lock.*Raise the version/));
+      // In the project, Git decides on the content
+      await space.dispose();
+      space = await createSpace(path.join(tmp, "root"), { kind: "session", project: tmp, tools: [], env: {} });
+      const place = path.relative(tmp, common);
+      const inside = { ...only, powershell: { ...only.powershell, dependencies: only.powershell.dependencies.map((m) => ({ ...m, source: { kind: "path" as const, path: place } })) } };
+      const [copied] = await copyFolderModules({ ...locked, config: inside, space, lock: { Common: { version: "1.4.0", path: place, sha256: checksum } } });
+      assert.equal(copied?.info.version, "1.4.0");
+      await fresh();
       const again = await load(c + d, lock, log);
       assert.match(log.join("\n"), /Warning: the content of Common .* has changed/);
       assert.notEqual(again.Common?.sha256, checksum);
