@@ -3,8 +3,10 @@ import * as path from "node:path";
 import { createInterface } from "node:readline";
 import { isRunning } from "./delete.ts";
 
-/** Slow computers need a moment for PowerShell. Longer than this, no start waits for the guard. */
-const START_MS = 15_000;
+/** The first PowerShell after a start of Windows can need more than 15 seconds. No process waits longer for the guard. */
+const WAIT_MS = 15_000;
+/** After this time the guard is given up. */
+const START_MS = 120_000;
 
 /**
  * Ends programs that have detached themselves from the process that started them (P20). A hidden
@@ -60,6 +62,13 @@ export class Guard {
       this.#answers.get(pid)?.(ok === "True");
       this.#answers.delete(pid);
     });
+  }
+
+  /** Waits until the guard works, but not for long. Processes are added later then. */
+  async soon(): Promise<void> {
+    let timer: NodeJS.Timeout | undefined;
+    await Promise.race([this.ready, new Promise((resolve) => (timer = setTimeout(resolve, WAIT_MS)))]);
+    clearTimeout(timer);
   }
 
   /** Adds a process and everything it starts from now on. */

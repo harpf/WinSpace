@@ -252,6 +252,9 @@ the next Windows release brings PowerShell 7 as the upgrade for 5.1; versions up
 - **What still survives:** programs started through WMI (seen in a trial), and probably also through services or the
   task scheduler, because these are not children of the space. A program that starts in the first
   milliseconds of a terminal can escape too.
+- **Slow first start:** on a new server with many parallel tests, the guard once needed more than 15 seconds, as did
+  every 5.1 at that moment (compare P03). Processes wait 15 seconds at most. The guard adds them as soon as it is ready; what they have started
+  before is ended with `taskkill` as before 1.34.
 - **If the guard cannot start,** for example because App Control or AppLocker restricts PowerShell, the space works as before and
   the log says so. *Expected, not tested.*
 - **Virus scanners:** the script calls Windows directly, which a scanner could find suspicious. A test lets Defender

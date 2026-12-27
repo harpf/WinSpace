@@ -64,9 +64,9 @@ export class Space {
     return this.#disposing !== undefined;
   }
 
-  /** Wait for this before starting a process, so that nothing it starts escapes. */
+  /** Wait for this before starting a process, so that nothing it starts escapes. Never waits long. */
   async guarded(): Promise<void> {
-    await this.#guard?.ready;
+    await this.#guard?.soon();
   }
 
   /** Processes registered here are ended with the space, including those they started. */

@@ -164,7 +164,7 @@ async function spaces(project: Project, uri: vscode.Uri, step: (text: string) =>
   const detached: number[] = [];
   const detach = async (choice: string) => {
     const answer = await inTerminal(project, choice, (out) =>
-      `$id = powershell.exe -NoProfile -Command '(Start-Process ping.exe -ArgumentList "-n 900 127.0.0.1" -WindowStyle Hidden -PassThru).Id'; [IO.File]::WriteAllText('${out}', "$id|END")`);
+      `$id = powershell.exe -NoProfile -Command '(Start-Process ping.exe -ArgumentList ''-n 900 127.0.0.1'' -WindowStyle Hidden -PassThru).Id'; [IO.File]::WriteAllText('${out}', "$id|END")`);
     const pid = Number(answer.split("|")[0]);
     assert.ok(pid > 0 && isRunning(pid), answer);
     detached.push(pid);
