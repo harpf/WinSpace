@@ -104,6 +104,7 @@ outside the scope.
 | 18e | Accepted | An administrator can set rules in the registry, see [rules for companies](company-rules.md). Rules that cannot be read stop every start. | Requested by the project owner. |
 | 19 | Accepted | GitHub keeps the 5 newest builds, releases and runs of each kind and runs of the last 14 days. A weekly workflow deletes the rest. | Requested by the project owner, to save storage. |
 | 20 | Accepted | Order after M1: command line, coverage, test matrix, ending detached programs, then M2 with .NET, then the debugger. | Accepted by the project owner on 2026-12-27, after comparing the plan with a development concept. |
+| 23 | Accepted | A hidden PowerShell 5.1 for each space, the guard, holds a job object and ends everything started in the space. | Accepted by the project owner on 2026-12-27. It is part of Windows, so nothing has to be built or signed. An own program would need less memory than its 85 to 90 MB. |
 | 22 | Accepted | `powershell.testMatrix` lists versions of PowerShell and of modules; tests run with every combination. It never changes the space of terminals. | Accepted by the project owner on 2026-12-27. |
 | 21 | Accepted | New tools start with supported versions: PowerShell 7.6 and .NET 10. Others can be configured but get no tests of their own. | Support for PowerShell 7.4, .NET 8 and .NET 9 ended on 2026-11-10. |
 
@@ -472,8 +473,9 @@ names the step.
 
 **Renew** ends all processes of the space, deletes it and starts at step 3.
 
-Ending a process also ends what it started, see P20 in the [problem log](problems.md)
-for the limit of this.
+Ending a process also ends what it started. The guard of the space (decision 23) covers programs that have lost
+their parent: it is told the ID of the first process of every terminal, task and test run and adds it to a job object.
+Windows ends the job with the guard, also if VS Code crashes. Limits are in P20 of the [problem log](problems.md).
 
 **Close** ends all processes and moves the space to `trash`. VS Code allows only
 a short time for this, so the next start may finish the deletion.

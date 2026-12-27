@@ -27,6 +27,8 @@ const OUTPUT_GRACE_MS = 2000;
 export async function run(space: Space, command: Command, { inherit = false, onOutput, signal }: ProcessIO = {}): Promise<{ code: number }> {
   signal?.throwIfAborted();
   if (!path.isAbsolute(command.file)) throw new Error(`"${command.file}" is not a full path.`);
+  await space.guarded();
+  signal?.throwIfAborted();
   if (space.disposed) throw new Error("The space has already ended.");
   const child = spawn(command.file, command.args, {
     cwd: command.cwd,

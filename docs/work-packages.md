@@ -18,7 +18,7 @@ The steps for 0.4 are in the [checklist](remote.md#checklist).
 
 ## M1 Core
 
-Done: 1.1 to 1.33, 1.36 and 1.37. Next: 1.34. The project owner asked for profiles (1.21) before 1.11
+Done: 1.1 to 1.34, 1.36 and 1.37. Next: 1.35. The project owner asked for profiles (1.21) before 1.11
 and for 1.22 to 1.29 before 1.13. The project owner agreed on 2026-12-25 to start them before M0 is
 finished. The results of 0.4 decide only whether tools are unpacked for every space.
 Until then decision 2 applies; a change affects one function in `space.ts`.
@@ -59,7 +59,7 @@ Until then decision 2 applies; a change affects one function in `space.ts`.
 | 1.36 | Command line: logins for repositories with `--login <address>=<environment variable>` | Token reaches neither space, log, lock file nor another address | 1.32 |
 | 1.33 | Code coverage in the Test Explorer and on the command line | Commands of both versions are added up and belong to the files of the project | 1.31 |
 | 1.37 | [Test matrix](configuration.md#testmatrix): several versions of PowerShell 7 and of a module in one run | Results are separate for each combination, in VS Code and on the command line | 1.33 |
-| 1.34 | End detached programs with a Windows job object (P20); decide how the native part is built and signed | A program that detaches itself ends with its space | 1.31 |
+| 1.34 | End detached programs with a Windows job object, held by a hidden PowerShell 5.1 (P20, decision 23) | A program that detaches itself ends with its space | 1.31 |
 | 1.35 | Command line: a space that serves several calls, for agents | It starts empty, ends on request or after a time limit, and is never reused after that | 1.34 |
 | 1.20 | Remove `prototype/`, add `examples/powershell-module` | Only the new code remains | 1.11 to 1.19 |
 

@@ -4,6 +4,7 @@ import * as path from "node:path";
 import { deleteSpace, deleteUnfinishedDownloads, emptyTrash, isRunning, isSpaceName, realSubfolder } from "./delete.ts";
 import { buildEnvironment, windowsModules, type SpacePaths, type ToolEnvironment } from "./environment.ts";
 import { WinSpaceError } from "./errors.ts";
+import { Guard } from "./guard.ts";
 import { killTree } from "./processes.ts";
 import type { RetryOptions } from "./removeTree.ts";
 import { linkSystemModules } from "./systemModules.ts";
@@ -29,10 +30,12 @@ export interface SpaceOptions {
   /** "env" from winspace.yaml. */
   env: Record<string, string>;
   host?: NodeJS.ProcessEnv;
+  /** Also ends programs that detach themselves. Only on Windows. */
+  guard?: { scripts: string; log: (text: string) => void };
   signal?: AbortSignal;
 }
 
-/** A folder and the variables that point into it. No process represents the space. */
+/** A folder and the variables that point into it, with a guard that ends its processes. */
 export class Space {
   readonly id: string;
   readonly kind: "session" | "test";
@@ -43,9 +46,11 @@ export class Space {
   readonly systemModules: string;
   readonly #root: string;
   readonly #processes = new Set<number>();
+  readonly #guard: Guard | undefined;
   #disposing: Promise<boolean> | undefined;
 
-  constructor(root: string, id: string, options: SpaceOptions, paths: SpacePaths, env: Record<string, string>, systemModules: string) {
+  constructor(root: string, id: string, options: SpaceOptions, paths: SpacePaths, env: Record<string, string>, systemModules: string, guard?: Guard) {
+    this.#guard = guard;
     this.#root = root;
     this.id = id;
     this.kind = options.kind;
@@ -59,10 +64,16 @@ export class Space {
     return this.#disposing !== undefined;
   }
 
+  /** Wait for this before starting a process, so that nothing it starts escapes. Never waits long. */
+  async guarded(): Promise<void> {
+    await this.#guard?.soon();
+  }
+
   /** Processes registered here are ended with the space, including those they started. */
   track(pid: number): void {
     if (this.disposed) throw new Error("The space has already ended.");
     this.#processes.add(pid);
+    void this.#guard?.add(pid);
   }
 
   untrack(pid: number): void {
@@ -87,6 +98,8 @@ export class Space {
     this.#disposing ??= (async () => {
       await Promise.all([...this.#processes].map((pid) => killTree(pid)));
       this.#processes.clear();
+      // Last: if it ended a parent first, children that are not in the job could no longer be found
+      await this.#guard?.end();
       try {
         return await deleteSpace(this.#root, this.id, options);
       } catch (e) {
@@ -108,6 +121,7 @@ export async function createSpace(root: string, options: SpaceOptions): Promise<
   const id = `${process.pid}-${randomBytes(4).toString("hex")}`;
   const folder = path.join(spaces, id);
   await fs.mkdir(folder); // fails if it exists, so a space is never used twice
+  let guard: Guard | undefined;
   try {
     const paths: SpacePaths = {
       root: folder,
@@ -124,13 +138,16 @@ export async function createSpace(root: string, options: SpaceOptions): Promise<
     const info = { version: 1, owner: process.pid, project: options.project, profile: options.profile ?? "", kind: options.kind, created: new Date().toISOString() };
     await fs.writeFile(path.join(folder, "space.json"), `${JSON.stringify(info, null, 2)}\n`);
 
+    // Starts now, so that it is ready when the tools are
+    if (options.guard && process.platform === "win32") guard = new Guard(options.guard.scripts, buildEnvironment({ host: options.host ?? process.env, paths, project: options.project, tools: [], configured: {} }), options.guard.log);
     const tools = await placeTools(options.tools, paths, signal);
     const systemModules = options.systemModules ? path.join(folder, "system") : windowsModules(process.env.SystemRoot);
     if (options.systemModules) await linkSystemModules(systemModules, options.systemModules);
     const env = buildEnvironment({ host: options.host ?? process.env, paths, project: options.project, tools, configured: options.env, ...(options.systemModules && { systemModules }) });
     signal?.throwIfAborted();
-    return new Space(root, id, options, paths, env, systemModules);
+    return new Space(root, id, options, paths, env, systemModules, guard);
   } catch (e) {
+    await guard?.end();
     await deleteSpace(root, id).catch(() => undefined); // the first error is the interesting one
     throw e;
   }

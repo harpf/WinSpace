@@ -95,7 +95,7 @@ export async function prepareSpace({ project, profile, root, scripts, http, read
     next.tools.powershell = entry;
     tools.push(powerShellSetup(file, listed && skipUnlisted(listed, test === undefined)));
   }
-  const space = await step("Creating the space", () => createSpace(root, { kind: test === undefined ? "session" : "test", project, profile, tools, env: config.env, signal, ...(listed && { systemModules: listed }) }));
+  const space = await step("Creating the space", () => createSpace(root, { kind: test === undefined ? "session" : "test", project, profile, tools, env: config.env, signal, guard: { scripts, log }, ...(listed && { systemModules: listed }) }));
   try {
     const shells = await shellsOf(space, versions);
     if (listed) await checkSystemModules(listed, shells, versions.length === config.tools.powershell.length, log);

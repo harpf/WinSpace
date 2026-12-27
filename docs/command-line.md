@@ -49,6 +49,8 @@ winspace exec -- cmd /d /c build.cmd
 
 - Every call creates its own space and deletes it at the end. Files in `TEMP` or `$HOME` of one call are not there
   in the next. The project folder is the real one, so results belong there.
+- Everything the call has started ends with it, also programs in the background, see
+  [P20](problems.md#p20-programs-that-detach-themselves-survive).
 - `run` uses PowerShell 7 if `winspace.yaml` lists it, otherwise 5.1. `--powershell` chooses another one.
 - Prefer `run` to `exec -- pwsh`. A PowerShell started directly does not block `Install-Module`, and
   can see modules for all users, see [P01](problems.md#p01-new-powershell-processes-see-modules-of-the-computer).

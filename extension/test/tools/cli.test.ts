@@ -4,6 +4,7 @@ import * as fs from "node:fs/promises";
 import { tmpdir } from "node:os";
 import * as path from "node:path";
 import { it } from "node:test";
+import { isRunning } from "../../src/core/delete.ts";
 import { startRepository } from "../repositoryServer.ts";
 import { makeZip } from "../unit/zip.ts";
 
@@ -80,6 +81,13 @@ it("the command line works as a folder of its own with the example", { skip: pro
     assert.equal(locked.code, 0);
     assert.match(locked.out, /PowerShell 7\.5\.4, Pester 6\.2\.0: 10 passed/);
     assert.equal(await fs.readFile(matrixLock, "utf8"), written);
+
+    // A program that detaches itself ends with the call
+    const detached = call(["run", "--quiet", "-c", "(Start-Process ping.exe -ArgumentList '-n 300 127.0.0.1' -WindowStyle Hidden -PassThru).Id"]);
+    assert.equal(detached.code, 0);
+    assert.ok(Number(detached.out) > 0, detached.out);
+    for (let i = 0; i < 50 && isRunning(Number(detached.out)); i++) await new Promise((r) => setTimeout(r, 100));
+    assert.equal(isRunning(Number(detached.out)), false);
 
     for (const powershell of ["5.1", "7.6.11"]) {
       const run = (...args: string[]) => call(["run", "--powershell", powershell, ...args]);

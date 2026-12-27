@@ -12,6 +12,7 @@ import { listProjects } from "../../src/core/profiles.ts";
 import type { FormEditor } from "../../src/vscode/form.ts";
 import type { Browser, Entry } from "../../src/vscode/browser.ts";
 import type { CheckResult } from "../../src/core/systemCheck.ts";
+import { isRunning } from "../../src/core/delete.ts";
 import { requestEnd } from "../../src/core/inventory.ts";
 import { deleteProfile, duplicateProfile, renameProfile } from "../../src/vscode/files.ts";
 import type { ModuleManager } from "../../src/vscode/modules.ts";
@@ -159,6 +160,18 @@ async function spaces(project: Project, uri: vscode.Uri, step: (text: string) =>
   assert.equal(cmd.split(/\r?\n/)[0]?.trim(), first.paths.root);
   step("terminal with cmd");
 
+  // The inner PowerShell ends at once, so ping has lost its parent
+  const detached: number[] = [];
+  const detach = async (choice: string) => {
+    const answer = await inTerminal(project, choice, (out) =>
+      `$id = powershell.exe -NoProfile -Command '(Start-Process ping.exe -ArgumentList ''-n 900 127.0.0.1'' -WindowStyle Hidden -PassThru).Id'; [IO.File]::WriteAllText('${out}', "$id|END")`);
+    const pid = Number(answer.split("|")[0]);
+    assert.ok(pid > 0 && isRunning(pid), answer);
+    detached.push(pid);
+  };
+  await detach("5.1");
+  await detach("7.6.11");
+
   const text = await fs.readFile(uri.fsPath, "utf8");
   const eol = text.includes("\r\n") ? "\r\n" : "\n"; // VS Code would unify mixed ones
   await fs.writeFile(uri.fsPath, `${text}env:${eol}  A: b${eol}`);
@@ -175,8 +188,10 @@ async function spaces(project: Project, uri: vscode.Uri, step: (text: string) =>
   assert.deepEqual((await fs.readdir(second.paths.modules)), ["Pester"], "an added module reached the next space");
   is("ready");
   await assert.rejects(fs.access(first.paths.root), "the old space still exists");
+  await until("programs that detached themselves have ended", () => !detached.some(isRunning));
+  step("programs that detach themselves in a terminal end with the space");
   const ours = () => vscode.window.terminals.filter((t) => t.name.startsWith("Space "));
-  await until("terminals are open again", () => ours().length === 5);
+  await until("terminals are open again", () => ours().length === 7);
   assert.ok(ours().every((t) => (t.creationOptions as vscode.TerminalOptions).env?.WINSPACE === second.paths.root));
   step("renew replaces space and terminals");
 
