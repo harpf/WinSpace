@@ -76,6 +76,7 @@ Preparation: install `winspace.vsix` as described above, open an empty folder, t
 | 8 | Only if you use modules from a network share: add one with "WinSpace: Add PowerShell Module from Folder" or with `path` in the text and renew the space | The space starts; if not, note the message |
 | 9 | Open the project, end VS Code in the Task Manager (remote: on the client), open it again | A space starts; remote, the old one may stay for up to 3 hours |
 | 10 | Only if you have a repository with a login: add it under `powershell.repositories` with a module, renew the space, enter the login, renew again | Asked once, the module loads both times; if not, note service and message |
+| 11 | On the machine itself, with the [command line](command-line.md#installing) in the same project: `winspace test`; then `winspace run -c "Start-Sleep 60"` and press Ctrl+C | All tests pass; after Ctrl+C the folder `spaces` contains only the space of VS Code |
 
 | Way | Windows version | Defender active | Seconds: space / 5.1 / 7 | Failed steps |
 | --- | --- | --- | --- | --- |

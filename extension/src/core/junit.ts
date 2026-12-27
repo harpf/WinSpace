@@ -42,7 +42,6 @@ const seconds = (ms: number) => (ms / 1000).toFixed(3);
 
 /** XML 1.0 has no way at all to write most control characters, for example those of colors. */
 function escape(text: string): string {
-  // eslint-disable-next-line no-control-regex
   return text.replace(/\u001b\[[0-9;]*m/g, "").replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f\ufffe\uffff]/g, "\ufffd")
     .replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll("\"", "&quot;").replaceAll("\r", "&#13;");
 }

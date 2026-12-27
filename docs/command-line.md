@@ -1,0 +1,160 @@
+# Command line
+
+`winspace` does without VS Code what the extension does in it: it creates a fresh space from
+`winspace.yaml`, runs something in it and deletes it. It is meant for CI servers such as Forgejo,
+for scheduled scripts and for agents.
+
+**State:** early version, tested automatically on Windows Server 2022 and 2025 with PowerShell 5.1 and 7.
+**Not tested:** Windows 11, a real Forgejo runner, ScriptRunner, and Ctrl+C in a real console.
+
+Contents: [Installing](#installing) · [Commands](#commands) · [Options](#options) ·
+[Exit codes](#exit-codes) · [JSON](#json) · [CI](#ci) · [Agents](#agents) · [Limits](#limits)
+
+> A space is not a security sandbox. Programs in it have your rights. Calling `winspace` in a
+> project runs its code, like `npm test`. There is no question whether you trust the project.
+
+## Installing
+
+Needs Node 20 or later on the computer; the extension does not need it.
+
+1. Open the newest successful run of the workflow
+   [CI](https://github.com/harpf/WinSpace/actions/workflows/ci.yml) and download `winspace-cli`.
+2. Before unpacking, open the properties of the ZIP file and choose "Unblock", or run
+   `Unblock-File winspace-cli.zip`. Otherwise Windows may refuse the scripts in it, see
+   [P34](problems.md#p34-scripts-of-the-command-line-can-be-blocked).
+3. Unpack it to a folder of your choice and add this folder to `PATH`.
+
+The folder contains `winspace.cmd`, `winspace.cjs` and the folder `scripts`. All of them must stay together.
+
+## Commands
+
+```powershell
+winspace check
+winspace test
+winspace test tests\Module.Tests.ps1 --powershell 5.1
+winspace run Build.ps1 -Configuration Release
+winspace run -c "Get-Module -ListAvailable"
+winspace exec -- cmd /d /c build.cmd
+```
+
+| Command | Effect |
+| --- | --- |
+| `check` | Checks `winspace.yaml` or a profile and the [rules of the company](company-rules.md). Creates no space |
+| `test [file or folder ...]` | Runs Pester tests as the Test Explorer does: every version of PowerShell in a space of its own. Without names all tests of the project |
+| `run <script.ps1> [arguments]` | Runs a script in PowerShell. The module of the project is loaded as in a terminal |
+| `run -c <text>` | Runs commands in the same way |
+| `exec -- <program> [arguments]` | Runs any program that is in the space or belongs to Windows |
+
+- Every call creates its own space and deletes it at the end. Files in `TEMP` or `$HOME` of one call are not there
+  in the next. The project folder is the real one, so results belong there.
+- `run` uses PowerShell 7 if `winspace.yaml` lists it, otherwise 5.1. `--powershell` chooses another one.
+- Prefer `run` to `exec -- pwsh`. A PowerShell started directly does not block `Install-Module`, and
+  can see modules for all users, see [P01](problems.md#p01-new-powershell-processes-see-modules-of-the-computer).
+- `run` cannot ask questions, so `Read-Host` fails instead of waiting forever.
+- `exec` does not start batch files itself. Use `cmd /d /c`.
+- `winspace.lock` is written as in VS Code. Commit it, so that all computers load the same.
+
+## Options
+
+Options stand before the script or program. Everything behind it is passed on unchanged.
+
+| Option | Commands | Effect |
+| --- | --- | --- |
+| `--project <folder>` | all | Folder with `winspace.yaml`. Default: the current folder |
+| `--profile <name>` | all | Uses `winspace.<name>.yaml`, see [profiles](configuration.md#profiles) |
+| `--powershell <version>` | `test`, `run` | One version from `winspace.yaml` |
+| `--json` | `check`, `test` | Writes the result as [JSON](#json) |
+| `--junit <file>` | `test` | Also writes the result as JUnit, after a complete run |
+| `--root <folder>` | all | Folder for spaces and downloads. Default: `%LOCALAPPDATA%\winspace`, shared with VS Code. The setting `winspace.root` does not apply here |
+| `--allow-http <host>` | all | Allows a host without HTTPS. Can be repeated |
+| `--quiet` | all | No messages about the progress |
+
+`winspace.cmd` runs through `cmd`, which changes characters such as `%`, `^` and `&` in arguments. If you
+need them, put the commands into a script, or call `node <folder>\winspace.cjs` directly.
+
+## Exit codes
+
+| Code | Meaning |
+| --- | --- |
+| 0 | Success |
+| 1 | `test`: a test has failed. `check`: the configuration is not valid |
+| 125 | WinSpace could not do it, for example a wrong option or a failed download |
+| 130 | Cancelled |
+| others | `run`, `exec`: code of the script or program |
+
+`run` returns the code of `exit`, 1 after an error that ends the script, and otherwise the code of the
+last program that the script has started.
+
+## JSON
+
+With `--json`, the standard output contains only the result. All other messages, also those of Pester, go to
+the error output. `version` changes only if programs that read the result must change; new fields can
+appear at any time.
+
+```json
+{
+  "version": 1,
+  "ok": false,
+  "project": "C:\\work\\my-module",
+  "profile": "",
+  "runs": [
+    {
+      "powershell": "5.1",
+      "ok": false,
+      "tests": [
+        { "file": "C:\\work\\my-module\\tests\\A.Tests.ps1", "line": 3, "name": "A.adds", "result": "failed", "milliseconds": 12, "message": "Expected 2, but got 3.", "failedAt": 4 }
+      ],
+      "errors": [],
+      "modules": [{ "name": "Pester", "version": "6.3.0", "path": "...", "origin": "space" }]
+    }
+  ]
+}
+```
+
+- `result` is `passed`, `failed` or `skipped`. `errors` lists problems outside of single tests.
+- `origin` is `space`, `system`, `project` or `outside`. `outside` means that a module of the computer was used.
+- `check` returns `problems` with `file`, `message` and, if known, `line`, `column` and `code`.
+- If WinSpace itself fails, `error` contains `code` and `message`. The codes are explained in the
+  [technical plan](technical-plan.md#12-errors-and-logging). `runs` then has only the versions that were finished.
+
+## CI
+
+Example for Forgejo or GitHub Actions with a Windows runner. *Not tested with Forgejo.*
+
+```yaml
+jobs:
+  test:
+    runs-on: windows
+    steps:
+      - uses: actions/checkout@v4
+      - run: winspace check
+      - run: winspace test --junit results.xml
+```
+
+- Runners need access to the addresses named in `winspace.lock`, or [mirrors](company-rules.md#mirrors).
+- Two jobs can run at the same time. They share only verified downloads.
+- If a job is killed, its space stays. The next call of `winspace` or VS Code deletes it.
+
+## Agents
+
+An agent can use the same commands. This keeps its work reproducible and the computer clean.
+**It does not protect the computer from the agent**, because programs in a space have the rights
+of the user who starts them. Real protection is planned, see
+[section 17 of the technical plan](technical-plan.md#17-after-version-1-protection-for-agents-and-untrusted-code).
+
+Until then, give agents only tasks that you would run yourself, and preferably an account without
+administrator rights. Useful instructions for an agent:
+
+```text
+Run PowerShell only with: winspace run -c "<commands>"
+Run tests with: winspace test --json --quiet
+Exit code 125 means that WinSpace failed, not the test.
+Nothing in TEMP or $HOME survives a call. Keep results in the project folder.
+```
+
+## Limits
+
+- **Logins:** repositories with a login do not work yet. The start ends with `REPOSITORY_LOGIN`.
+- **No lasting space:** each call takes the time for a new one, see [measurements](measurements.md).
+- **No terminal:** for interactive work use VS Code.
+- `Install-SpaceModule` exists only in terminals of VS Code.

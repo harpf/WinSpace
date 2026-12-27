@@ -18,7 +18,7 @@ The steps for 0.4 are in the [checklist](remote.md#checklist).
 
 ## M1 Core
 
-Done: 1.1 to 1.30. The project owner asked for profiles (1.21) before 1.11
+Done: 1.1 to 1.31. Next: 1.32. The project owner asked for profiles (1.21) before 1.11
 and for 1.22 to 1.29 before 1.13. The project owner agreed on 2026-12-25 to start them before M0 is
 finished. The results of 0.4 decide only whether tools are unpacked for every space.
 Until then decision 2 applies; a change affects one function in `space.ts`.
@@ -54,6 +54,11 @@ Until then decision 2 applies; a change affects one function in `space.ts`.
 | 1.28 | Rules for companies: concept, see [rules for companies](company-rules.md) | Place, format and effect of the rules are decided with the project owner | 1.25 |
 | 1.29 | Rules for companies: implementation | As decided in 1.28 | 1.28 |
 | 1.30 | Shared templates of a company from a network folder | Templates appear in the view and cannot be changed there | 1.29 |
+| 1.31 | Command line: `check`, `test`, `run`, `exec`; JSON and JUnit, see [command line](command-line.md) | The example passes on both servers without VS Code; no space stays behind | 1.29 |
+| 1.32 | Command line for CI: stop instead of changing the lock file; logins without a window, after agreeing on a way with the project owner | A CI run loads only what is in the lock file | 1.31 |
+| 1.33 | Test matrix: several versions of PowerShell 7 and of a module in one run; code coverage | Results are separate for each combination, in VS Code and on the command line | 1.31 |
+| 1.34 | End detached programs with a Windows job object (P20); decide how the native part is built and signed | A program that detaches itself ends with its space | 1.31 |
+| 1.35 | Command line: a space that serves several calls, for agents | It starts empty, ends on request or after a time limit, and is never reused after that | 1.34 |
 | 1.20 | Remove `prototype/`, add `examples/powershell-module` | Only the new code remains | 1.11 to 1.19 |
 
 ## M2 Tools
@@ -67,6 +72,7 @@ Until then decision 2 applies; a change affects one function in `space.ts`.
 | 2.5 | Node | `examples/node-app` passes | 2.2, 2.3 |
 | 2.6 | Python | `examples/python-app` passes with a new `.venv` | 2.1, 2.2, 2.3 |
 | 2.7 | Git | `git` works in a space without Git on the host | 2.1 |
+| 2.11 | .NET SDK, starting with .NET 10; NuGet caches in the space | Two projects use different SDK versions; nothing reaches the caches of the computer | 2.2, 2.3 |
 | 2.8 | Generator for Node and Python | Both examples can be generated | 2.5, 2.6 |
 | 2.9 | Mirrors and proxy | Start works against a local mirror only | 2.5, 2.6 |
 | 2.10 | Nightly tool tests | Failures open an issue | 2.5, 2.6, 2.7 |
@@ -94,8 +100,9 @@ Until then decision 2 applies; a change affects one function in `space.ts`.
 
 ## After version 1
 
-Windows Sandbox for test runs, optional. Described in section 17 of the
-[technical plan](technical-plan.md); divided into packages after the release of 1.0.
+Protection for agents and untrusted code, optional: first an account with few rights on Windows Server,
+then MXC and Windows Sandbox on Windows 11. Described in [section 17 of the technical plan](technical-plan.md#17-after-version-1-protection-for-agents-and-untrusted-code);
+divided into packages after the release of 1.0.
 
 ## Definition of done
 

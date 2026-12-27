@@ -22,5 +22,8 @@ PowerShell 7 at the same time.
 | `SettingsFile/` | The module |
 | `tests/` | Tests with Pester |
 
+Without VS Code, for example on a CI server: `winspace test` in this folder, see the
+[command line](../../docs/command-line.md).
+
 **What to try:** remove `-Encoding UTF8` in `SettingsFile.psm1` and run the tests again. They still
 pass in 7, but fail in 5.1.

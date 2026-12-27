@@ -1,6 +1,7 @@
 # Technical plan
 
-Status: complete. All decisions were accepted by the project owner on 2026-12-25.
+Status: complete. All decisions were accepted by the project owner on 2026-12-25; the command line and
+the new order were added on 2026-12-27.
 Changes to a decision are recorded in this file. Work packages: [work-packages.md](work-packages.md).
 Introduction with diagrams: [how-a-space-works.md](how-a-space-works.md).
 Known problems and their solutions: [problems.md](problems.md).
@@ -13,18 +14,18 @@ Contents: [Scope](#1-scope-of-version-1) · [Platforms](#supported-platforms) ·
 [Safety](#11-safety) · [Errors](#12-errors-and-logging) · [Testing](#13-testing) ·
 [Build and release](#14-build-and-release) · [Risks](#15-risks) ·
 [Milestones](#16-milestones) ·
-[After version 1](#17-after-version-1-windows-sandbox)
+[After version 1](#17-after-version-1-protection-for-agents-and-untrusted-code)
 
 ## 1. Scope of version 1
 
 | Included | Later | Not planned |
 | --- | --- | --- |
-| VS Code extension, `winspace.yaml` | Command line tool for use without VS Code | Security sandbox as the basis of a space |
+| VS Code extension, `winspace.yaml` | Protection for agents and untrusted code, see [section 17](#17-after-version-1-protection-for-agents-and-untrusted-code) | Security sandbox as the basis of a space |
+| [Command line](command-line.md) for CI servers, scripts and agents | REST API, rights for several users, several servers; would be a product of its own | Spaces that keep changes without being asked to |
 | Windows 11, Windows Server 2022 and 2025 | | Windows Server 2016 and older |
 | Windows PowerShell 5.1 and PowerShell 7 | Go | Linux programs |
-| Node, Python, Git | Databases and other services | Registry isolation |
+| Node, Python, Git, .NET SDK | Databases and other services | Registry isolation |
 | Terminals, tasks, Pester in the Test Explorer | Custom tools by URL | GUI installers |
-| | Test runs in Windows Sandbox, optional, see [section 17](#17-after-version-1-windows-sandbox) | |
 
 Version 1 is successful when a developer can clone a repository with a
 `winspace.yaml`, open it on a Windows machine that has only VS Code, and get
@@ -69,7 +70,9 @@ outside the scope.
 | 2 | Accepted | Verified tool archives stay on disk. They are unpacked again for every space. Packages are always downloaded again. | Keeps the start fast without reusing changed files. |
 | 3 | Accepted | Work happens in the project folder, not in a synced copy. Folders listed under `clean` are removed at every start. | VS Code has to find `node_modules` and `.venv`; syncing is error-prone. |
 | 4 | Accepted | The extension is written in TypeScript. | The components need clear interfaces. |
-| 5 | Accepted | Version 1 has no CLI. The Go prototype `modenv` is only a reference. | One implementation to maintain. |
+| 5 | Changed | The command line `winspace` is part of version 1. It uses the same core as the extension and offers nothing that the extension does differently. Before 2026-12-27: no CLI in version 1. | Forgejo, ScriptRunner and agents need WinSpace without VS Code. The core does not depend on VS Code, so there is still one implementation. |
+| 5a | Accepted | The command line needs Node on the computer and is a folder with one bundled file and the scripts. | A program of its own would contain Node and need a signature. Can be added later without changing the commands. |
+| 5b | Accepted | Calling `winspace` counts as trust in the project. | There is nobody to ask on a CI server; `npm test` works the same way. |
 | 6 | Accepted | PowerShell comes first, then Node and Python. | It is the original use case. |
 | 7 | Accepted | Windows Server is supported beside Windows 11. | Requested by the project owner. |
 | 7a | Accepted | Server versions are 2022 and 2025 with Desktop Experience, x64. | Both can be tested automatically and are supported until at least 2031. |
@@ -85,7 +88,8 @@ outside the scope.
 | 14a | Accepted | A module comes only from the source named for it. There is no fallback to the PowerShell Gallery. | A public package with the same name must not replace an internal one. |
 | 14b | Accepted | Credentials are kept in the secret storage of VS Code, never in `winspace.yaml`. | The file is committed. |
 | 14c | Accepted | A module from a path is not pinned. Changed content with the same version causes a warning, not a stop. | Paths are meant for modules under development. |
-| 15 | Accepted | Test runs in Windows Sandbox come after version 1, as an option. | Requested by the project owner. Spaces must keep working without virtualization and admin rights. |
+| 15 | Changed | Protection for agents and untrusted code comes after version 1, as an option for each kind of computer, see section 17. Before 2026-12-27: only test runs in Windows Sandbox. | Requested by the project owner. Spaces must keep working without virtualization and admin rights. |
+| 15a | Accepted | On Windows Server, an account with few rights comes first. MXC and Windows Sandbox are options for Windows 11. | The project owner works on a server, and Microsoft names only Windows 11 for both. |
 | 16 | Accepted | A project can have profiles: `winspace.<name>.yaml` with only the differences to `winspace.yaml`. | Requested by the project owner. |
 | 16a | Accepted | Each profile has its own lock file. It starts with the entries of `winspace.lock`. | Profiles use different versions at the same time and must not remove each other's entries. |
 | 16b | Accepted | Personal templates and the list of known projects are on the computer. Templates are copied into a project, not linked. | A project must stay complete without the computer of one person. |
@@ -98,15 +102,20 @@ outside the scope.
 | 18d | Accepted | `winspace.yaml` can be changed as text and in a form. Text opens by default. | Requested by the project owner. |
 | 18e | Accepted | An administrator can set rules in the registry, see [rules for companies](company-rules.md). Rules that cannot be read stop every start. | Requested by the project owner. |
 | 19 | Accepted | GitHub keeps the 5 newest builds, releases and runs of each kind and runs of the last 14 days. A weekly workflow deletes the rest. | Requested by the project owner, to save storage. |
+| 20 | Accepted | Order after M1: command line, test matrix, ending detached programs, then M2 with .NET, then the debugger. | Accepted by the project owner on 2026-12-27, after comparing the plan with a development concept. |
+| 21 | Accepted | New tools start with supported versions: PowerShell 7.6 and .NET 10. Others can be configured but get no tests of their own. | Support for PowerShell 7.4, .NET 8 and .NET 9 ended on 2026-11-10. |
 
 ## 3. Architecture
 
 ```text
-              VS Code layer (only part that imports "vscode")
-   commands · status bar · terminals · tasks · Test Explorer · trust
+  VS Code layer (only part that imports "vscode")       Command line
+  commands · status bar · terminals · tasks ·      check · test · run · exec
+          Test Explorer · trust                                |
+                    |                                          |
+                 Session                          one space for each call
+   one per profile in use, owns its space                      |
+                    |__________________________________________|
                                |
-                            Session
-            one per profile in use, owns its space
         ___________|_________________|__________________
        |           |                 |                  |
      Config       Lock             Space              Runner
@@ -116,6 +125,8 @@ outside the scope.
                  Store          Tool modules
           download, verify    powershell · node · python · git
 ```
+
+The command line has no session, because each call creates its own space.
 
 Dependencies point downwards only. Components receive paths, a logger, an
 `AbortSignal` and an HTTP client as parameters, so tests can replace them.
@@ -582,6 +593,9 @@ WinSpace is not a security sandbox. Programs run with the rights of the user.
 **Running code.** `setup`, `tasks`, modules and tests run only in a trusted
 workspace. A project cannot set mirrors, because those are machine settings.
 
+The [command line](command-line.md) does not ask (decision 5b). It reads the rules of the company and
+refuses what they forbid, exactly as the extension does.
+
 **Downloads.** HTTPS only, except for mirrors and hosts the user allows. Entries in
 archives that lead outside the target folder or are links are rejected. So are names
 that Windows treats as equal or cannot store. All names are checked before the first
@@ -649,6 +663,7 @@ contains values of `env` or of proxy variables, or credentials.
 | Unit | Schema, lock rules, version ranges, environment, deletion rules | Server 2022 and 2025, Linux |
 | Component | Store and spaces with a local server and small archives | Server 2022 and 2025 |
 | Tool | Real downloads and real PowerShell 5.1, 7, Node, Python | Server 2022 and 2025, nightly and before a release |
+| Command line | The bundled folder with the sample project, started as users start it: results, exit codes, JSON, JUnit | Server 2022 and 2025, nightly |
 | Integration | Extension in a real VS Code: start, renew, terminal, tests, close | Server 2022 and 2025 |
 | Remote | VS Code server with a browser and a connection that can be cut: reconnect, reload, close, connection that never comes back, crash | Server 2022 and 2025 |
 | Manual | Fresh Windows 11; Server 2022 and 2025 directly, through SSH and through a tunnel; checklist | before a release |
@@ -692,6 +707,7 @@ Cases that must always be covered:
 ```text
 extension/
   src/core/          config, lock, store, space, runner, tools
+  src/cli/           command line
   src/vscode/        commands, terminals, tasks, tests
   scripts/           PowerShell scripts that run in a space
   test/
@@ -724,31 +740,65 @@ docs/
 | Milestone | Done when |
 | --- | --- |
 | M0 Proof | The existing prototype passes in GitHub Actions on Windows Server 2022 and 2025 with 5.1 and 7, and the start time is measured |
-| M1 Core | PowerShell projects run entirely from `winspace.yaml` |
-| M2 Tools | Node, Python and Git work, including `clean` and `setup` |
+| M1 Core | PowerShell projects run entirely from `winspace.yaml`, in VS Code and on the command line |
+| M2 Tools | Node, Python, Git and .NET work, including `clean` and `setup` |
 | M3 Comfort | The debugger is connected and isolated tests cover Node and Python |
 | M4 Release | Documentation and the VSIX are published |
 
 A milestone starts only when the one before it is done. If M0 misses the start
 time targets, decision 2 is reviewed before M1.
 
-## 17. After version 1: Windows Sandbox
+## 17. After version 1: protection for agents and untrusted code
 
 Not part of M0 to M4. Nothing is built for it before version 1 is released, and no
-other part may depend on it.
+other part may depend on it. How it fits into the work with WinSpace is shown in
+[How a space works](how-a-space-works.md#extended-flow).
 
-**Purpose:** test runs that change the registry, install programs or run code that is
-not trusted. A space does not separate these, see P09 in the
-[problem log](problems.md). For testing a module with an empty state, a space is
-enough and faster.
+**Purpose:** a space keeps the computer clean but does not protect it, see P09 in the
+[problem log](problems.md). Agents and code of others need a limit that Windows itself enforces.
+WinSpace does not write its own sandbox. It creates the space inside a protection that Windows offers.
 
-**Idea:**
+| Protection | Where | For | Needs |
+| --- | --- | --- | --- |
+| None, as today | everywhere | own code | nothing |
+| Account with few rights | Windows Server, also Windows 11 | agents with limited rights | an administrator once |
+| Virtual machine through vCenter | Windows Server on VMware | code of others | rights in vCenter |
+| [MXC](https://github.com/microsoft/mxc) (Microsoft Execution Containers) | Windows 11 | agents with access to chosen folders and addresses | Windows 11 24H2 or later |
+| Windows Sandbox | Windows 11, not Home | code of others | an administrator once |
 
-1. The user chooses "Run tests in Windows Sandbox" or sets it for the project.
-2. WinSpace starts the sandbox with the `wsb` command line tool. The project and the
+Only programs that WinSpace starts are protected. An agent that runs in VS Code itself stays outside.
+
+### Account with few rights
+
+- A local account runs everything in the space. It can write to the project and the space and
+  nowhere else.
+- An administrator creates it once. WinSpace explains the steps but never works with admin rights.
+- **To be examined:** how a normal user starts a program in this account without storing its password, whether 5.1
+  and 7 work in it, how the network can be limited, and what other files on a typical server such an account can read.
+- It is weaker than a virtual machine: kernel, services and everything readable by all users stay shared.
+
+### Virtual machine through vCenter
+
+Considered only if there is a concrete need. The machine starts from a snapshot, WinSpace runs in it
+through the command line, and the machine is reset afterwards.
+
+### MXC
+
+- Microsoft's [list of versions](https://github.com/microsoft/mxc/blob/main/docs/backends/process-container/os-version-support.md)
+  names only Windows 11, for 24H2 from build 26100.9278. It does not mention Windows Server.
+- The [package for Node](https://www.npmjs.com/package/@microsoft/mxc-sdk) needs Node 24.21 or later on Windows. Older
+  versions of VS Code contain an older one, so WinSpace would start a separate program.
+- There are open reports about PowerShell in it, for example a
+  [wrong current folder](https://github.com/microsoft/mxc/issues/825).
+- **To be examined:** whether 5.1, 7 and Pester work, how long the start takes, and what is really blocked. This
+  needs a computer with Windows 11, because the automatic tests run on servers.
+
+### Windows Sandbox
+
+1. WinSpace starts the sandbox with the `wsb` command line tool. The project and the
    verified archives are shared read-only, a result folder is writable.
-3. Inside, a normal space is created from the same `winspace.yaml` and the tests run.
-4. WinSpace reads the result and closes the sandbox.
+2. Inside, a normal space is created from the same `winspace.yaml` and the tests run.
+3. WinSpace reads the result and closes the sandbox.
 
 **Known limits**, from Microsoft's documentation:
 
@@ -767,6 +817,3 @@ enough and faster.
 - What is shared: the project must not be writable, and credentials for
   repositories must not enter the sandbox. Modules are therefore downloaded outside.
 - Whether the network is switched off by default.
-
-Windows Server would need Windows containers with Hyper-V isolation. This is only
-considered if there is a concrete need.

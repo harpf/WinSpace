@@ -35,6 +35,7 @@ and what was decided. Read it before working on the affected part.
 | [P27](#p27-normal-terminal-after-reloading) | Normal terminal after reloading | open | confirmed | |
 | [P31](#p31-a-dead-server-can-block-all-file-access) | A dead server can block all file access | solved for templates | expected | 1.30 |
 | [P32](#p32-vs-code-blocks-servers-that-are-not-allowed) | VS Code blocks servers that are not allowed | accepted | confirmed | 1.30 |
+| [P34](#p34-scripts-of-the-command-line-can-be-blocked) | Scripts of the command line can be blocked | accepted | expected | 1.31 |
 | [P33](#p33-modules-from-a-folder-failed-in-vs-code-190) | Modules from a folder failed in VS Code 1.90 | solved | confirmed | 1.30 |
 | [P30](#p30-real-company-repositories-are-untested) | Real company repositories are untested | open | expected | |
 | [P28](#p28-a-second-51-ignores-the-list-of-system-modules) | A second 5.1 ignores the list of system modules | accepted | confirmed | 1.14 |
@@ -161,7 +162,8 @@ Solved in M1 except for one folder.
 A space separates files and variables, not Windows. If version 1 of a module stores
 settings in the registry or registers DLLs in the Global Assembly Cache, version 2
 in a space can be affected. Use a virtual machine if this matters.
-Optional test runs in Windows Sandbox are planned after version 1.
+Protection for agents and untrusted code is planned after version 1, see
+[section 17](technical-plan.md#17-after-version-1-protection-for-agents-and-untrusted-code).
 
 ### P10 Some user folders stay real
 
@@ -356,3 +358,13 @@ the next Windows release brings PowerShell 7 as the upgrade for 5.1; versions up
 - **Why it was found late:** the tests with such modules ran in Node 24.
 - **Solution:** WinSpace no longer uses it. The integration test now starts a space with such a module in the
   current version and in 1.90.
+
+### P34 Scripts of the command line can be blocked
+
+- **Effect:** `winspace run` and `winspace test` end with a message that a script is not signed.
+- **Cause:** Windows marks files from a browser. If the downloaded ZIP file is unpacked with the Explorer, its
+  scripts get this mark, and the execution policy `RemoteSigned` refuses them.
+- **Solution:** remove the mark from the ZIP file before unpacking, see
+  [installing](command-line.md#installing). WinSpace does not switch the policy off.
+- **State:** follows from the documentation of PowerShell; not seen here. The VSIX is not affected as far as known,
+  because VS Code unpacks it.

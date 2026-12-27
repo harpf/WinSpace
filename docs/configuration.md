@@ -604,6 +604,8 @@ They belong to a computer, not to a project, so a project cannot change them.
 | WinSpace: Delete Stored Login | See [logins](#logins-for-repositories) | available |
 | WinSpace: Delete Downloaded Archives | Frees disk space | available |
 
+Without VS Code, for example on a CI server, use the [command line](command-line.md).
+
 The extension [YAML](https://marketplace.visualstudio.com/items?itemName=redhat.vscode-yaml)
 by Red Hat additionally offers completion and descriptions while you type. WinSpace
 passes its schema on to it. The checks also work without it.
