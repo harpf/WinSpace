@@ -25,7 +25,7 @@ afterEach(() => fs.rm(tmp, { recursive: true, force: true, maxRetries: 20, retry
 async function call(args: string[], more: Partial<Io> = {}) {
   let [out, err] = ["", ""];
   const code = await main(args, {
-    cwd: project, out: (t) => (out += t), err: (t) => (err += t), signal: new AbortController().signal,
+    cwd: project, out: (t) => (out += t.toString()), err: (t) => (err += t.toString()), signal: new AbortController().signal,
     scripts: path.resolve(import.meta.dirname, "../../scripts"), self: path.resolve(import.meta.dirname, "../../src/cli/index.ts"), version: "1.2.3", readRules: () => Promise.resolve({}), ...more,
   });
   return { code, out, err };

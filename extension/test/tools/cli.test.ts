@@ -119,7 +119,7 @@ it("the command line works as a folder of its own with the example", { skip: pro
     assert.equal(isRunning(background), false);
     assert.equal(call(["run", "--space", id, "-c", "1"]).code, 125);
     // Through cmd, whose output must not stay open for the process in the background
-    const viaCmd = spawnSync(process.env.ComSpec ?? "cmd.exe", ["/d", "/c", path.join(tool, "winspace.cmd"), "start", "--quiet", "--root", root], { cwd: project, encoding: "utf8", timeout: 120_000 });
+    const viaCmd = spawnSync(process.env.ComSpec ?? "cmd.exe", ["/d", "/c", "winspace.cmd", "start", "--quiet", "--project", project, "--root", root], { cwd: tool, encoding: "utf8", timeout: 120_000 });
     assert.equal(viaCmd.status, 0, viaCmd.stderr);
     // A keeper that is ended by force takes its programs with it, and the next call cleans up
     const orphan = Number(call(["run", "--space", viaCmd.stdout.trim(), "-c", "(Start-Process ping.exe -ArgumentList '-n 300 127.0.0.1' -WindowStyle Hidden -PassThru).Id"]).out);
