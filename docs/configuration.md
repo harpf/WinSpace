@@ -286,6 +286,18 @@ any address.
   to others.
 - A company mirror of the PowerShell Gallery cannot have a login.
 
+### Servers for shares
+
+This concerns modules with a `path`, `repositories` and [templates of a company](company-rules.md#templates) with an
+address such as `\\server\folder`. VS Code lets extensions read only from servers that you have allowed:
+
+1. Open the setting `security.allowedUNCHosts` and add the name of the server exactly as in the address, for
+   example `server` or `server.example.com`.
+2. Close all windows of VS Code and start it again.
+
+Allow only servers that you trust, because Windows sends them your login. WinSpace does not change
+this setting. Through a connection, see [working on a server](remote.md#differences-to-working-directly).
+
 ## `clean`
 
 List of folders in the project that are removed at every start, so that nothing old
@@ -389,7 +401,7 @@ The WinSpace icon in the activity bar opens these lists:
 | --- | --- |
 | Profiles in This Window | All profiles with their state, tools, modules and differences to `winspace.yaml` |
 | Projects on This Computer | Projects that were opened with WinSpace; a click opens the folder |
-| Templates on This Computer | Your own configurations for other projects |
+| Templates | Your own configurations for other projects, and those of your company if it offers some |
 | Spaces and Storage | All spaces of this computer and downloaded tools with their size, see [storage](#spaces-and-storage) |
 
 The list of projects is a file on your computer, `projects.json` in the folder of
@@ -515,6 +527,9 @@ GitHub. It changes no settings. To try it out, it creates an empty space and del
 if there is none, otherwise as a new profile. Existing files are never overwritten. Later
 changes of a template do not affect projects.
 
+Entries with the note "company" come from your [company](company-rules.md#templates). You can view and
+use them. To change one, choose "Duplicate", which copies it to your own templates.
+
 ## Examples for typical projects
 
 PowerShell module for both versions, as in the complete [example](../examples/powershell-module/README.md):
@@ -580,7 +595,7 @@ They belong to a computer, not to a project, so a project cannot change them.
 | WinSpace: Open Terminal | Asks for PowerShell 5.1, 7 or `cmd` | available |
 | WinSpace: Switch Profile (`Ctrl+Alt+W`) | Makes another profile active and shows its terminal | available |
 | WinSpace: Create Profile | Creates `winspace.<name>.yaml` | available |
-| WinSpace: Save as Template, Use Template in This Project, Edit Template, Open Folder with Templates | See [templates](#templates) | available |
+| WinSpace: Save as Template, Use Template in This Project, Edit Template, View Template of the Company, Refresh Templates, Open Folder with Templates | See [templates](#templates) | available |
 | WinSpace: Run Tests in Fresh Spaces | All Pester tests in all versions, see [tests](#tests-with-pester) | available |
 | WinSpace: Add PowerShell Module, Add PowerShell Module from Folder, Check for Newer Versions | See [managing modules](#managing-modules) | available |
 | WinSpace: Open Form, Open as Text | See [form or text](#form-or-text) | available |
@@ -607,6 +622,8 @@ passes its schema on to it. The checks also work without it.
 | `Tests need Pester. Add it to ...` | Add `Pester: "6.3.0"` under `powershell.dependencies` |
 | `Tests loaded modules of this computer that do not belong to the space` | Something loads a module by its full path. Add it under `powershell.dependencies` and load it by its name |
 | `PowerShell ... ended without a result` | A test probably called `exit`; look at the output of the run |
+| `VS Code blocks servers that are not allowed yet` | See [servers for shares](#servers-for-shares) |
+| `The templates of your company in ... cannot be read` | Spaces work without them. Check the network, see [templates](company-rules.md#templates) |
 | `... is blocked by a rule of your company` | Remove the entry or ask the contact in the message. See [rules for companies](company-rules.md) |
 | `This version of WinSpace does not support: ...` | Remove the entry for now, see the state of development above |
 | `must be in quotes: "3.1"` | Write the version you mean in quotes, for example `"3.10.11"` |

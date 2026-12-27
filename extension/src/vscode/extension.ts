@@ -2,11 +2,12 @@ import * as fs from "node:fs/promises";
 import { homedir } from "node:os";
 import * as path from "node:path";
 import * as vscode from "vscode";
+import { CompanyTemplates } from "../core/companyTemplates.ts";
 import { deleteAllArchives, deleteArchive } from "../core/delete.ts";
 import { WinSpaceError } from "../core/errors.ts";
 import { HttpClient } from "../core/http.ts";
 import { requestEnd } from "../core/inventory.ts";
-import { BASE, createFile, forgetProject, isProfileName, listTemplates, newProfileText, profileFile, saveTemplate, templateFolder, useTemplate } from "../core/profiles.ts";
+import { BASE, createFile, forgetProject, isProfileName, listTemplates, newProfileText, profileFile, readTemplate, saveTemplate, templateFolder, useTemplate, type Template } from "../core/profiles.ts";
 import { CompanyRules, describeRules } from "../core/rules.ts";
 import { cleanLeftovers } from "../core/space.ts";
 import { checkSystem, describeChecks } from "../core/systemCheck.ts";
@@ -22,6 +23,8 @@ import { describeState, profileLabel, Projects, type Project, type ProjectContex
 import { Terminals } from "./terminals.ts";
 import { TestExplorer } from "./tests.ts";
 
+/** Documents of this kind can only be read. */
+const COMPANY = "winspace-company";
 const CHECK = vscode.Uri.parse("winspace-check:/WinSpace%20system%20check.md");
 
 let projects: Projects | undefined;
@@ -48,11 +51,16 @@ export function activate(context: vscode.ExtensionContext): Api | undefined {
   status.command = "winspace.menu";
   const scripts = path.join(context.extensionPath, "scripts");
   const terminals = new Terminals(scripts);
-  const browser: Browser = new Browser(root, () => current);
   const http = new HttpClient({ allowHttpFor: settings.get<string[]>("allowHttpFor") ?? [] });
   const logins = new LoginStorage(context);
   http.logins = logins.logins;
   const rules = new CompanyRules(http);
+  const company = new CompanyTemplates(rules);
+  const browser: Browser = new Browser(root, () => current, company);
+  rules.onChange(() => void company.refresh());
+  company.onChange(() => {
+    if (company.current.problem !== undefined) log.warn(company.current.problem);
+  });
   const shared: ProjectContext = { root, terminals, log, scripts, memory: context.workspaceState, http, rules };
   const explorer: TestExplorer = (tests = new TestExplorer(shared, () => current));
   const current: Projects = (projects = new Projects(shared, () => {
@@ -73,12 +81,22 @@ export function activate(context: vscode.ExtensionContext): Api | undefined {
   const askName = async (prompt: string, value = "") => vscode.window.showInputBox({
     prompt, value, validateInput: (v) => (isProfileName(v) ? undefined : "Up to 40 letters, digits, _ and -, starting with a letter or digit"),
   });
-  const pickTemplate = async (entry?: Entry): Promise<string | undefined> => {
-    if (entry?.kind === "template") return entry.template;
-    const all = await listTemplates(root);
-    if (all.length === 0) void vscode.window.showInformationMessage("WinSpace: there are no templates yet. \"Save as Template\" creates one from a profile.");
-    return all.length === 0 ? undefined : vscode.window.showQuickPick(all, { placeHolder: "Which template?" });
+  type TemplateEntry = Extract<Entry, { kind: "template" }>;
+  /** "from": which ones to offer if none was clicked. */
+  const pickTemplate = async (entry: Entry | undefined, from: "own" | "company" | "all"): Promise<TemplateEntry | undefined> => {
+    if (entry?.kind === "template") return entry;
+    const { folder, names, problem } = from === "own" ? { names: [] } : await company.refresh();
+    const items = [
+      ...(folder === undefined ? [] : names.map((template) => ({ label: `$(organization) ${template}`, description: "company", entry: { kind: "template", template, company: folder } satisfies TemplateEntry }))),
+      ...(from === "company" ? [] : (await listTemplates(root)).map((template) => ({ label: `$(file) ${template}`, description: "", entry: { kind: "template", template } satisfies TemplateEntry }))),
+    ];
+    if (problem !== undefined) void vscode.window.showWarningMessage(`WinSpace: ${problem}`);
+    else if (items.length === 0) void vscode.window.showInformationMessage(from === "company" ? "WinSpace: your company offers no templates on this computer." : "WinSpace: there are no templates yet. \"Save as Template\" creates one from a profile.");
+    return items.length === 0 ? undefined : (await vscode.window.showQuickPick(items, { placeHolder: "Which template?" }))?.entry;
   };
+  const templateText = (entry: TemplateEntry): Promise<Template> => (entry.company === undefined ? readTemplate(root, entry.template) : company.read(entry.template));
+  const viewed = new Map<string, string>();
+  const viewChanged = new vscode.EventEmitter<vscode.Uri>();
   const show = async (file: string) => void (await vscode.window.showTextDocument(vscode.Uri.file(file)));
 
   let checkText = "";
@@ -133,13 +151,13 @@ export function activate(context: vscode.ExtensionContext): Api | undefined {
     },
     duplicate: async (entry) => {
       if (entry?.kind !== "profile" && entry?.kind !== "template") return;
-      const name = await askName("Name of the copy", `${entry.kind === "profile" ? entry.profile : entry.template}-copy`.slice(0, 40));
+      const name = await askName("Name of the copy", entry.kind === "template" && entry.company !== undefined ? entry.template : `${entry.kind === "profile" ? entry.profile : entry.template}-copy`.slice(0, 40));
       if (name === undefined) return;
-      await show(entry.kind === "profile" ? await files.duplicateProfile(entry.project, entry.profile, name) : await files.duplicateTemplate(root, entry.template, name));
+      await show(entry.kind === "profile" ? await files.duplicateProfile(entry.project, entry.profile, name) : await files.duplicateTemplate(root, await templateText(entry), name));
       browser.refresh();
     },
     rename: async (entry) => {
-      if (entry?.kind !== "profile" && entry?.kind !== "template") return;
+      if ((entry?.kind !== "profile" && entry?.kind !== "template") || isCompany(entry)) return;
       const old = entry.kind === "profile" ? entry.profile : entry.template;
       const running = entry.kind === "profile" && entry.project.session(old).prepared !== undefined;
       const name = await askName(`New name for ${old}${running ? ". Its space ends and its terminals are closed" : ""}`, old);
@@ -148,7 +166,7 @@ export function activate(context: vscode.ExtensionContext): Api | undefined {
       browser.refresh();
     },
     delete: async (entry) => {
-      if (entry?.kind !== "profile" && entry?.kind !== "template") return;
+      if ((entry?.kind !== "profile" && entry?.kind !== "template") || isCompany(entry)) return;
       if (vscode.env.remoteName !== undefined) {
         // VS Code has a recycle bin only for files of the computer where its window runs
         const file = entry.kind === "profile" ? entry.project.file(entry.profile) : vscode.Uri.file(path.join(templateFolder(root), `${entry.template}.yaml`));
@@ -164,7 +182,7 @@ export function activate(context: vscode.ExtensionContext): Api | undefined {
       browser.refresh();
     },
     checkSystem: async () => {
-      const results = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: "WinSpace: checking this computer", cancellable: false }, () => checkSystem({ root, http, readRules: () => rules.read() }));
+      const results = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: "WinSpace: checking this computer", cancellable: false }, () => checkSystem({ root, http, readRules: () => rules.read(), readTemplates: () => company.refresh() }));
       checkText = describeChecks(results, (context.extension.packageJSON as { version: string }).version);
       for (const r of results) if (r.status !== "ok") log.warn(`System check, ${r.name}: ${r.text}`);
       checkChanged.fire(CHECK);
@@ -173,18 +191,32 @@ export function activate(context: vscode.ExtensionContext): Api | undefined {
       return results;
     },
     editTemplate: async (entry) => {
-      const template = await pickTemplate(entry);
-      if (template) await show(path.join(templateFolder(root), `${template}.yaml`));
+      if (isCompany(entry)) return;
+      const picked = await pickTemplate(entry, "own");
+      if (picked) await show(path.join(templateFolder(root), `${picked.template}.yaml`));
+    },
+    viewTemplate: async (entry) => {
+      const picked = await pickTemplate(entry, "company");
+      if (picked?.company === undefined) return;
+      const uri = vscode.Uri.from({ scheme: COMPANY, path: `/${picked.template}.yaml` });
+      viewed.set(uri.path, (await templateText(picked)).text);
+      viewChanged.fire(uri); // may be open with an older text
+      await vscode.window.showTextDocument(uri);
+    },
+    refreshTemplates: async () => {
+      await rules.read();
+      await company.refresh();
+      browser.refresh();
     },
     useTemplate: async (entry) => {
-      const template = await pickTemplate(entry);
-      if (!template) return;
+      const picked = await pickTemplate(entry, "all");
+      if (!picked) return;
       const folders = vscode.workspace.workspaceFolders ?? [];
       const folder = folders.length > 1 ? await vscode.window.showWorkspaceFolderPick() : folders[0];
       if (!folder) return void (folders.length === 0 && vscode.window.showInformationMessage("WinSpace: open a folder first."));
       const exists = current.all.some((p) => p.folder.uri.toString() === folder.uri.toString());
-      const profile = exists ? await askName("Name of the profile in this project", template) : BASE;
-      if (profile !== undefined) await show(await useTemplate(root, template, folder.uri.fsPath, profile));
+      const profile = exists ? await askName("Name of the profile in this project", picked.template) : BASE;
+      if (profile !== undefined) await show(await useTemplate(await templateText(picked), folder.uri.fsPath, profile));
     },
     openTemplates: () => openTemplates(root),
     openProject: (entry) => openFolder(entry, false),
@@ -282,7 +314,12 @@ export function activate(context: vscode.ExtensionContext): Api | undefined {
         return undefined;
       }
     })),
-    checkChanged,
+    checkChanged, viewChanged,
+    vscode.workspace.registerTextDocumentContentProvider(COMPANY, {
+      onDidChange: viewChanged.event,
+      // Without a text, VS Code has opened the editor again after a restart
+      provideTextDocumentContent: async (uri) => viewed.get(uri.path) ?? (await rules.read().then(() => company.read(path.posix.basename(uri.path, ".yaml")))).text,
+    }),
     vscode.workspace.registerTextDocumentContentProvider(CHECK.scheme, { onDidChange: checkChanged.event, provideTextDocumentContent: () => checkText }),
     vscode.window.registerTerminalProfileProvider("winspace.terminal", {
       provideTerminalProfile: async () => {
@@ -305,6 +342,8 @@ export function activate(context: vscode.ExtensionContext): Api | undefined {
   // Only for the tests. Every other extension can read this, and logins are within reach of it
   return context.extensionMode === vscode.ExtensionMode.Production ? undefined : { projects: current, browser, tests: explorer, modules, form, logins };
 }
+
+const isCompany = (entry?: Entry): boolean => entry?.kind === "template" && entry.company !== undefined;
 
 /** VS Code waits only a few seconds. What is not finished then is removed at the next start. */
 export async function deactivate(): Promise<void> {

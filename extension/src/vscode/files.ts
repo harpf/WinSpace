@@ -3,7 +3,7 @@ import * as path from "node:path";
 import * as vscode from "vscode";
 import { WinSpaceError } from "../core/errors.ts";
 import { lockFile } from "../core/lock.ts";
-import { createFile, profileFile, templateFolder } from "../core/profiles.ts";
+import { createFile, profileFile, templateFolder, type Template } from "../core/profiles.ts";
 import { kindOf } from "../core/removeTree.ts";
 import type { Project } from "./projects.ts";
 
@@ -58,9 +58,7 @@ export async function deleteProfile(project: Project, profile: string): Promise<
   if ((await kindOf(lock)) === "file") await recycle(lock);
 }
 
-export async function duplicateTemplate(root: string, from: string, to: string): Promise<string> {
-  return createFile(templateFolder(root), `${to}.yaml`, await fs.readFile(templateFile(root, from), "utf8"));
-}
+export const duplicateTemplate = (root: string, from: Template, to: string): Promise<string> => createFile(templateFolder(root), `${to}.yaml`, from.text);
 
 export async function renameTemplate(root: string, from: string, to: string): Promise<void> {
   await mustBeFree(templateFile(root, to));

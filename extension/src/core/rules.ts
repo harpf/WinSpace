@@ -18,11 +18,13 @@ export interface Rules {
   allowModulesFromPath?: boolean;
   /** Addresses or patterns; "PSGallery" stands for the PowerShell Gallery. Undefined: all. */
   allowedRepositories?: string[];
+  /** Folder with templates of the company. */
+  templateFolder?: string;
   contactText?: string;
 }
 
 export const RULES_KEY = "SOFTWARE\\Policies\\WinSpace";
-export const RULE_NAMES = ["GalleryMirror", "PowerShellMirror", "AllowedModules", "BlockedModules", "MinimumPowerShell", "AllowModulesFromPath", "AllowedRepositories", "ContactText"] as const;
+export const RULE_NAMES = ["GalleryMirror", "PowerShellMirror", "AllowedModules", "BlockedModules", "MinimumPowerShell", "AllowModulesFromPath", "AllowedRepositories", "TemplateFolder", "ContactText"] as const;
 
 export interface RegistryValue {
   name: string;
@@ -71,6 +73,10 @@ export function parseRules(values: RegistryValue[]): Rules {
       case "AllowModulesFromPath":
         if (!/^(true|false)$/i.test(text)) throw wrong(rule, `"${text}" is neither true nor false.`);
         rules.allowModulesFromPath = text.toLowerCase() === "true";
+        break;
+      case "TemplateFolder":
+        if (!/^(\\\\[^\\/?.][^\\/]*\\[^\\/]+|[a-z]:\\)/i.test(text)) throw wrong(rule, `"${text}" is neither a share such as \\\\server\\templates nor a complete path.`);
+        rules.templateFolder = text;
         break;
       case "ContactText":
         if (text !== "") rules.contactText = text;
@@ -186,6 +192,7 @@ export function describeRules(rules: Rules): string {
     rules.minimumPowerShell && `PowerShell 7 from version ${rules.minimumPowerShell}`,
     rules.allowedRepositories && `allowed repositories: ${rules.allowedRepositories.join(", ")}`,
     rules.allowModulesFromPath === false && "no modules from folders",
+    rules.templateFolder && `templates from ${rules.templateFolder}`,
     rules.contactText,
   ].filter(Boolean);
   return parts.length === 0 ? "None" : parts.join("; ");

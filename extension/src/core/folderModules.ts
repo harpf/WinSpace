@@ -9,6 +9,7 @@ import type { LockedDownload, LockedFolder } from "./lock.ts";
 import type { PackageInfo } from "./nuspec.ts";
 import { readManifest, type ScriptFolder, type Shell } from "./powershell.ts";
 import { errorCode } from "./removeTree.ts";
+import { shareHint } from "./shares.ts";
 import { hashFile } from "./store.ts";
 import type { Space } from "./space.ts";
 import { compareVersions } from "./versions.ts";
@@ -28,9 +29,7 @@ async function list(folder: string): Promise<string[]> {
   } catch (e) {
     const code = errorCode(e);
     const reason = code === "ENOENT" ? "does not exist" : code === "ENOTDIR" ? "is not a folder" : `cannot be read (${code ?? String(e)})`;
-    // Both are the same mistake through SSH: Windows does not take every login along. See P06.
-    const hint = /^(\\\\|\/\/)/.test(folder) ? " Through Remote-SSH or a tunnel, a share can be missing although it works at the computer itself; then copy the module to this computer."
-      : /^[a-z]:/i.test(folder) && code === "ENOENT" ? " If the drive is a connected share, use its address, for example \\\\server\\share, because the letter does not exist in every session." : "";
+    const hint = /^[a-z]:/i.test(folder) && code === "ENOENT" ? " If the drive is a connected share, use its address, for example \\\\server\\share, because the letter does not exist in every session." : shareHint(folder, e);
     throw new WinSpaceError("MODULE_INVALID", `The folder ${folder} ${reason}.${hint}`, { cause: e });
   }
 }
@@ -79,8 +78,16 @@ export async function copyFolderModules({ space, config, shell, scripts, lock, s
 
 /** One checksum for names and content of all files. */
 export async function hashFolder(folder: string): Promise<string> {
-  const files = (await fs.readdir(folder, { recursive: true, withFileTypes: true })).filter((e) => e.isFile())
-    .map((e) => path.relative(folder, path.join(e.parentPath, e.name)).replaceAll(path.sep, "/")).sort();
+  // Not with "recursive": the Node of VS Code 1.90 does not name the folder of an entry, see P33
+  const files: string[] = [];
+  const collect = async (inner: string): Promise<void> => {
+    for (const e of await fs.readdir(path.join(folder, inner), { withFileTypes: true })) {
+      if (e.isDirectory()) await collect(`${inner}${e.name}/`);
+      else if (e.isFile()) files.push(inner + e.name);
+    }
+  };
+  await collect("");
+  files.sort();
   const hash = createHash("sha256");
   for (const file of files) hash.update(`${file}\0${await hashFile(path.join(folder, file))}\n`);
   return hash.digest("hex");

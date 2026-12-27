@@ -13,7 +13,7 @@ PowerShell projects. Valid settings that are not built yet stop
 the start with `NOT_SUPPORTED`; remove them from `unsupported` in `prepare.ts` when they are
 built. `examples/` holds sample projects.
 
-Done: 0.1 to 0.3, 1.1 to 1.29. Next: 1.30.
+Done: 0.1 to 0.3, 1.1 to 1.30. Next: 2.1.
 Open: 0.4, a manual test by the project owner, see
 `docs/remote.md` (checklist). Its result can change decision 2, so tools are
 unpacked only in `placeTools` in `space.ts`. Work on packages one at a time and in order.
@@ -82,6 +82,10 @@ changed decisions there. In short:
 - A window never ends processes or deletes spaces of another running window.
 - Rules of a company (`rules.ts`) hold for every way to load something. New sources need an
   entry in `sources.ts`, a mirror and a check. Unreadable rules stop every start.
+- Templates of a company (`companyTemplates.ts`) are only read, never written. Access to shares needs a
+  time limit and must not run in parallel, see P31.
+- VS Code blocks servers outside of `security.allowedUNCHosts`. Never work around this; test shares in the
+  integration test, not only in Node, see P32.
 - Messages are in English; German follows in M4. No telemetry.
 
 ## Planned layout

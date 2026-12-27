@@ -35,6 +35,8 @@
 | `gallery.ts` | Searches the PowerShell Gallery |
 | `updates.ts` | Compares versions with the newest ones |
 | `rules.ts` | Reads the rules of a company and checks configurations against them |
+| `companyTemplates.ts` | Reads the templates of a company without ever waiting long for a share |
+| `shares.ts` | Explains why a share cannot be read |
 | `sources.ts` | Public addresses that rules can replace |
 | `systemCheck.ts` | Looks for reasons why spaces do not work on a computer |
 | `pester.ts` | Runs Pester in a test space and reads its report |

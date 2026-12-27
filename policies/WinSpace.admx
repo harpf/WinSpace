@@ -46,6 +46,11 @@
       <supportedOn ref="windows:SUPPORTED_Windows_10_0" />
       <elements><multiText id="AllowedRepositories" valueName="AllowedRepositories" required="true" /></elements>
     </policy>
+    <policy name="TemplateFolder" class="Machine" displayName="$(string.TemplateFolder)" explainText="$(string.TemplateFolder_Help)" key="SOFTWARE\Policies\WinSpace" presentation="$(presentation.TemplateFolder)">
+      <parentCategory ref="WinSpace" />
+      <supportedOn ref="windows:SUPPORTED_Windows_10_0" />
+      <elements><text id="TemplateFolder" valueName="TemplateFolder" required="true" /></elements>
+    </policy>
     <policy name="ContactText" class="Machine" displayName="$(string.ContactText)" explainText="$(string.ContactText_Help)" key="SOFTWARE\Policies\WinSpace" presentation="$(presentation.ContactText)">
       <parentCategory ref="WinSpace" />
       <supportedOn ref="windows:SUPPORTED_Windows_10_0" />

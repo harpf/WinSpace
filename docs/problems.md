@@ -33,6 +33,9 @@ and what was decided. Read it before working on the affected part.
 | [P25](#p25-closed-terminals-keep-running-on-a-server) | Closed terminals keep running on a server | solved | confirmed | 1.13 |
 | [P26](#p26-no-recycle-bin-through-a-connection) | No recycle bin through a connection | accepted | confirmed | 1.13 |
 | [P27](#p27-normal-terminal-after-reloading) | Normal terminal after reloading | open | confirmed | |
+| [P31](#p31-a-dead-server-can-block-all-file-access) | A dead server can block all file access | solved for templates | expected | 1.30 |
+| [P32](#p32-vs-code-blocks-servers-that-are-not-allowed) | VS Code blocks servers that are not allowed | accepted | confirmed | 1.30 |
+| [P33](#p33-modules-from-a-folder-failed-in-vs-code-190) | Modules from a folder failed in VS Code 1.90 | solved | confirmed | 1.30 |
 | [P30](#p30-real-company-repositories-are-untested) | Real company repositories are untested | open | expected | |
 | [P28](#p28-a-second-51-ignores-the-list-of-system-modules) | A second 5.1 ignores the list of system modules | accepted | confirmed | 1.14 |
 | [P29](#p29-pester-warns-without-cimcmdlets) | Pester warns without `CimCmdlets` | accepted | confirmed | 1.14 |
@@ -322,3 +325,34 @@ the next Windows release brings PowerShell 7 as the upgrade for 5.1; versions up
   both and a folder. `test:tools` also reads a public feed of Azure Artifacts and checks that GitHub
   Packages is recognized as a repository with a login. A real login was only tried with the small server.
 - **Next step:** try private feeds with an account, see the checklist in [remote.md](remote.md).
+
+### P31 A dead server can block all file access
+
+- **Effect:** WinSpace could stop reacting while a share does not answer.
+- **Cause:** Windows can wait up to a minute for a server. Node has four threads for file access, so
+  a few such requests block all others too.
+- **Solution for templates of a company (1.30):** only one request at a time, and nobody waits longer
+  than 10 seconds. Shown on Linux with a pipe that does not answer; not tested with a real
+  server that is switched off.
+- **Open:** modules and repositories on shares do not have this limit. A start that waits for them
+  probably ends only when Windows gives up.
+
+### P32 VS Code blocks servers that are not allowed
+
+- **Effect:** modules, repositories and templates on a share cannot be read, although the share opens in
+  the Explorer. This also concerned 1.17 and 1.18.
+- **Cause:** since 1.78, VS Code lets no part of it, extensions included, read from a server that is not
+  in the setting `security.allowedUNCHosts`. Otherwise a project could send your Windows login to any server.
+- **Why it was found late:** the tests of 1.17 and 1.18 ran in Node without VS Code, which has no such rule. The
+  integration test now covers shares.
+- **Behavior:** WinSpace does not work around this protection. The message names server and setting.
+
+### P33 Modules from a folder failed in VS Code 1.90
+
+- **Effect:** with the oldest supported version of VS Code, a space with a module that has a `path` did not
+  start: `The "path" argument must be of type string`. This concerned 1.17 to 1.29.
+- **Cause:** `Dirent.parentPath` does not exist in the Node 20.9 of VS Code 1.90. The types of Node 20 name
+  it, so the check of types finds nothing.
+- **Why it was found late:** the tests with such modules ran in Node 24.
+- **Solution:** WinSpace no longer uses it. The integration test now starts a space with such a module in the
+  current version and in 1.90.

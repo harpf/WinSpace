@@ -18,7 +18,7 @@ The steps for 0.4 are in the [checklist](remote.md#checklist).
 
 ## M1 Core
 
-Done: 1.1 to 1.29. The project owner asked for profiles (1.21) before 1.11
+Done: 1.1 to 1.30. The project owner asked for profiles (1.21) before 1.11
 and for 1.22 to 1.29 before 1.13. The project owner agreed on 2026-12-25 to start them before M0 is
 finished. The results of 0.4 decide only whether tools are unpacked for every space.
 Until then decision 2 applies; a change affects one function in `space.ts`.

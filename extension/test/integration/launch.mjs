@@ -12,7 +12,7 @@ try {
   // A copy, because the extension writes winspace.lock
   await cp(path.join(root, "test/integration/project"), project, { recursive: true });
   await mkdir(path.join(profile, "User"), { recursive: true });
-  await writeFile(path.join(profile, "User", "settings.json"), JSON.stringify({ "winspace.root": spaces }));
+  await writeFile(path.join(profile, "User", "settings.json"), JSON.stringify({ "winspace.root": spaces, "security.allowedUNCHosts": ["localhost"] }));
   const empty = path.join(tmp, "new-module");
   await mkdir(empty);
   for (const folder of [project, empty]) {
