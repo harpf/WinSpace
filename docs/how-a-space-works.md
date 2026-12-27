@@ -1,14 +1,18 @@
 # How a space works
 
 A space is **not a container in the sense of Docker**. There is no image, no
-virtual machine, no background service and no process that represents the space.
-It consists of three things:
+virtual machine and no background service. It consists of three things:
 
 1. a new, empty folder,
 2. a set of environment variables that point into it,
 3. ordinary Windows processes that are started with these variables.
 
 The space exists as soon as the folder is complete. Processes come and go in it.
+
+A hidden `powershell.exe`, the *guard*, runs beside it from beginning to end and needs about 90 MB. It does no work. Windows
+ends **everything that was started in the space** as soon as the guard ends, also programs that no longer belong to a terminal, and
+also if VS Code crashes. This includes a browser or an editor that you open from a terminal of the space. Start such
+programs outside of it if they should stay open. Exceptions are in [P20](problems.md#p20-programs-that-detach-themselves-survive).
 
 If a project has several [profiles](configuration.md#profiles), each has its own space. They
 can run side by side and share only the project folder.
@@ -31,15 +35,16 @@ sequenceDiagram
     E->>D: reads winspace.yaml, deletes leftovers
     E->>D: checks archives, downloads missing ones
     E->>D: creates space folder, unpacks tools
+    E->>E: starts the guard
     E->>P: starts process for modules and setup
     P->>D: loads packages into the space
     P-->>E: ends, exit code 0
-    Note over E,D: Space is ready. No process is running.
+    Note over E,D: Space is ready. Only the guard is running.
     U->>V: opens a terminal
     V->>P: starts powershell.exe or pwsh.exe with the space's variables
     P->>P: sets PSModulePath, loads the module
     U->>V: closes the project
-    E->>P: ends all processes
+    E->>P: ends all processes, the guard last
     E->>D: moves folder to trash, deletes it
 ```
 

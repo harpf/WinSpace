@@ -62,7 +62,7 @@ contain only what differs. All entries, sources for private modules and more exa
 
 1. When you open a trusted project, WinSpace sets up a new space from `winspace.yaml`.
 2. Terminals and tasks run in that space. Every test run gets a space of its own.
-3. When you close the project, the space is deleted. Your project folder stays as it is, except for the
+3. When you close the project, all programs started in the space end, and it is deleted. Your project folder stays as it is, except for the
    folders you list under `clean`.
 
 A space is a folder and a set of environment variables, not a virtual machine.

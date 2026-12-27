@@ -25,7 +25,6 @@ and what was decided. Read it before working on the affected part.
 | [P06](#p06-shares-through-ssh-or-a-tunnel) | Shares through SSH or a tunnel | open | expected | 1.17, 1.18 |
 | [P07](#p07-debugger-in-a-space) | Debugger in a space | open | expected | 3.1 |
 | [P08](#p08-no-published-checksum-for-some-downloads) | No published checksum for some downloads | open | expected | 2.1 |
-| [P20](#p20-programs-that-detach-themselves-survive) | Programs that detach themselves survive | open | expected | 1.9 |
 | [P21](#p21-umlauts-from-powershell-arrive-damaged) | Umlauts from PowerShell arrive damaged | solved | confirmed | 1.7 |
 | [P22](#p22-51-terminal-without-psreadline) | 5.1 terminal without PSReadLine | solved | confirmed | 1.10 |
 | [P23](#p23-parallel-spaces-share-the-project-folder) | Parallel spaces share the project folder | open | expected | 2.2, 2.3 |
@@ -53,6 +52,7 @@ and what was decided. Read it before working on the affected part.
 | [P19](#p19-git-distinguishes-upper-and-lower-case) | Git distinguishes upper and lower case | solved | confirmed | 1.3 |
 | [P35](#p35-powershell-7-did-not-find-a-command-once) | PowerShell 7 did not find a command once | open | expected | 1.37 |
 | [P36](#p36-first-test-runs-at-the-same-time-disturb-each-other) | First test runs at the same time disturb each other | solved | confirmed | 1.37 |
+| [P20](#p20-programs-that-detach-themselves-survive) | Programs that detach themselves survive | solved, limits remain | confirmed | 1.9, 1.34 |
 
 ## Open
 
@@ -143,19 +143,6 @@ Solved in M1 except for one folder.
   NuGet v2 names a checksum, but it comes from the same server as the package, so whoever
   changes one can change both. The usual download with v3 has none at all.
 - **Next step:** decide for Python and Git in 2.1.
-
-### P20 Programs that detach themselves survive
-
-- **Effect:** a program started in a space can keep running after the space has ended,
-  and its files stay in use.
-- **Cause:** WinSpace ends a process and its children with `taskkill /T`. Windows finds
-  children only while their parent still runs. If the parent has already ended, the
-  connection is lost.
-- **What happens then:** the space moves to `trash` or stays, and the next start removes
-  it after the program has ended.
-- **State:** in the integration test on both servers (1.9), terminals, renewals, a cancelled
-  start and closing the window left no space behind. Programs that detach themselves on
-  purpose are not part of that test. A Windows job object would solve it, but needs native code.
 
 ### P35 PowerShell 7 did not find a command once
 
@@ -251,6 +238,24 @@ the next Windows release brings PowerShell 7 as the upgrade for 5.1; versions up
 - **Cause:** `git ls-files` compares paths exactly, also on Windows.
 - **Solution:** ask with `:(icase,literal)`. A test on Windows covers it. The option
   `GIT_LITERAL_PATHSPECS` is not possible, because `git check-ignore` rejects it.
+
+### P20 Programs that detach themselves survive
+
+- **Effect:** a program started in a space kept running after the space had ended,
+  and its files stayed in use.
+- **Cause:** WinSpace ended a process and its children with `taskkill /T`. Windows finds
+  children only while their parent still runs. If the parent has already ended, the
+  connection is lost.
+- **Solution (1.34):** every space has a guard, a hidden Windows PowerShell 5.1 with a job object. All
+  processes of the space belong to it, and Windows ends them with the guard. This also works if
+  WinSpace is ended by force. Tested with terminals, the command line and a killed owner.
+- **What still survives:** programs started through WMI (seen in a trial), and probably also through services or the
+  task scheduler, because these are not children of the space. A program that starts in the first
+  milliseconds of a terminal can escape too.
+- **If the guard cannot start,** for example because App Control or AppLocker restricts PowerShell, the space works as before and
+  the log says so. *Expected, not tested.*
+- **Virus scanners:** the script calls Windows directly, which a scanner could find suspicious. A test lets Defender
+  scan the file. Whether other products or the check while it runs complain is not known.
 
 ### P21 Umlauts from PowerShell arrive damaged
 
