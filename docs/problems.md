@@ -51,6 +51,7 @@ and what was decided. Read it before working on the affected part.
 | [P17](#p17-checksum-file-of-powershell-has-changing-encoding) | Checksum file of PowerShell has changing encoding | solved | confirmed | |
 | [P18](#p18-synced-project-copy-breaks-the-editor) | Synced project copy breaks the editor | solved | expected | |
 | [P19](#p19-git-distinguishes-upper-and-lower-case) | Git distinguishes upper and lower case | solved | confirmed | 1.3 |
+| [P35](#p35-powershell-7-did-not-find-a-command-once) | PowerShell 7 did not find a command once | open | expected | 1.37 |
 
 ## Open
 
@@ -154,6 +155,16 @@ Solved in M1 except for one folder.
 - **State:** in the integration test on both servers (1.9), terminals, renewals, a cancelled
   start and closing the window left no space behind. Programs that detach themselves on
   purpose are not part of that test. A Windows job object would solve it, but needs native code.
+
+### P35 PowerShell 7 did not find a command once
+
+- **Effect:** a space did not start: `MODULE_INVALID`, "The term 'Import-PowerShellDataFile' is not recognized".
+  Seen once with 7.6.11 on Windows Server 2025, in one of many starts of the same test. The next start works.
+- **Cause:** not known. The command belongs to `Microsoft.PowerShell.Utility`, which PowerShell loads automatically
+  at the first use. This probably failed for a moment.
+- **Change in 1.37:** WinSpace now loads this module explicitly before it reads a manifest, as it did in 5.1.
+- **Open:** the failure cannot be repeated on purpose, so it is not proven that this helps. Terminals and
+  tests in 7 still rely on automatic loading. If it appears there, load the module in `Enter-Space.ps1` too.
 
 ## Accepted limitations
 

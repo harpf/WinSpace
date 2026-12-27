@@ -5,9 +5,8 @@ param(
     [Parameter(Mandatory)][string] $Result
 )
 $ErrorActionPreference = 'Stop'
-if ($PSVersionTable.PSVersion.Major -eq 5) {
-    Import-Module ([IO.Path]::Combine($PSHOME, 'Modules', 'Microsoft.PowerShell.Utility', 'Microsoft.PowerShell.Utility.psd1'))
-}
+# Not left to automatic loading, see P15 and P35 in docs/problems.md
+Import-Module ([IO.Path]::Combine($PSHOME, 'Modules', 'Microsoft.PowerShell.Utility', 'Microsoft.PowerShell.Utility.psd1'))
 [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false)
 try {
     $data = Import-PowerShellDataFile -LiteralPath $Manifest
