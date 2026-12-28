@@ -128,6 +128,24 @@ it("the command line works as a folder of its own with the example", { skip: pro
     for (let i = 0; i < 100 && isRunning(orphan); i++) await new Promise((r) => setTimeout(r, 100));
     assert.equal(isRunning(orphan), false);
 
+    // "clean" removes folders at each start, but never while another space works in the project
+    execFileSync("git", ["init", "-q"], { cwd: project });
+    await fs.writeFile(path.join(project, ".gitignore"), "node_modules/\n");
+    await fs.writeFile(path.join(project, "winspace.clean.yaml"), "version: 1\nclean: [node_modules]\n");
+    const inside = path.join(project, "node_modules", "a");
+    const there = () => fs.stat(inside).then(() => true, () => false);
+    await fs.mkdir(inside, { recursive: true });
+    const holding = call(["start", "--quiet"]).out;
+    const cleaning = ["exec", "--profile", "clean", "--quiet", "--", "cmd", "/d", "/c", "exit 0"];
+    const blocked = call(cleaning);
+    assert.deepEqual([blocked.code, await there()], [125, true], blocked.err);
+    assert.match(blocked.err, /CLEAN_REFUSED: "node_modules" cannot be cleaned, because another space/);
+    assert.equal(call(["test", "--profile", "clean", "--quiet", "--powershell", "5.1"]).code, 0, "tests do not clean");
+    assert.ok(await there());
+    assert.equal(call(["end", holding]).code, 0);
+    assert.equal(call(cleaning).code, 0);
+    assert.equal(await there(), false);
+
     // A program that detaches itself ends with the call
     const detached = call(["run", "--quiet", "-c", "(Start-Process ping.exe -ArgumentList '-n 300 127.0.0.1' -WindowStyle Hidden -PassThru).Id"]);
     assert.equal(detached.code, 0);

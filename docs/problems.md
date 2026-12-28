@@ -24,10 +24,8 @@ and what was decided. Read it before working on the affected part.
 | [P05](#p05-windows-11-and-real-remote-connections-are-untested) | Windows 11 and real remote connections are untested | open | confirmed | 0.4 |
 | [P06](#p06-shares-through-ssh-or-a-tunnel) | Shares through SSH or a tunnel | open | expected | 1.17, 1.18 |
 | [P07](#p07-debugger-in-a-space) | Debugger in a space | open | expected | 3.1 |
-| [P08](#p08-no-published-checksum-for-some-downloads) | No published checksum for some downloads | open | expected | 2.1 |
 | [P21](#p21-umlauts-from-powershell-arrive-damaged) | Umlauts from PowerShell arrive damaged | solved | confirmed | 1.7 |
 | [P22](#p22-51-terminal-without-psreadline) | 5.1 terminal without PSReadLine | solved | confirmed | 1.10 |
-| [P23](#p23-parallel-spaces-share-the-project-folder) | Parallel spaces share the project folder | open | expected | 2.2, 2.3 |
 | [P24](#p24-test-runs-miss-the-time-target-slightly) | Test runs miss the time target slightly | open | confirmed | 0.5 |
 | [P25](#p25-closed-terminals-keep-running-on-a-server) | Closed terminals keep running on a server | solved | confirmed | 1.13 |
 | [P26](#p26-no-recycle-bin-through-a-connection) | No recycle bin through a connection | accepted | confirmed | 1.13 |
@@ -54,6 +52,8 @@ and what was decided. Read it before working on the affected part.
 | [P36](#p36-first-test-runs-at-the-same-time-disturb-each-other) | First test runs at the same time disturb each other | solved | confirmed | 1.37 |
 | [P20](#p20-programs-that-detach-themselves-survive) | Programs that detach themselves survive | solved, limits remain | confirmed | 1.9, 1.34 |
 | [P37](#p37-the-guard-cannot-take-processes-of-another-program) | The guard cannot take processes of another program | accepted | confirmed | 1.35 |
+| [P08](#p08-no-published-checksum-for-some-downloads) | No published checksum for some downloads | solved except for modules | confirmed | 2.1 |
+| [P23](#p23-parallel-spaces-share-the-project-folder) | Parallel spaces share the project folder | solved for `clean` | confirmed | 2.2 |
 
 ## Open
 
@@ -135,15 +135,6 @@ Solved in M1 except for one folder.
   documentation promises only best effort for 5.1.
 - **Next step:** examine in 3.1. `Set-PSBreakpoint` and `Wait-Debugger` in the
   terminal are the alternative.
-
-### P08 No published checksum for some downloads
-
-- **Effect:** a bad first download would not be noticed.
-- **Cause:** for Python and Git no reliable source has been chosen yet.
-- **PowerShell modules (decided in 1.18):** the first download defines the checksum in the lock file.
-  NuGet v2 names a checksum, but it comes from the same server as the package, so whoever
-  changes one can change both. The usual download with v3 has none at all.
-- **Next step:** decide about the [proposal for Python and Git](work-packages.md#proposal-for-the-checksums-of-python-and-git) (2.1).
 
 ### P35 PowerShell 7 did not find a command once
 
@@ -287,16 +278,6 @@ the next Windows release brings PowerShell 7 as the upgrade for 5.1; versions up
   terminal works without it. This is the only module from that folder that reaches a space.
   Test runs do not get it. The history is stored in the space.
 
-### P23 Parallel spaces share the project folder
-
-- **Effect:** once `clean` and `setup` exist (M2), starting one profile could delete
-  `node_modules` or `.venv` while another profile uses it, or two profiles could need
-  different contents.
-- **Cause:** spaces of several profiles run side by side, but work happens in the one
-  project folder (decision 3).
-- **Next step:** decide in 2.2, for example refuse `clean` while another space of the project
-  runs. PowerShell modules are not affected, they are inside each space.
-
 ### P24 Test runs miss the time target slightly
 
 - **Effect:** a run takes about 4.5 to 6.5 s per version instead of 5 s (decision 12), see
@@ -414,3 +395,24 @@ the next Windows release brings PowerShell 7 as the upgrade for 5.1; versions up
 - **How sure:** the error was seen in two runs on new servers, and its text names the cause. It could not be repeated
   on purpose: a test that starts six first runs at once, four times, also passes without the solution. So the
   test only shows that such runs work, not that the solution is needed.
+
+### P08 No published checksum for some downloads
+
+- **Effect:** a bad first download would not be noticed.
+- **Python and Git (decided in 2.1):** python.org and GitHub publish checksums, see section 9 of the
+  [technical plan](technical-plan.md#9-tool-modules). Tried with real downloads.
+- **PowerShell modules (decided in 1.18):** the first download defines the checksum in the lock file.
+  NuGet v2 names a checksum, but it comes from the same server as the package, so whoever
+  changes one can change both. The usual download with v3 has none at all.
+
+### P23 Parallel spaces share the project folder
+
+- **Effect:** starting one space could delete `node_modules` or `.venv` while another one uses it.
+- **Cause:** spaces of several profiles, windows and calls run side by side, but work happens in the one
+  project folder (decision 3).
+- **Solution (2.2):** `clean` stops the start while another space works in the project. A profile with `clean: []` can run
+  beside others (decision 25). PowerShell modules are not affected, they are inside each space.
+- **What this means:** in a project with `clean`, `winspace run` does not work while VS Code has a space there, except with
+  such a profile.
+- **Not seen by WinSpace:** programs outside of a space, spaces of other users and those with another `winspace.root`.
+- **Open:** two profiles that need different contents of `node_modules` cannot run side by side.

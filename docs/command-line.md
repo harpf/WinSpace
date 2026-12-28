@@ -54,6 +54,8 @@ winspace start
 
 - Every call creates its own space and deletes it at the end, unless it names one with `--space`. Files in `TEMP` or `$HOME` of one call are not there
   in the next. The project folder is the real one, so results belong there.
+- `run`, `exec` and `start` remove the folders under [`clean`](configuration.md#clean) first. They stop if another space works
+  in the project, for example in VS Code. Use a profile with `clean: []` in this case.
 - Everything the call has started ends with it, also programs in the background, see
   [P20](problems.md#p20-programs-that-detach-themselves-survive).
 - `run` uses PowerShell 7 if `winspace.yaml` lists it, otherwise 5.1. `--powershell` chooses another one.
