@@ -12,6 +12,8 @@ export interface Command {
   verbatim?: boolean;
   /** Added to the variables of the space. */
   env?: Record<string, string>;
+  /** Only for variables that the space does not have. */
+  defaults?: Record<string, string>;
 }
 
 export interface ProcessIO {
@@ -42,7 +44,7 @@ export async function run(space: Space, command: Command, { inherit = false, onO
   if (space.disposed) throw new Error("The space has already ended.");
   const child = spawn(command.file, command.args, {
     cwd: command.cwd,
-    env: { ...space.env, ...command.env },
+    env: { ...command.defaults, ...space.env, ...command.env },
     windowsHide: !inherit,
     windowsVerbatimArguments: command.verbatim === true,
     stdio: inherit ? "inherit" : [relay ? "pipe" : "ignore", "pipe", "pipe"],

@@ -4,6 +4,7 @@ import { explain, suggest, type AssistInput, type Sources, type Suggestion } fro
 import { moduleVersions, searchModules } from "../core/gallery.ts";
 import { findModules, newestVersions } from "../core/generator.ts";
 import type { HttpClient } from "../core/http.ts";
+import { newestGit } from "../core/minGit.ts";
 import { supportedNodes } from "../core/node.ts";
 import { supportedPythons } from "../core/python.ts";
 import { isModuleAllowed, isPowerShellAllowed, type CompanyRules } from "../core/rules.ts";
@@ -38,6 +39,7 @@ function createSources(http: HttpClient, rules: CompanyRules, log: (text: string
     powershellVersions: () => ask("PowerShell", [], async () => [(await newestVersions(http, log)).powershell]).then((all) => all.filter((v) => isPowerShellAllowed(v, rules.current))),
     nodeVersions: () => ask("Node", [], () => supportedNodes(http)),
     pythonVersions: () => ask("Python", [], () => supportedPythons(http)),
+    gitVersions: () => ask("Git", [], () => newestGit(http)),
     moduleVersions: (name) => ask(`versions of ${name.toLowerCase()}`, [], () => moduleVersions(http, name)),
     searchModules: (text) => ask(`modules like ${text.toLowerCase()}`, [], () => searchModules(http, text)).then((all) => all.filter((m) => isModuleAllowed(m.name, rules.current))),
     systemModules: systemModuleNames,

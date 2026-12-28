@@ -37,6 +37,7 @@ Remove-Item $key   # removes all rules again
 | `PowerShellMirror` | `https://files.example.com/powershell` | PowerShell 7 comes from this address instead of GitHub |
 | `NodeMirror` | `https://files.example.com/node` | Node comes from this address instead of nodejs.org, if a project uses it |
 | `PythonMirror` | `https://files.example.com/python` | Python comes from this address instead of python.org, if a project uses it |
+| `GitMirror` | `https://files.example.com/git` | Git comes from this address instead of GitHub, if a project lists it |
 | `AllowedModules` | `Pester`, `Company.*` | Only these modules may be loaded |
 | `BlockedModules` | `Old.Module` | These modules may not be loaded; stronger than `AllowedModules` |
 | `MinimumPowerShell` | `7.6.0` | Older versions of PowerShell 7 are refused. 5.1 is not affected. |
@@ -65,6 +66,7 @@ ask it for suggestions either.
 | `PowerShellMirror` | `https://github.com/PowerShell/PowerShell/releases/download` | `/v7.6.11/PowerShell-7.6.11-win-x64.zip` and `/v7.6.11/hashes.sha256`. Optional: `/lts.json` with the content of `https://aka.ms/pwsh-buildinfo-lts`, for the newest version |
 | `NodeMirror` | `https://nodejs.org/dist` | `/v24.24.0/node-v24.24.0-win-x64.zip` and `/v24.24.0/SHASUMS256.txt`. Optional: `/index.json`, for suggestions of versions |
 | `PythonMirror` | `https://www.python.org/ftp/python` | `/index-windows.json`, the further lists that it names, and `/3.14.3/python-3.14.3-amd64.zip` |
+| `GitMirror` | `https://github.com/git-for-windows/git/releases/download` | `/v2.47.1.windows.1/MinGit-2.47.1-64-bit.zip` and `/v2.47.1.windows.1/release.json` with the answer of `https://api.github.com/repos/git-for-windows/git/releases/tags/v2.47.1.windows.1`. Optional: `/latest.json` with the one of `.../releases/latest`, for suggestions of versions |
 
 - Only `https://`. WinSpace never falls back to the public address.
 - The lock file keeps the public address, so that a project works inside and outside the

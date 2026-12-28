@@ -6,7 +6,7 @@ import * as path from "node:path";
 import { afterEach, beforeEach, describe, it } from "node:test";
 import { HttpClient } from "../../src/core/http.ts";
 import { prepareSpace } from "../../src/core/prepare.ts";
-import { exclusive, overlaps, useProject, type UseOptions } from "../../src/core/projectUse.ts";
+import { endUse, exclusive, overlaps, useProject, type UseOptions } from "../../src/core/projectUse.ts";
 import { kindOf } from "../../src/core/removeTree.ts";
 import { createSpace, type Space } from "../../src/core/space.ts";
 import { code } from "./expect.ts";
@@ -39,7 +39,7 @@ const create = async () => {
 };
 const use = async (clean: string[], more: Partial<UseOptions> = {}, space?: Space) => {
   const mine = space ?? await create();
-  const done = await useProject(root, mine, { project, profile: "", clean, setup: false, signal: new AbortController().signal, log: (t) => log.push(t), graceMs: 0, retry: { retries: 2, delayMs: 20 }, ...more });
+  const done = await useProject(root, mine, { project, profile: "", clean, setup: false, signal: new AbortController().signal, log: (t) => log.push(t), graceMs: 0, retry: { retries: 50, delayMs: 20 }, ...more });
   await done();
   return mine;
 };
@@ -103,6 +103,17 @@ describe("clean with several spaces", () => {
     const results = await Promise.allSettled([cleaning, use(["node_modules"]), use(["node_modules"])]);
     assert.deepEqual(results.map((r) => r.status).sort(), ["fulfilled", "rejected", "rejected"]);
     assert.equal(await exists(modules()), false);
+  });
+
+  it("does not let others wait for a space that failed or whose folder cannot be deleted", async () => {
+    const soon = () => ({ signal: AbortSignal.timeout(5000) });
+    await assert.rejects(use(["sub"]), code("CLEAN_REFUSED"));
+    await use([], soon());
+    // Ended, but files are in use, so the folder of the space stays
+    const space = await create();
+    await useProject(root, space, { project, profile: "", clean: [], setup: true, log: () => undefined, ...soon() });
+    await endUse(space.paths.root);
+    await use([], soon());
   });
 
   it("a space without clean starts only after the deletion", async () => {

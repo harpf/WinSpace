@@ -6,6 +6,7 @@ import { buildEnvironment, windowsModules, type SpacePaths, type ToolEnvironment
 import { WinSpaceError } from "./errors.ts";
 import { Guard } from "./guard.ts";
 import { killTree } from "./processes.ts";
+import { endUse } from "./projectUse.ts";
 import type { RetryOptions } from "./removeTree.ts";
 import { linkSystemModules } from "./systemModules.ts";
 import { unpack, type UnpackOptions } from "./unpack.ts";
@@ -15,6 +16,8 @@ export interface ToolSetup {
   id: string;
   /** Verified archive. Without it the tool belongs to Windows. */
   archive?: { file: string; options?: Omit<UnpackOptions, "signal"> };
+  /** Changes files of the tool right after unpacking. */
+  adapt?: (folder: string) => Promise<void>;
   /** Gets the folder of the tool, or undefined without an archive. */
   environment(folder: string | undefined, paths: SpacePaths): ToolEnvironment;
 }
@@ -100,6 +103,7 @@ export class Space {
       this.#processes.clear();
       // Last: if it ended a parent first, children that are not in the job could no longer be found
       await this.#guard?.end();
+      await endUse(this.paths.root);
       try {
         return await deleteSpace(this.#root, this.id, options);
       } catch (e) {
@@ -162,6 +166,7 @@ async function placeTools(tools: ToolSetup[], paths: SpacePaths, signal: AbortSi
     if (!tool.archive) return tool.environment(undefined, paths);
     const folder = path.join(paths.tools, tool.id);
     await unpack(tool.archive.file, folder, { ...tool.archive.options, ...(signal && { signal }) });
+    await tool.adapt?.(folder);
     return tool.environment(folder, paths);
   }));
 }

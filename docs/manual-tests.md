@@ -77,6 +77,8 @@ Preparation: install the VSIX, for remote ways [after connecting](remote.md#sett
 | ☐ | B15 | An entry in `.vscode/tasks.json` with a `problemMatcher` | Errors appear under "Problems" | [configuration.md](configuration.md#tasks) |
 | ☐ | B16 | Open [`examples/node-app`](../examples/node-app/README.md), run the task `test`; note the seconds of all steps in the log | It passes; with Defender, unpacking Node and `npm ci` can take long | [P04](problems.md#p04-start-time-with-active-defender-is-unknown) |
 | ☐ | B17 | Open [`examples/python-app`](../examples/python-app/README.md), run the task `test`; then with the Python extension of Microsoft installed, renew the space | It passes; note whether the extension finds `.venv` again and whether it keeps files in use | [configuration.md](configuration.md#tools) |
+| ☐ | B18 | Add `git: "2.56.1.windows.2"` under `tools`. In a terminal of the space `git push` to a private repository, once through HTTPS and once through SSH | Note whether Git asks for a login, uses the stored one or fails | [P41](problems.md#p41-git-in-a-space-and-the-computer) |
+| ☐ | B19 | On a computer without Git: a project with `git` and `clean` | The space starts and the folder is removed | [configuration.md](configuration.md#clean) |
 
 ## C. Command line
 
@@ -134,10 +136,11 @@ E4 and E5, for each service that you use:
 | ☐ | F8 | Virus scanner of the company instead of Defender: part A | Nothing is reported or deleted; note the seconds | [P20](problems.md#p20-programs-that-detach-themselves-survive) |
 | ☐ | F9 | `NodeMirror` and an `.npmrc` with an internal registry, with the internet blocked: `examples/node-app` | The space starts and the tests pass | [company-rules.md](company-rules.md#mirrors) |
 | ☐ | F10 | The same with `PythonMirror` and `PIP_INDEX_URL`: `examples/python-app` | The space starts and the tests pass | [company-rules.md](company-rules.md#mirrors) |
+| ☐ | F11 | `GitMirror` with the internet blocked: a project with `git`, without a lock file | The space starts | [company-rules.md](company-rules.md#mirrors) |
 
 Never switch protection off for a test on a computer that you work with.
 
 ## Not in this list
 
-Git, .NET, the debugger and the proxy settings are not built yet. They get automatic tests with their
+.NET, the debugger and the proxy settings are not built yet. They get automatic tests with their
 [work packages](work-packages.md). What still needs a person is then added here.

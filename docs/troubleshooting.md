@@ -16,6 +16,7 @@ Contents: [First steps](#first-steps) · [Messages](#messages) · [Error codes](
 | Every start takes long | Virus scanners look at each unpacked file, see [P04](problems.md#p04-start-time-with-active-defender-is-unknown). The log shows which step it is |
 | A command is not found in a terminal | It is a program of your computer. Only what `tools` lists and programs of Windows are in a space |
 | A terminal finds modules of the computer | Its name does not start with `Space`; it is a normal terminal, see [P27](problems.md#p27-normal-terminal-after-reloading) |
+| `git commit` asks who you are | Settings of your user do not reach a space, see [`tools`](configuration.md#tools) |
 | A browser closes together with the space | It was started from a terminal of the space and belongs to it |
 | `python` or `pip` misses packages after a new start | `.venv` is not under `clean` and still points to the old space, see [`tools`](configuration.md#tools) |
 | Completion or debugging uses other versions | Extensions work outside of the space, see [P07](problems.md#p07-debugger-in-a-space) |
@@ -60,10 +61,10 @@ Every error of WinSpace has a stable code. The [JSON](command-line.md#json) of t
 | `ARCHIVE_INVALID` | A download is damaged or contains forbidden names | Delete it under "Spaces and Storage" and start again. If it stays, the source has a problem |
 | `BLOCKED_BY_COMPANY` | A rule of the company forbids a module, source or version | Remove the entry or ask the contact in the message, see [rules](company-rules.md) |
 | `CHECKSUM_MISMATCH` | A download is not the file that the lock file or the publisher names, or there is no usable checksum | **Do not continue until the reason is known.** Compare with the publisher. Change the lock file only if the new file is right |
-| `CLEAN_REFUSED` | A folder under `clean` may not be deleted. Nothing was deleted | Ignore the folder in Git, or end the other space, see [`clean`](configuration.md#clean) |
+| `CLEAN_REFUSED` | A folder under `clean` may not be deleted. Nothing was deleted | Read the reason: ignore the folder in Git, install Git or list it under `tools`, or end the other space, see [`clean`](configuration.md#clean) |
 | `CONFIG_INVALID` | `winspace.yaml` or a profile has an error | Correct the marked line |
 | `DELETE_REFUSED` | A rule for safe deletion is not met. Nothing was deleted | Read the reason in the message. A folder of WinSpace may have been replaced by a link |
-| `DOWNLOAD_FAILED` | Network, proxy, disk or an address that does not answer | Check the connection and `HTTPS_PROXY`, then start again |
+| `DOWNLOAD_FAILED` | Network, proxy, disk or an address that does not answer | Check the connection and `HTTPS_PROXY`, then start again. If GitHub names its limit, wait up to an hour |
 | `FILE_EXISTS` | A profile, template or module would overwrite a file | Choose another name |
 | `LOCK_INVALID` | The lock file is damaged or from a newer version | Restore it from Git |
 | `LOCK_OUTDATED` | With `--locked`: the lock file does not fit the configuration | Start once without `--locked` and commit the file, see [CI](command-line.md#ci) |

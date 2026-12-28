@@ -72,10 +72,17 @@ export async function unpack(archive: string, target: string, options: UnpackOpt
     const failed = new AbortController();
     const stop = signal ? AbortSignal.any([signal, failed.signal]) : failed.signal;
     const worker = async () => {
-      for (const { entry, segments } of next) {
-        stop.throwIfAborted();
-        const stream = await new Promise<Readable>((resolve, reject) => zip.openReadStream(entry, (e, s) => (e ? reject(e) : resolve(s))));
-        await pipeline(stream, createWriteStream(path.join(target, ...segments), { flags: "wx" }), { signal: stop });
+      // Each worker opens the file itself: a stream that is cancelled while it waits for another
+      // one of the same reader ends in an error that nobody can catch, see P43 in docs/problems.md
+      const own = await openArchive(archive, invalid);
+      try {
+        for (const { entry, segments } of next) {
+          stop.throwIfAborted();
+          const stream = await new Promise<Readable>((resolve, reject) => own.openReadStream(entry, (e, s) => (e ? reject(e) : resolve(s))));
+          await pipeline(stream, createWriteStream(path.join(target, ...segments), { flags: "wx" }), { signal: stop });
+        }
+      } finally {
+        own.close();
       }
     };
     const results = await Promise.allSettled(Array.from({ length: Math.min(WORKERS, files.length) }, () => worker().catch((e: unknown) => {

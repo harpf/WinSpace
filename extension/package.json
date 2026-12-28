@@ -2,7 +2,7 @@
   "name": "winspace",
   "displayName": "WinSpace",
   "description": "Fresh, disposable development environments for Windows, defined in YAML. No WSL, no Docker, no admin rights.",
-  "version": "0.31.0",
+  "version": "0.32.0",
   "publisher": "harpf",
   "license": "MIT",
   "repository": {
@@ -705,7 +705,7 @@
   "scripts": {
     "check": "tsc && tsc -p src/webview",
     "lint": "eslint . --max-warnings 0",
-    "test": "node --test \"test/unit/**/*.test.ts\"",
+    "test": "node --test --test-timeout=300000 \"test/unit/**/*.test.ts\"",
     "test:tools": "node --test \"test/tools/**/*.test.ts\" && node --test \"test/machine/**/*.test.ts\"",
     "build": "node build.mjs",
     "test:integration": "node build.mjs --tests && node test/integration/launch.mjs",

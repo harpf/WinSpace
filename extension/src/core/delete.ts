@@ -80,7 +80,7 @@ export async function cleanFolders(project: string, entries: string[], git: GitI
     if (kind === "missing") continue;
     if (kind === "file") return refuse(entry, "it is a file, not a folder");
 
-    if (!git) return refuse(entry, "Git was not found, so it is unknown whether the folder belongs to the project");
+    if (!git) return refuse(entry, "Git was not found, so it is unknown whether the folder belongs to the project. Install Git or list it under \"tools\"");
     const relative = parsed.segments.join("/");
     try {
       if (await git.hasTrackedFiles(relative)) return refuse(entry, "it contains files that are tracked by Git");

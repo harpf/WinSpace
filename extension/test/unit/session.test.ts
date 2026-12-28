@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, it } from "node:test";
 import { parseConfig, type Config } from "../../src/core/config.ts";
 import { deleteAllArchives } from "../../src/core/delete.ts";
 import { HttpClient } from "../../src/core/http.ts";
-import { prepareSpace, unsupported, type Prepared } from "../../src/core/prepare.ts";
+import { prepareSpace, type Prepared } from "../../src/core/prepare.ts";
 import { CancelledError, Session, type Prepare } from "../../src/core/session.ts";
 import { createSpace } from "../../src/core/space.ts";
 import { code } from "./expect.ts";
@@ -165,13 +165,6 @@ describe("prepareSpace", () => {
     await write("version: 1\nname: x\nnope: 1\n");
     await assert.rejects(prepare(), code("CONFIG_INVALID", /line 3/));
     assert.deepEqual(await spaces(), []);
-  });
-
-  it("refuses settings that it would otherwise ignore", async () => {
-    await write(`${yaml}tools:\n  git: "2.47.1"\n`);
-    await assert.rejects(prepare(), code("NOT_SUPPORTED", /tools\.git/));
-    assert.deepEqual(unsupported(config()), []);
-    assert.deepEqual(unsupported(config(`${yaml}tools:\n  powershell: ["5.1"]\n  git: "2.47.1"\npowershell:\n  systemModules: [CimCmdlets]\n`)), ["tools.git"]);
   });
 
   it("does nothing after a cancel", async () => {

@@ -20,7 +20,7 @@
 | `projectPath.ts` | Rules for paths in the project |
 | `delete.ts` | The only place that decides what may be deleted |
 | `removeTree.ts` | Deletes a folder without following links |
-| `git.ts` | Asks Git whether a folder is ignored or tracked |
+| `git.ts` | Asks Git whether a folder is ignored or tracked: the one of the computer, otherwise the one of the space |
 | `http.ts` | Downloads over HTTPS with redirects and time limit |
 | `store.ts` | Loads archives, checks them and keeps them on disk |
 | `unpack.ts` | Unpacks ZIP files and refuses dangerous names |
@@ -47,6 +47,7 @@
 | `coverage.ts` | Adds up the coverage of several versions and writes it as Cobertura |
 | `moduleCopy.ts` | Copies the module of the project into a test space |
 | `space.ts` | Creates and ends spaces, removes leftovers |
+| `minGit.ts` | Git as a tool of a space, newest version |
 | `python.ts` | Python as a tool of a space, newest versions |
 | `node.ts` | Node as a tool of a space, versions with long-term support |
 | `tasks.ts` | Runs the command of a task and prepares its output for a terminal |
@@ -99,15 +100,16 @@ characters only, because 5.1 reads other files wrongly.
 
 ## Adding a tool
 
-Node (`node.ts`) and Python (`python.ts`) are the pattern:
+Node (`node.ts`), Python (`python.ts`) and Git (`minGit.ts`) are the pattern:
 
 1. Source and checksum go into the technical plan, section 9. Without a published SHA-256, ask the owner first.
 2. A file in `src/core/` with one function that finds address and checksum for an exact version, one that returns the folders for `PATH` and the variables, and
    one that names the newest versions.
 3. An entry in `OPTIONAL_TOOLS` in `prepare.ts`. A space without the entry in `winspace.yaml` must contain and load nothing of it (decision 27).
 4. The address in `sources.ts`, a rule for a mirror in `rules.ts` and in `policies/`.
-5. Schema: remove `x-planned`. Suggestions in `assist.ts`.
-6. Unit tests, and a test in `test/tools/` with the real download and an example in `examples/`.
+5. Schema: the entry with its description; without `x-planned` it is available. Suggestions in `assist.ts`.
+6. Unit tests, and a test in `test/tools/` with the real download, on servers where the tool is also installed: list its settings and paths, and make sure that none belongs to
+   the computer. An example in `examples/`, if the tool is the basis of a project.
 7. The documents under [documentation](#documentation).
 
 ## Documentation

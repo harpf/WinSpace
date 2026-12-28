@@ -2,8 +2,8 @@ import { spawn } from "node:child_process";
 import * as path from "node:path";
 import { GALLERY, parseConfig, parseProfile, problemAt, type Config, type ConfigProblem } from "./config.ts";
 import { WinSpaceError } from "./errors.ts";
-import type { HttpClient } from "./http.ts";
-import { GALLERY_ADDRESS, kindOfRepository, NODE_ADDRESS, POWERSHELL_ADDRESS, POWERSHELL_LTS, PYTHON_ADDRESS } from "./sources.ts";
+import type { HttpClient, Mirror } from "./http.ts";
+import { GALLERY_ADDRESS, GIT_ADDRESS, GIT_LATEST, GIT_RELEASES, kindOfRepository, NODE_ADDRESS, POWERSHELL_ADDRESS, POWERSHELL_LTS, PYTHON_ADDRESS } from "./sources.ts";
 import { compareVersions } from "./versions.ts";
 
 /** Rules that an administrator sets for a computer, see docs/company-rules.md. */
@@ -12,6 +12,7 @@ export interface Rules {
   powershellMirror?: string;
   nodeMirror?: string;
   pythonMirror?: string;
+  gitMirror?: string;
   /** Patterns such as "Company.*". Undefined: all modules are allowed. */
   allowedModules?: string[];
   blockedModules?: string[];
@@ -26,7 +27,7 @@ export interface Rules {
 }
 
 export const RULES_KEY = "SOFTWARE\\Policies\\WinSpace";
-export const RULE_NAMES = ["GalleryMirror", "PowerShellMirror", "NodeMirror", "PythonMirror", "AllowedModules", "BlockedModules", "MinimumPowerShell", "AllowModulesFromPath", "AllowedRepositories", "TemplateFolder", "ContactText"] as const;
+export const RULE_NAMES = ["GalleryMirror", "PowerShellMirror", "NodeMirror", "PythonMirror", "GitMirror", "AllowedModules", "BlockedModules", "MinimumPowerShell", "AllowModulesFromPath", "AllowedRepositories", "TemplateFolder", "ContactText"] as const;
 
 export interface RegistryValue {
   name: string;
@@ -50,9 +51,10 @@ export function parseRules(values: RegistryValue[]): Rules {
       case "GalleryMirror":
       case "PowerShellMirror":
       case "NodeMirror":
-      case "PythonMirror": {
+      case "PythonMirror":
+      case "GitMirror": {
         if (!URL.canParse(text) || new URL(text).protocol !== "https:" || /[?#]/.test(text)) throw wrong(rule, `"${text}" is not an address that begins with https://.`);
-        rules[({ GalleryMirror: "galleryMirror", PowerShellMirror: "powershellMirror", NodeMirror: "nodeMirror", PythonMirror: "pythonMirror" } as const)[rule]] = text.replace(/\/+$/, "");
+        rules[({ GalleryMirror: "galleryMirror", PowerShellMirror: "powershellMirror", NodeMirror: "nodeMirror", PythonMirror: "pythonMirror", GitMirror: "gitMirror" } as const)[rule]] = text.replace(/\/+$/, "");
         break;
       }
       case "AllowedModules":
@@ -195,6 +197,7 @@ export function describeRules(rules: Rules): string {
     rules.powershellMirror && `PowerShell 7 from ${rules.powershellMirror}`,
     rules.nodeMirror && `Node from ${rules.nodeMirror}`,
     rules.pythonMirror && `Python from ${rules.pythonMirror}`,
+    rules.gitMirror && `Git from ${rules.gitMirror}`,
     rules.allowedModules && `allowed modules: ${rules.allowedModules.join(", ")}`,
     rules.blockedModules && `blocked modules: ${rules.blockedModules.join(", ")}`,
     rules.minimumPowerShell && `PowerShell 7 from version ${rules.minimumPowerShell}`,
@@ -206,12 +209,14 @@ export function describeRules(rules: Rules): string {
   return parts.length === 0 ? "None" : parts.join("; ");
 }
 
-export function mirrorsOf({ galleryMirror, powershellMirror, nodeMirror, pythonMirror }: Rules): { from: string; to: string }[] {
+export function mirrorsOf({ galleryMirror, powershellMirror, nodeMirror, pythonMirror, gitMirror }: Rules): Mirror[] {
   return [
     ...(galleryMirror === undefined ? [] : [{ from: GALLERY_ADDRESS, to: galleryMirror }]),
     ...(powershellMirror === undefined ? [] : [{ from: POWERSHELL_ADDRESS, to: powershellMirror }, { from: POWERSHELL_LTS, to: `${powershellMirror}/lts.json` }]),
     ...(nodeMirror === undefined ? [] : [{ from: NODE_ADDRESS, to: nodeMirror }]),
     ...(pythonMirror === undefined ? [] : [{ from: PYTHON_ADDRESS, to: pythonMirror }]),
+    // A web server for files offers answers of an interface only under names with an ending
+    ...(gitMirror === undefined ? [] : [{ from: GIT_ADDRESS, to: gitMirror }, { from: GIT_RELEASES, to: gitMirror, ending: "/release.json" }, { from: GIT_LATEST, to: `${gitMirror}/latest.json` }]),
   ];
 }
 

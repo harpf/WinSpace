@@ -44,7 +44,8 @@ export function checkFolder(project: string, what: string): void {
  * page only when it starts, so a first one changes it and a second one runs the line, see P38. The
  * first one gets the line through a variable with "!": it is inserted after the first one has looked
  * for "&", quotes and "%", so all of them reach the second one unchanged. Python ignores the code
- * page if its output goes into a pipe, and has a variable of its own.
+ * page if its output goes into a pipe, and has a variable of its own. Git and its login program would
+ * wait for an answer that nobody can give, on a server even in a window that nobody sees.
  */
 export function shellCommand(line: string, cwd: string): Command {
   if (process.platform !== "win32") return { file: "/bin/sh", args: ["-c", line], cwd };
@@ -52,7 +53,8 @@ export function shellCommand(line: string, cwd: string): Command {
   const cmd = path.join(system, "cmd.exe");
   // /d: no commands from the registry. /s: only the outer quotes are removed
   return {
-    file: cmd, cwd, verbatim: true, env: { WINSPACE_COMMAND: line, PYTHONIOENCODING: "utf-8" },
+    file: cmd, cwd, verbatim: true, env: { WINSPACE_COMMAND: line },
+    defaults: { PYTHONIOENCODING: "utf-8", GIT_TERMINAL_PROMPT: "0", GCM_INTERACTIVE: "never" },
     args: ["/d", "/v:on", "/s", "/c", `""${path.join(system, "chcp.com")}" 65001 >nul & "${cmd}" /d /v:off /s /c "!WINSPACE_COMMAND!""`],
   };
 }

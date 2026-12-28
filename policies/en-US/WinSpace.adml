@@ -13,6 +13,8 @@
       <string id="NodeMirror_Help">WinSpace loads Node from this address instead of https://nodejs.org/dist, if a project uses Node. It must begin with https:// and contain the same folders and files, for example v24.24.0/node-v24.24.0-win-x64.zip and v24.24.0/SHASUMS256.txt. Packages of npm are not affected.</string>
       <string id="PythonMirror">Load Python from an internal address</string>
       <string id="PythonMirror_Help">WinSpace loads Python from this address instead of https://www.python.org/ftp/python, if a project uses Python. It must begin with https:// and contain index-windows.json, the lists that it names, and the same folders and files, for example 3.14.3/python-3.14.3-amd64.zip. Packages of pip are not affected.</string>
+      <string id="GitMirror">Load Git from an internal address</string>
+      <string id="GitMirror_Help">WinSpace loads Git from this address instead of https://github.com/git-for-windows/git/releases/download, if a project uses Git. It must begin with https:// and contain the same folders and files, for example v2.47.1.windows.1/MinGit-2.47.1-64-bit.zip, and in each folder release.json with the answer of https://api.github.com/repos/git-for-windows/git/releases/tags/v2.47.1.windows.1. Repositories that Git itself uses are not affected.</string>
       <string id="AllowedModules">Allowed PowerShell modules</string>
       <string id="AllowedModules_Help">One name per line, * stands for any characters, for example Company.*. Only these modules may be loaded, also as a dependency of others. Remember Pester if tests are used.</string>
       <string id="BlockedModules">Blocked PowerShell modules</string>
@@ -33,6 +35,7 @@
       <presentation id="PowerShellMirror"><textBox refId="PowerShellMirror"><label>Address:</label></textBox></presentation>
       <presentation id="NodeMirror"><textBox refId="NodeMirror"><label>Address:</label></textBox></presentation>
       <presentation id="PythonMirror"><textBox refId="PythonMirror"><label>Address:</label></textBox></presentation>
+      <presentation id="GitMirror"><textBox refId="GitMirror"><label>Address:</label></textBox></presentation>
       <presentation id="AllowedModules"><multiTextBox refId="AllowedModules">Modules:</multiTextBox></presentation>
       <presentation id="BlockedModules"><multiTextBox refId="BlockedModules">Modules:</multiTextBox></presentation>
       <presentation id="MinimumPowerShell"><textBox refId="MinimumPowerShell"><label>Version:</label></textBox></presentation>
