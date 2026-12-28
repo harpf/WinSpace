@@ -29,9 +29,9 @@ describe("Node", () => {
   });
 
   it("puts global packages of the space before the tool", () => {
-    const { archive, environment } = nodeSetup("x.zip", "24.1.0");
-    assert.equal(archive?.options?.root, "node-v24.1.0-win-x64");
-    assert.deepEqual(environment("tools", { home: "home" } as SpacePaths).path, [path.join("home", "npm"), "tools"]);
+    const setup = nodeSetup("x.zip", "24.1.0");
+    assert.equal(setup.archive?.options?.root, "node-v24.1.0-win-x64");
+    assert.deepEqual(setup.environment("tools", { home: "home" } as SpacePaths).path, [path.join("home", "npm"), "tools"]);
   });
 
   it("suggests the newest version of the lines with long-term support", async () => {
