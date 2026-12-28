@@ -50,6 +50,11 @@ describe("setup", () => {
     assert.equal(await fs.readFile(path.join(project, "marks.txt"), "utf8"), "abc");
     assert.ok(log.includes("  Grüße"), log.join("\n"));
     await space.dispose();
+    if (!windows) return;
+    const second = await prepare(["echo 1 %OS% %MISSING% ^& \"a&b\" 100%% hi! !OS! (x)", "(echo 2& echo \"3)\") & if exist mark.js (echo 4) else echo 5", "set X=6& call echo %^X%", "echo %WINSPACE_COMMAND:~0,6%"]);
+    await second.space.dispose();
+    const seen = log.slice(log.findIndex((l) => l.startsWith("  1 "))).filter((l) => l.startsWith("  "));
+    assert.deepEqual(seen, ["  1 Windows_NT %MISSING% & \"a&b\" 100%% hi! !OS! (x)", "  2", "  \"3)\"", "  4", "  6", "  echo %"]);
   });
 
   it("stops at the first error with command, exit code and output, and leaves no space", async () => {

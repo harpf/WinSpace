@@ -35,13 +35,21 @@ export async function runSetup(space: Space, project: string, commands: string[]
   }
 }
 
-/** Runs a line as the command prompt does. */
+/**
+ * Runs a line as the command prompt does, with the code page for UTF-8. cmd.exe looks at the code
+ * page only when it starts, so a first one changes it and a second one runs the line, see P38. The
+ * first one gets the line through a variable with "!": it is inserted after the first one has looked
+ * for "&", quotes and "%", so all of them reach the second one unchanged.
+ */
 export function shellCommand(line: string, cwd: string): Command {
   if (process.platform !== "win32") return { file: "/bin/sh", args: ["-c", line], cwd };
   const system = path.join(process.env.SystemRoot ?? "C:\\Windows", "System32");
-  // /d: no commands from the registry. /s: only the outer quotes are removed. The code page makes
-  // cmd.exe and Windows PowerShell write UTF-8. It ends with the hidden console of this command.
-  return { file: path.join(system, "cmd.exe"), args: ["/d", "/s", "/c", `"${path.join(system, "chcp.com")} 65001 >nul & ${line}"`], cwd, verbatim: true };
+  const cmd = path.join(system, "cmd.exe");
+  // /d: no commands from the registry. /s: only the outer quotes are removed
+  return {
+    file: cmd, cwd, verbatim: true, env: { WINSPACE_COMMAND: line },
+    args: ["/d", "/v:on", "/s", "/c", `""${path.join(system, "chcp.com")}" 65001 >nul & "${cmd}" /d /v:off /s /c "!WINSPACE_COMMAND!""`],
+  };
 }
 
 /** Passes on complete lines without colors. A progress display that returns to the start of its line gives one line each time. */
