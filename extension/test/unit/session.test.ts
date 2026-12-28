@@ -127,6 +127,9 @@ describe("Session", () => {
     is(s, "outdated");
     s.configChanged(config(`# only a comment\n${yaml}`));
     is(s, "ready");
+    // Tasks are read when they start
+    s.configChanged(config(`${yaml}tasks:\n  build: x\n`));
+    is(s, "ready");
     s.configChanged(undefined);
     is(s, "outdated");
     await s.stop();

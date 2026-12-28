@@ -20,6 +20,7 @@ import { activeFile, FORM, FormEditor, openAs } from "./form.ts";
 import { ModuleManager } from "./modules.ts";
 import { LoginStorage } from "./logins.ts";
 import { describeState, profileLabel, Projects, type Project, type ProjectContext } from "./projects.ts";
+import { Tasks, TASK_TYPE } from "./tasks.ts";
 import { Terminals } from "./terminals.ts";
 import { TestExplorer } from "./tests.ts";
 
@@ -38,6 +39,7 @@ export interface Api {
   modules: ModuleManager;
   form: FormEditor;
   logins: LoginStorage;
+  tasks: Tasks;
 }
 
 export function activate(context: vscode.ExtensionContext): Api | undefined {
@@ -70,6 +72,7 @@ export function activate(context: vscode.ExtensionContext): Api | undefined {
     explorer.refreshSoon();
   }));
 
+  const tasks = new Tasks(() => current);
   const modules = new ModuleManager(http, rules, (text) => log.info(text));
   const form = new FormEditor(context.extensionUri, http, modules, rules, (text) => log.info(text));
   /** The clicked entry of the view, otherwise the active profile. */
@@ -137,6 +140,10 @@ export function activate(context: vscode.ExtensionContext): Api | undefined {
     },
     create: () => createProject(shared.http, (text) => log.info(text)),
     runTests: () => explorer.runAll(),
+    runTask: async (entry) => {
+      const t = await target(entry);
+      if (t) await tasks.choose(t.project, t.profile);
+    },
     createProfile: async () => {
       const project = await current.pick();
       const name = project && (await askName("Name of the new profile, for example ps5"));
@@ -289,6 +296,7 @@ export function activate(context: vscode.ExtensionContext): Api | undefined {
       const picked = await vscode.window.showQuickPick([
         { label: "$(arrow-swap) Switch Profile", command: "switchProfile" },
         { label: "$(terminal) Open Terminal", command: "terminal" },
+        { label: "$(checklist) Run Task", command: "runTask" },
         { label: "$(beaker) Run Tests in Fresh Spaces", command: "runTests" },
         { label: "$(refresh) Renew Space", description: "Replaces it with an empty one", command: "renew" },
         { label: "$(stop-circle) End Space", command: "stop" },
@@ -302,6 +310,7 @@ export function activate(context: vscode.ExtensionContext): Api | undefined {
   context.subscriptions.push(
     log, status, terminals, current, browser, explorer, registerDiagnostics(rules),
     vscode.window.registerCustomEditorProvider(FORM, form),
+    vscode.tasks.registerTaskProvider(TASK_TYPE, tasks),
     registerAssist(http, rules, (text) => log.info(text)),
     ...Object.entries(commands).map(([name, action]) => vscode.commands.registerCommand(`winspace.${name}`, async (entry?: Entry | vscode.Uri) => {
       try {
@@ -340,7 +349,7 @@ export function activate(context: vscode.ExtensionContext): Api | undefined {
   rules.read().then((r) => log.info(`Rules of the company: ${describeRules(r)}`), (e: unknown) => log.error(String(e)));
   void current.refresh();
   // Only for the tests. Every other extension can read this, and logins are within reach of it
-  return context.extensionMode === vscode.ExtensionMode.Production ? undefined : { projects: current, browser, tests: explorer, modules, form, logins };
+  return context.extensionMode === vscode.ExtensionMode.Production ? undefined : { projects: current, browser, tests: explorer, modules, form, logins, tasks };
 }
 
 const isCompany = (entry?: Entry): boolean => entry?.kind === "template" && entry.company !== undefined;

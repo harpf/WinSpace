@@ -16,8 +16,7 @@ export interface SetupOptions {
 
 /** Runs the commands under "setup" one after the other in the project folder. The first error stops. */
 export async function runSetup(space: Space, project: string, commands: string[], { signal, log, onStep }: SetupOptions): Promise<void> {
-  // cmd.exe cannot work there. It would run the commands in the folder of Windows instead
-  if (process.platform === "win32" && /^[\\/]{2}/.test(project)) throw new WinSpaceError("SETUP_FAILED", `"setup" cannot run, because cmd.exe does not support the project folder ${project}. Connect the share to a drive letter and open the project there.`);
+  if (commands.length > 0) checkFolder(project, "\"setup\"");
   for (const [i, command] of commands.entries()) {
     const name = `Setup ${i + 1} of ${commands.length}: ${command}`;
     onStep(name);
@@ -33,6 +32,11 @@ export async function runSetup(space: Space, project: string, commands: string[]
     log(`${name}: ${((performance.now() - start) / 1000).toFixed(1)} s`);
     if (code !== 0) throw new WinSpaceError("SETUP_FAILED", `The setup command "${command}" failed with exit code ${code}.`, { details: tail.join("\n") });
   }
+}
+
+/** cmd.exe cannot work on a share. It would run the commands in the folder of Windows instead. */
+export function checkFolder(project: string, what: string): void {
+  if (process.platform === "win32" && /^[\\/]{2}/.test(project)) throw new WinSpaceError("SETUP_FAILED", `${what} cannot run, because cmd.exe does not support the project folder ${project}. Connect the share to a drive letter and open the project there.`);
 }
 
 /**

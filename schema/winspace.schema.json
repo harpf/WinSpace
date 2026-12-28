@@ -110,9 +110,8 @@
     "setup": {
       "type": "array", "items": { "$ref": "#/definitions/text" }, "description": "Commands that prepare a new space, run in order with cmd.exe in the project folder." },
     "tasks": {
-      "x-planned": true,
       "type": "object",
-      "description": "Commands offered as tasks.",
+      "description": "Commands offered as tasks in VS Code. They run in the space with cmd.exe.",
       "propertyNames": { "$ref": "#/definitions/name" },
       "additionalProperties": { "$ref": "#/definitions/text" }
     }

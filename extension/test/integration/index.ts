@@ -19,6 +19,7 @@ import { requestEnd } from "../../src/core/inventory.ts";
 import { deleteProfile, duplicateProfile, renameProfile } from "../../src/vscode/files.ts";
 import type { ModuleManager } from "../../src/vscode/modules.ts";
 import type { Project } from "../../src/vscode/projects.ts";
+import { TaskTerminal, type Tasks } from "../../src/vscode/tasks.ts";
 import type { TestExplorer } from "../../src/vscode/tests.ts";
 import { canSetRules, withRules } from "../registry.ts";
 import { runEmpty } from "./empty.ts";
@@ -95,6 +96,7 @@ export async function run(): Promise<void> {
     }
     await clean(project, step);
     await setup(project, step);
+    await tasks(project, (extension.exports as Api).tasks, step);
   }
   else {
     // Without Windows PowerShell there is no space, but a clear message
@@ -725,4 +727,111 @@ async function setup(project: Project, step: (text: string) => void): Promise<vo
   await project.renew("");
   assert.equal(now().kind, "ready");
   step("setup runs at a start, stops it after an error and can be cancelled");
+}
+
+async function tasks(project: Project, provider: Tasks, step: (text: string) => void): Promise<void> {
+  const folder = project.folder.uri.fsPath;
+  const [config, note, made] = [project.file("").fsPath, project.file("tasks").fsPath, path.join(folder, "task.txt")];
+  const before = await fs.readFile(config, "utf8");
+  const session = project.session("");
+  const now = () => session.state.kind;
+  process.env.WINSPACE_TEST_HOST = "leaked";
+  /** What a terminal of VS Code would show, and the exit code. */
+  const start = (name: string, profile?: string) => {
+    const terminal = new TaskTerminal(project, name, profile);
+    let output = "";
+    terminal.onDidWrite((text) => (output += text));
+    const ended = new Promise<number>((resolve) => terminal.onDidClose(resolve));
+    terminal.open();
+    return { terminal, ended, output: () => output };
+  };
+  const all = {
+    build: "echo Grüße %WINSPACE%& echo host %WINSPACE_TEST_HOST%& exit 3",
+    colors: "pwsh -NoProfile -Command \"$PSStyle.OutputRendering = 'Ansi'; $env:FORCE_COLOR; [char]27 + '[32mgreen'\"",
+    tools: "where node & where git & where npm",
+    wait: "powershell -NoProfile -Command \"[Console]::Out.WriteLine('pid ' + $PID); Start-Sleep 300\"",
+    file: "echo from the task>task.txt",
+  };
+  try {
+    const { prepared } = session;
+    assert.ok(prepared);
+    await fs.writeFile(config, Object.entries(all).reduce((text, [name, command]) => setEntry(text, ["tasks", name], command), before));
+    const offered = await until("tasks are offered", async () => {
+      const found = await vscode.tasks.fetchTasks({ type: "winspace" });
+      return found.length === 5 && found;
+    });
+    assert.deepEqual(offered.map((t) => [t.name, t.source]).sort(), Object.keys(all).sort().map((name) => [name, "WinSpace"]));
+    assert.equal(offered.find((t) => t.name === "build")?.group?.id, vscode.TaskGroup.Build.id);
+    await new Promise((r) => setTimeout(r, 1000));
+    assert.deepEqual([now(), session.prepared === prepared], ["ready", true], "new tasks need no new space");
+
+    // As from the menu of VS Code
+    const chosen = offered.find((t) => t.name === "file");
+    assert.ok(chosen);
+    const finished = new Promise<void>((resolve) => {
+      const listener = vscode.tasks.onDidEndTask((e) => {
+        if (e.execution.task.name !== "file") return;
+        listener.dispose();
+        resolve();
+      });
+    });
+    await vscode.tasks.executeTask(chosen);
+    await finished;
+    assert.equal(await fs.readFile(made, "utf8"), "from the task\r\n");
+    step("tasks are offered by VS Code and run in the space");
+
+    const build = start("build");
+    assert.equal(await build.ended, 3);
+    assert.ok(build.output().includes(`Grüße ${prepared.space.paths.root}\r\nhost %WINSPACE_TEST_HOST%\r\n`), build.output());
+    const colored = start("colors");
+    assert.equal(await colored.ended, 0);
+    assert.match(colored.output(), /1\r\n\x1b\[32mgreen/);
+    step("a task shows umlauts and colors, returns its exit code and sees no variables of the computer");
+
+    // Both exist on the computer of this test
+    const tools = start("tools");
+    assert.equal(await tools.ended, 1, tools.output());
+    assert.doesNotMatch(tools.output(), /\.(exe|cmd)\r/i);
+    step("a space contains no Node and no Git that nobody asked for");
+
+    for (const end of ["key", "close"] as const) {
+      const wait = start("wait");
+      const pid = await until("task runs", () => Number(/pid (\d+)/.exec(wait.output())?.[1] ?? 0) || false);
+      if (end === "key") {
+        wait.terminal.handleInput("\x03");
+        assert.equal(await wait.ended, 130);
+        assert.match(wait.output(), /Cancelled/);
+      } else wait.terminal.close();
+      await until("the program of the task ends", () => !isRunning(pid));
+    }
+    assert.equal(now(), "ready");
+    const ending = start("wait");
+    await until("task runs", () => /pid \d+/.test(ending.output()));
+    await project.stop("");
+    assert.notEqual(await ending.ended, 0);
+    step("a task can be cancelled and ends with the space");
+
+    // Starts the space if there is none, also of another profile
+    const again = start("build");
+    assert.equal(await again.ended, 3);
+    assert.match(again.output(), /Starting the space/);
+    await fs.writeFile(note, "version: 1\ntasks:\n  build: exit 5\n");
+    await until("profile is known", () => project.profiles.includes("tasks"));
+    assert.equal(await start("build", "tasks").ended, 5);
+    const missing = start("nothing");
+    assert.equal(await missing.ended, 1);
+    assert.match(missing.output(), /There is no task "nothing" in winspace\.yaml/);
+    // An entry in tasks.json
+    const own = new vscode.Task({ type: "winspace", task: "build", profile: "tasks" }, project.folder, "own", "WinSpace");
+    const resolved = provider.resolveTask(own);
+    assert.ok(resolved?.execution);
+    assert.equal(resolved.definition, own.definition);
+    step("a task starts its space and can name a profile");
+  } finally {
+    Reflect.deleteProperty(process.env, "WINSPACE_TEST_HOST");
+    await fs.rm(note, { force: true });
+    await fs.rm(made, { force: true });
+    await fs.writeFile(config, before);
+  }
+  await until("profile is gone", () => !project.profiles.includes("tasks"));
 }

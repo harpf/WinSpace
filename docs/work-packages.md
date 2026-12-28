@@ -65,7 +65,7 @@ Until then decision 2 applies; a change affects one function in `space.ts`.
 
 ## M2 Tools
 
-Done: 2.1 to 2.3. Next: 2.4.
+Done: 2.1 to 2.4. Next: 2.5.
 
 | ID | Package | Done when | After |
 | --- | --- | --- | --- |
@@ -73,9 +73,9 @@ Done: 2.1 to 2.3. Next: 2.4.
 | 2.2 | `clean` with Git checks and lock, also with several profiles (P23) | All refusal cases are tested | 1.3 |
 | 2.3 | `setup` | Output, errors and cancel work | 1.9 |
 | 2.4 | Tasks in a pseudoterminal | Host variables are not visible; colors and cancel work | 1.10 |
-| 2.5 | Node | `examples/node-app` passes | 2.2, 2.3 |
+| 2.5 | Node | `examples/node-app` passes; a space without `tools.node` contains and loads nothing of it | 2.2, 2.3 |
 | 2.6 | Python | `examples/python-app` passes with a new `.venv` | 2.1, 2.2, 2.3 |
-| 2.7 | Git | `git` works in a space without Git on the host | 2.1 |
+| 2.7 | Git | `git` works in a space without Git on the host; a space without `tools.git` contains and loads nothing of it | 2.1 |
 | 2.11 | .NET SDK, starting with .NET 10; NuGet caches in the space | Two projects use different SDK versions; nothing reaches the caches of the computer | 2.2, 2.3 |
 | 2.8 | Generator for Node and Python | Both examples can be generated | 2.5, 2.6 |
 | 2.9 | Mirrors and proxy | Start works against a local mirror only | 2.5, 2.6 |

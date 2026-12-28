@@ -48,6 +48,7 @@
 | `moduleCopy.ts` | Copies the module of the project into a test space |
 | `space.ts` | Creates and ends spaces, removes leftovers |
 | `environment.ts` | Builds the variables of a space |
+| `tasks.ts` | Runs the command of a task and prepares its output for a terminal |
 | `setup.ts` | Runs the commands under `setup` with `cmd.exe` |
 | `projectUse.ts` | `clean` at a start, and which spaces work in the same project |
 | `kept.ts` | Spaces for several calls of the command line: the process that owns one, and the calls |

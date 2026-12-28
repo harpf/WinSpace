@@ -32,6 +32,8 @@ export function details(config: Config): Map<string, { text: string; icon: strin
   }
   const { testMatrix } = powershell;
   if (testMatrix.powershell || Object.keys(testMatrix.dependencies).length > 0) lines.set("Test matrix", { text: `${combinationsOf(config).length} test runs`, icon: "beaker" });
+  const tasks = Object.keys(config.tasks);
+  if (tasks.length > 0) lines.set("Tasks", { text: tasks.join(", "), icon: "checklist" });
   for (const name of Object.keys(config.env)) lines.set(name, { text: "variable", icon: "symbol-variable" });
   return lines;
 }
