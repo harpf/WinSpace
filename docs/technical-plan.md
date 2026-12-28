@@ -104,6 +104,7 @@ outside the scope.
 | 18e | Accepted | An administrator can set rules in the registry, see [rules for companies](company-rules.md). Rules that cannot be read stop every start. | Requested by the project owner. |
 | 19 | Accepted | GitHub keeps the 5 newest builds, releases and runs of each kind and runs of the last 14 days. A weekly workflow deletes the rest. | Requested by the project owner, to save storage. |
 | 20 | Accepted | Order after M1: command line, coverage, test matrix, ending detached programs, then M2 with .NET, then the debugger. | Accepted by the project owner on 2026-12-27, after comparing the plan with a development concept. |
+| 27 | Accepted | A space contains only the tools listed in `winspace.yaml`. WinSpace never requires, adds or suggests Node, Python or Git unless the project uses them. | Requested by the project owner on 2026-12-28: Node and Git are not always needed. |
 | 26 | Accepted | Python comes as a ZIP file from python.org, Git as MinGit from GitHub. Python 3.11 is the oldest version. | Accepted by the project owner on 2026-12-28. Both have published checksums in SHA-256, see section 9. |
 | 25 | Accepted | `clean` stops the start while another space works in the project. A profile with `clean: []` can run beside others. | Direction named in P23. Deleting could destroy the work of the other space; skipping it silently would break the promise of an empty start. |
 | 24 | Accepted | `winspace start` creates a space for several calls. Only calls that name it use it. It ends on request or after 30 minutes without a call. A process in the background owns it and starts all programs. | Accepted by the project owner on 2026-12-27. Calls take about 1 s instead of 5 to 11 s. Programs started by the calls themselves could not join the guard, see P37. |
@@ -586,6 +587,7 @@ applies. All sources can be redirected to internal mirrors by a machine setting.
 | WinSpace: End Space | Closes its terminals and deletes it |
 | WinSpace: Switch Profile | Changes the active profile and shows its terminal (`Ctrl+Alt+W`) |
 | WinSpace: Open Terminal | Asks for the shell: PowerShell 5.1, 7 or `cmd` |
+| WinSpace: Run Task | Starts an entry under `tasks` in the space |
 | WinSpace: Run Tests in Fresh Spaces | All Pester tests in all versions |
 | WinSpace: Show Log | Opens the output channel |
 | WinSpace: Delete Downloaded Archives | Frees disk space |
@@ -601,7 +603,8 @@ applies. All sources can be redirected to internal mirrors by a machine setting.
 - **Terminals:** created with `strictEnv: true`, so nothing from the host is added.
   WinSpace also offers a terminal profile. In 5.1 they load the PSReadLine 2.0.0 of
   Windows, see P22 in the [problem log](problems.md). Renewing opens them again.
-- **Tasks:** provided from `tasks`, run in a pseudoterminal (decision 8). Programs
+- **Tasks:** provided from `tasks`, run in a pseudoterminal (decision 8). A change of them does not make the space outdated. The
+  output goes through a pipe, so `FORCE_COLOR` and `CLICOLOR_FORCE` ask programs for colors. Programs
   that need a real console, such as interactive menus, belong in a terminal.
 - **Test Explorer:** PowerShell version, file, test. A single test runs its file.
 - **Remote-SSH and Remote Tunnels:** the extension declares `extensionKind: ["workspace"]` and therefore

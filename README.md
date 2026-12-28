@@ -14,6 +14,7 @@ Development machines collect leftovers: globally installed tools, old modules, s
 caches. Code then works on one machine and fails on the next. WinSpace gives each project
 an environment that is defined in the repository and starts empty every time.
 
+- **Only what you need:** a space contains the tools that you list, nothing else. Node or Git are never required in it.
 - **Always clean:** every session and test run starts from an empty space.
 - **Native Windows:** no WSL, Linux, Docker or admin rights.
 - **PowerShell 5.1 and 7:** develop and test modules in both versions, independent of the

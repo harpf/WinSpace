@@ -5,7 +5,7 @@ to your repository, together with `winspace.lock`. [Profiles](#profiles) add var
 
 > **State of development.** The current extension checks everything described here. It can
 > carry out `space`, `tools.powershell`, `env`, `powershell.module`, `powershell.systemModules` and
-> `powershell.dependencies` from the PowerShell Gallery, a folder or `powershell.repositories`, `powershell.tests`, `clean` and `setup`. `tasks` are ignored for now. With
+> `powershell.dependencies` from the PowerShell Gallery, a folder or `powershell.repositories`, `powershell.tests`, `clean`, `setup` and `tasks`. With
 > any other entry (`node`, `python`, `git`) the space does not start and the message names the
 > entry. Their effects described here are planned, see the [technical plan](technical-plan.md).
 
@@ -125,6 +125,10 @@ a letter or digit.
 A space is always empty at the start. There is no setting to keep an old one.
 
 ## `tools`
+
+**Everything here is optional.** A space contains only the tools that you list. WinSpace never adds Node, Python or Git by itself and
+does not use those of the computer in a space. A PowerShell project needs neither Node nor Git. Two things on the *computer* are separate from this: the
+[command line](command-line.md#installing) runs with Node, and [`clean`](#clean) asks Git before it deletes a folder that exists.
 
 Tools of the space. What is not listed is not available, apart from what Windows itself
 brings along.
@@ -421,6 +425,39 @@ trust in VS Code.
 Named commands that appear as tasks in VS Code. They run in the space with `cmd.exe`.
 Names follow the same rule as `name`.
 
+```yaml
+version: 1
+name: my-module
+tools:
+  powershell: ["7.6.11"]
+tasks:
+  build: pwsh -NoProfile -File build/Build.ps1
+  docs: pwsh -NoProfile -Command "Get-Command -Module MyModule > docs.txt"
+```
+
+**Starting:** "WinSpace: Run Task", the menu of the status bar, a profile in the WinSpace view, or "Tasks: Run Task" of VS Code. The name `build` also belongs to
+the build tasks (Ctrl+Shift+B), `test`, `clean` and `rebuild` to their groups.
+
+- A task runs in the space of the active profile, together with the terminals. If there is no space, it starts first.
+- New and changed tasks need no new space. WinSpace reads the command at every start of the task.
+- **End:** Ctrl+C in the terminal of the task or "Tasks: Terminate Task" ends the command with everything it started.
+- **Colors:** the output does not go to a real console. WinSpace sets `FORCE_COLOR` and `CLICOLOR_FORCE`, which many programs follow. `NO_COLOR` under
+  [`env`](#env) switches this off. PowerShell 7 removes colors itself in this case; `$PSStyle.OutputRendering = 'Ansi'` in the script keeps them.
+- **No input:** programs that ask questions or show menus belong in a terminal of the space.
+- One line, UTF-8 and no project on a share without a drive letter, as for [`setup`](#setup).
+- The command line has no tasks. `winspace exec -- cmd /d /c "<command>"` does the same.
+
+For more settings of VS Code, such as a `problemMatcher` that marks errors in the editor, write an entry in `.vscode/tasks.json`. `profile` is optional:
+
+```json
+{
+  "version": "2.0.0",
+  "tasks": [
+    { "type": "winspace", "task": "build", "profile": "old", "problemMatcher": "$tsc" }
+  ]
+}
+```
+
 ## Tests with Pester
 
 The Test Explorer of VS Code lists all `*.Tests.ps1` files for each version of PowerShell in
@@ -697,6 +734,7 @@ They belong to a computer, not to a project, so a project cannot change them.
 | WinSpace: Switch Profile (`Ctrl+Alt+W`) | Makes another profile active and shows its terminal | available |
 | WinSpace: Create Profile | Creates `winspace.<name>.yaml` | available |
 | WinSpace: Save as Template, Use Template in This Project, Edit Template, View Template of the Company, Refresh Templates, Open Folder with Templates | See [templates](#templates) | available |
+| WinSpace: Run Task | Starts an entry under [`tasks`](#tasks) in the space | available |
 | WinSpace: Run Tests in Fresh Spaces | All Pester tests in all versions, see [tests](#tests-with-pester) | available |
 | WinSpace: Add PowerShell Module, Add PowerShell Module from Folder, Check for Newer Versions | See [managing modules](#managing-modules) | available |
 | WinSpace: Open Form, Open as Text | See [form or text](#form-or-text) | available |

@@ -109,11 +109,11 @@ describe("explanations", () => {
   });
 
   it("marks exactly what this version refuses", () => {
-    const all = parseConfig(`${head}tools: { powershell: ["5.1"], node: "22.1.0", python: "3.13.1", git: "2.47.1" }\npowershell:\n  repositories: { c: "https://x" }\n  dependencies:\n    A: { version: "1.0", path: x }\nclean: [a]\nsetup: [b]\n`).config;
+    const all = parseConfig(`${head}tools: { powershell: ["5.1"], node: "22.1.0", python: "3.13.1", git: "2.47.1" }\npowershell:\n  repositories: { c: "https://x" }\n  dependencies:\n    A: { version: "1.0", path: x }\nclean: [a]\nsetup: [b]\ntasks: { c: d }\n`).config;
     assert.ok(all);
     const refused = ["tools.node", "tools.python", "tools.git"];
     assert.equal(unsupported(all).length, refused.length);
     for (const path of refused) assert.match(describeEntry(path.split("."), false) ?? "", /Not available/, path);
-    for (const path of ["tools.powershell", "powershell.module", "powershell.dependencies.A.path", "powershell.repositories", "env", "clean", "setup", "space.autostart"]) assert.doesNotMatch(describeEntry(path.split("."), false) ?? "", /Not available/, path);
+    for (const path of ["tools.powershell", "powershell.module", "powershell.dependencies.A.path", "powershell.repositories", "env", "clean", "setup", "tasks", "space.autostart"]) assert.doesNotMatch(describeEntry(path.split("."), false) ?? "", /Not available/, path);
   });
 });

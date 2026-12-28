@@ -73,6 +73,8 @@ Preparation: install the VSIX, for remote ways [after connecting](remote.md#sett
 | ☐ | B11 | In a project with a large `node_modules`: enter it under [`clean`](configuration.md#clean), renew the space, note the seconds of "Cleaning the project" | The folder is gone; with Defender this can take long | [P04](problems.md#p04-start-time-with-active-defender-is-unknown) |
 | ☐ | B12 | The same project: "Developer: Reload Window" several times | The space starts each time, without "another space works in this project" | [P23](problems.md#p23-parallel-spaces-share-the-project-folder) |
 | ☐ | B13 | On Windows 11: add `setup: ["powershell -NoProfile -File x.ps1"]` with a script `x.ps1`, renew the space; then the same with `-ExecutionPolicy RemoteSigned` | Note whether the first one fails; the second one works | [configuration.md](configuration.md#setup) |
+| ☐ | B14 | Run a task with colored output from "Tasks: Run Task", once through SSH or a tunnel; end it with Ctrl+C | Colors and umlauts are right, the program ends | [configuration.md](configuration.md#tasks) |
+| ☐ | B15 | An entry in `.vscode/tasks.json` with a `problemMatcher` | Errors appear under "Problems" | [configuration.md](configuration.md#tasks) |
 
 ## C. Command line
 
@@ -133,5 +135,5 @@ Never switch protection off for a test on a computer that you work with.
 
 ## Not in this list
 
-Node, Python, Git, .NET, tasks, the debugger and the proxy settings are not built yet. They get automatic tests with their
+Node, Python, Git, .NET, the debugger and the proxy settings are not built yet. They get automatic tests with their
 [work packages](work-packages.md). What still needs a person is then added here.
