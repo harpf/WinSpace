@@ -6,6 +6,7 @@ import { buildEnvironment, windowsModules, type SpacePaths, type ToolEnvironment
 import { WinSpaceError } from "./errors.ts";
 import { Guard } from "./guard.ts";
 import { killTree } from "./processes.ts";
+import { endUse } from "./projectUse.ts";
 import type { RetryOptions } from "./removeTree.ts";
 import { linkSystemModules } from "./systemModules.ts";
 import { unpack, type UnpackOptions } from "./unpack.ts";
@@ -102,6 +103,7 @@ export class Space {
       this.#processes.clear();
       // Last: if it ended a parent first, children that are not in the job could no longer be found
       await this.#guard?.end();
+      await endUse(this.paths.root);
       try {
         return await deleteSpace(this.#root, this.id, options);
       } catch (e) {

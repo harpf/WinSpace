@@ -88,7 +88,14 @@ export async function useProject(root: string, space: Space, { project, profile,
   if (targets.length === 0) return done;
   // A project that lists Git does not need it on the computer
   const git = (await findGit()) ?? (await findGit({ PATH: gitFolder(space.paths.tools) }));
-  const removed = await cleanFolders(base, clean, git === undefined ? undefined : gitInfo(git, base), { ...retry, signal });
+  let removed: string[];
+  try {
+    removed = await cleanFolders(base, clean, git === undefined ? undefined : gitInfo(git, base), { ...retry, signal });
+  } catch (e) {
+    // Otherwise others would wait for the end of a preparation that does not go on
+    await endUse(space.paths.root);
+    throw e;
+  }
   log(removed.length > 0 ? `Removed from the project: ${removed.join(", ")}` : "Nothing to remove from the project");
   return done;
 }
@@ -143,4 +150,9 @@ export async function exclusive<T>(root: string, signal: AbortSignal, action: ()
       await new Promise((resolve) => server.close(resolve));
     }
   }
+}
+
+/** The space does not work in the project any more, even if its folder cannot be deleted yet. */
+export async function endUse(space: string): Promise<void> {
+  await fs.rm(path.join(space, FILE), { force: true, maxRetries: 5 }).catch(() => undefined);
 }

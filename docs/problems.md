@@ -58,6 +58,7 @@ and what was decided. Read it before working on the affected part.
 | [P39](#p39-private-npm-registries-with-a-login) | Private npm registries with a login | open | confirmed | 2.9 |
 | [P40](#p40-the-command-py-starts-pythons-of-the-computer) | The command `py` starts Pythons of the computer | accepted | confirmed | 2.6 |
 | [P41](#p41-git-in-a-space-and-the-computer) | Git in a space and the computer | settings solved, logins accepted | confirmed for settings | 2.7 |
+| [P42](#p42-a-failed-start-could-block-others-of-the-same-project) | A failed start could block others of the same project | solved | cause of the wait confirmed, trigger not | 2.7 |
 
 ## Open
 
@@ -231,6 +232,15 @@ the next Windows release brings PowerShell 7 as the upgrade for 5.1; versions up
 - **Limit of GitHub:** checksums come from an interface that answers 60 questions per hour for each internet address. The lock file keeps the answer, so only new versions ask.
 
 ## Solved
+
+### P42 A failed start could block others of the same project
+
+- **Seen:** the unit tests did not end on Windows Server 2022, once on 2026-12-28; GitHub stopped them after 30 minutes. They stood in the tests of `clean` with several spaces.
+- **Cause of the wait, confirmed:** a space notes that it is preparing the project, and others wait for the end of this. If removing the folders failed, the note
+  stayed until the space was deleted, and there is no time limit for this wait. A test reproduces it.
+- **Trigger, not proven:** probably a file that was in use for a moment, because the tests gave up after 40 ms. The log does not contain the reason.
+- **Effect for users:** only if a start failed and the folder of its space could not be deleted either. Other starts of the project then waited until that window was closed.
+- **Solution:** the note is removed as soon as cleaning fails and when a space ends, before its folder is deleted. Tests now have a time limit of 5 minutes, so that such an error shows its place.
 
 ### P14 5.1 needs more than 13 s for the first command
 
