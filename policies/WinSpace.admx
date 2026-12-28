@@ -20,6 +20,11 @@
       <supportedOn ref="windows:SUPPORTED_Windows_10_0" />
       <elements><text id="PowerShellMirror" valueName="PowerShellMirror" required="true" /></elements>
     </policy>
+    <policy name="NodeMirror" class="Machine" displayName="$(string.NodeMirror)" explainText="$(string.NodeMirror_Help)" key="SOFTWARE\Policies\WinSpace" presentation="$(presentation.NodeMirror)">
+      <parentCategory ref="WinSpace" />
+      <supportedOn ref="windows:SUPPORTED_Windows_10_0" />
+      <elements><text id="NodeMirror" valueName="NodeMirror" required="true" /></elements>
+    </policy>
     <policy name="AllowedModules" class="Machine" displayName="$(string.AllowedModules)" explainText="$(string.AllowedModules_Help)" key="SOFTWARE\Policies\WinSpace" presentation="$(presentation.AllowedModules)">
       <parentCategory ref="WinSpace" />
       <supportedOn ref="windows:SUPPORTED_Windows_10_0" />

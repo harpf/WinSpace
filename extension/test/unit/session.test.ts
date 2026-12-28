@@ -171,7 +171,7 @@ describe("prepareSpace", () => {
     await write(`${yaml}tools:\n  git: "2.47.1"\n`);
     await assert.rejects(prepare(), code("NOT_SUPPORTED", /tools\.git/));
     assert.deepEqual(unsupported(config()), []);
-    assert.deepEqual(unsupported(config(`${yaml}tools:\n  powershell: ["5.1"]\n  node: "24.1.0"\npowershell:\n  systemModules: [CimCmdlets]\n`)), ["tools.node"]);
+    assert.deepEqual(unsupported(config(`${yaml}tools:\n  powershell: ["5.1"]\n  python: "3.13.1"\npowershell:\n  systemModules: [CimCmdlets]\n`)), ["tools.python"]);
   });
 
   it("does nothing after a cancel", async () => {
