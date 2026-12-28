@@ -16,5 +16,5 @@ version named in `winspace.yaml` for this project only.
 | `report/`, `tests/` | The program and its tests |
 
 - **`.venv` must be under `clean`.** It points to the Python of its space and does not work after that has ended.
-- **Git on the computer** is needed here, because WinSpace asks it before removing the folder under `clean`.
+- **Git on the computer,** or `git` under `tools`, is needed here, because WinSpace asks it before removing the folder under `clean`.
 - Without VS Code: `winspace exec -- cmd /d /c python -m unittest`, see the [command line](../../docs/command-line.md).

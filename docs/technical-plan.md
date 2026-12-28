@@ -575,6 +575,9 @@ applies. All sources can be redirected to internal mirrors by [rules of a compan
   refused; a version that does not exist for Windows is answered with the newest one of its line. Packages
   belong in `.venv`; installing into the tool folder is blocked with `PIP_REQUIRE_VIRTUALENV`. `setup` and tasks set
   `PYTHONIOENCODING`, because Python ignores the code page for output into a pipe.
+- **Git:** only its folder `cmd` is in `PATH`, because `find` and `sort` of the Unix programs would replace those of Windows. After
+  unpacking, WinSpace removes the lines from `etc/gitconfig` that include the settings of a Git installed on the computer (P41). `setup` and tasks set
+  `GIT_TERMINAL_PROMPT=0` and `GCM_INTERACTIVE=never` unless `env` names them, because nobody can answer there.
 - **Node:** global packages go into the space and come first in `PATH`, so that a newer `npm` among them is used. The user's
   `.npmrc` stays outside, see P39.
 
@@ -641,7 +644,8 @@ file is written. A redirect must not lead from HTTPS to HTTP.
 - A space whose owner still runs is only deleted by that owner.
 - A `clean` entry is deleted only if it is a relative path inside the project,
   Git ignores it, and it contains no tracked files. Otherwise the start stops.
-  The same applies if the project is not a Git repository or Git is not found.
+  The same applies if the project is not a Git repository or Git is not found. Git of the computer is asked first, then
+  the one of the space.
 - The project folder itself and `.git` can never be `clean` entries. Names that Windows
   could understand differently are refused too: trailing dots or spaces, wildcards and
   short names such as `GIT~1`.

@@ -57,6 +57,7 @@ and what was decided. Read it before working on the affected part.
 | [P38](#p38-cmdexe-notices-a-new-code-page-too-late) | `cmd.exe` notices a new code page too late | solved | confirmed | 2.3 |
 | [P39](#p39-private-npm-registries-with-a-login) | Private npm registries with a login | open | confirmed | 2.9 |
 | [P40](#p40-the-command-py-starts-pythons-of-the-computer) | The command `py` starts Pythons of the computer | accepted | confirmed | 2.6 |
+| [P41](#p41-git-in-a-space-and-the-computer) | Git in a space and the computer | settings solved, logins accepted | confirmed for settings | 2.7 |
 
 ## Open
 
@@ -215,6 +216,19 @@ the next Windows release brings PowerShell 7 as the upgrade for 5.1; versions up
 - **Way around:** use `python`. It is always the one of the space or of `.venv`, and only there if the project lists Python.
 - **How sure:** `C:\Windows\py.exe` was found from a space on both servers. That it then starts a Python of the computer
   follows from how the launcher works and was not tried.
+
+### P41 Git in a space and the computer
+
+- **Settings, solved, confirmed:** the file `etc/gitconfig` of MinGit includes `C:\Program Files\Git\etc\gitconfig`, so the Git of a space used the settings of
+  an installed Git, for example `safe.directory` and `http.sslbackend`. Seen on both servers. WinSpace removes these lines after unpacking; a test compares the origin of
+  all settings.
+- **Logins, accepted, expected:** MinGit uses Git Credential Manager, which keeps logins in the credential manager of Windows. A space shares it with the
+  computer, see P09. A `git push` in a space can therefore use a login that was stored outside, and the other way round. Follows from how it works; not tried.
+- **Effects of the empty profile:** name and e-mail for commits are missing (confirmed). SSH keys in `.ssh` of the user and entries for `safe.directory` are not found
+  either (expected). If a project folder belongs to another user, Git refuses to work in it; `git config --global --add safe.directory <folder>` under `setup` helps.
+- **Git LFS** is missing in MinGit, but its settings demand it. A repository with LFS files can therefore not be cloned completely in a space. Expected; that the command
+  is missing is confirmed.
+- **Limit of GitHub:** checksums come from an interface that answers 60 questions per hour for each internet address. The lock file keeps the answer, so only new versions ask.
 
 ## Solved
 

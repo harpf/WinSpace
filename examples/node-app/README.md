@@ -16,6 +16,6 @@ A small program in TypeScript. Node does not have to be installed on the compute
 | `package-lock.json` | Written by npm: exact versions and checksums of the packages |
 | `src/` | The program and its tests |
 
-- **Git on the computer** is needed here, because WinSpace asks it before removing the folders under `clean`. Without `clean`,
+- **Git on the computer,** or `git` under `tools`, is needed here, because WinSpace asks it before removing the folders under `clean`. Without `clean`,
   it is not.
 - Without VS Code: `winspace exec -- cmd /d /c npm test`, see the [command line](../../docs/command-line.md).

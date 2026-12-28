@@ -5,6 +5,7 @@ Numbers in brackets are [work packages](docs/work-packages.md).
 
 ## Tools (M2), since 2026-12-28
 
+- **0.32.0** Git as an optional tool, rule `GitMirror`; `clean` works without Git on the computer if the project lists it (2.7).
 - **0.31.0** Python from 3.11 as an optional tool, `examples/python-app`, rule `PythonMirror` (2.6). Getting started, solving problems, this changelog.
 - **0.30.0** Node as an optional tool, `examples/node-app`, rule `NodeMirror` (2.5).
 - **0.29.0** `tasks` run in the space, from VS Code and its task menu (2.4).

@@ -57,7 +57,6 @@ it("Git works in a space without Git on the computer, and only if it is listed",
       const refused = await run(first, "git ls-remote https://github.com/harpf/this-does-not-exist.git");
       assert.notEqual(refused.code, 0);
       console.log(`::notice title=Git without a login::${refused.output.replaceAll("\n", "%0A")}`);
-      console.log(`::notice title=Git and ssh::${(await run(first, "git -c core.sshCommand= ls-remote ssh://git@localhost:1/x.git")).output.replaceAll("\n", "%0A")}`);
       console.log(`::notice title=Git lock::${(await fs.readFile(path.join(project, "winspace.lock"), "utf8")).replaceAll("\n", "%0A")}`);
     } finally {
       await first.space.dispose({ retries: 20, delayMs: 100 });

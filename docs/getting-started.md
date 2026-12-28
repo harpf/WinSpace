@@ -60,7 +60,7 @@ WinSpace does not propose files for Node and Python yet, so start from an exampl
 
 Copy `winspace.yaml` into your project, change `name` and the versions, and delete a copied `winspace.lock`; WinSpace writes a new one. Folders
 with packages, `node_modules` or `.venv`, belong under [`clean`](configuration.md#clean) and in `.gitignore`. For `clean`, the project must be a Git
-repository and Git must be installed on the computer.
+repository, and Git must be installed on the computer or listed under `tools`.
 
 ## Share the project
 

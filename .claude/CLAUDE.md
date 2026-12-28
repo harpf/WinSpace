@@ -7,15 +7,14 @@ project creates a fresh space from it.
 ## Status
 
 `extension/` holds the new extension. It checks `winspace.yaml`, creates a space with
-PowerShell 5.1, 7, modules from the Gallery, a folder or other repositories, Node and Python for each profile, opens terminals in
+PowerShell 5.1, 7, modules from the Gallery, a folder or other repositories, Node, Python and Git for each profile, opens terminals in
 it and runs Pester tests in spaces of their own. A generator proposes `winspace.yaml` for
-PowerShell projects. Valid settings that are not built yet stop
-the start with `NOT_SUPPORTED`; remove them from `unsupported` in `prepare.ts` when they are
-built. The command line `winspace` (`src/cli/`) offers `check`, `test`, `run` and `exec` without VS Code,
+PowerShell projects. All settings
+are built; a tool with `x-planned` in the schema would stop the start with `NOT_SUPPORTED`. The command line `winspace` (`src/cli/`) offers `check`, `test`, `run` and `exec` without VS Code,
 and `start`, `list` and `end` for a space that serves several calls.
 `examples/` holds sample projects.
 
-Done: 0.1 to 0.3, 1.1 to 1.37, 2.1 to 2.6. Next: 2.7.
+Done: 0.1 to 0.3, 1.1 to 1.37, 2.1 to 2.7. Next: 2.11.
 Open: 0.4, a manual test by the project owner, see
 `docs/manual-tests.md`, part A. Its result can change decision 2, so tools are
 unpacked only in `placeTools` in `space.ts`. Work on packages one at a time and in order.
@@ -77,8 +76,8 @@ changed decisions there. In short:
 - Logins (`logins.ts`) are sent only to the host of their address and never written anywhere but the
   secret storage. `activate` returns its `Api` only outside of production, because every extension
   can read it.
-- Entries that are not built yet have `x-planned` in the schema. Remove it together with the
-  entry in `unsupported`.
+- Tools that are not built yet have `x-planned` in the schema; `unsupported` in `prepare.ts` reads it from there.
+- Tools must not read settings of the computer. Check this with the real tool on Windows, see P41.
 - `Install-Module` and similar commands are blocked through the lookup of commands in
   `Enter-Space.ps1`. `Install-SpaceModule` only asks; the extension loads the module.
 - Text is the default view of `winspace.yaml`, the form is an option. Both must always work.

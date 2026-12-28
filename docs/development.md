@@ -100,15 +100,16 @@ characters only, because 5.1 reads other files wrongly.
 
 ## Adding a tool
 
-Node (`node.ts`) and Python (`python.ts`) are the pattern:
+Node (`node.ts`), Python (`python.ts`) and Git (`minGit.ts`) are the pattern:
 
 1. Source and checksum go into the technical plan, section 9. Without a published SHA-256, ask the owner first.
 2. A file in `src/core/` with one function that finds address and checksum for an exact version, one that returns the folders for `PATH` and the variables, and
    one that names the newest versions.
 3. An entry in `OPTIONAL_TOOLS` in `prepare.ts`. A space without the entry in `winspace.yaml` must contain and load nothing of it (decision 27).
 4. The address in `sources.ts`, a rule for a mirror in `rules.ts` and in `policies/`.
-5. Schema: remove `x-planned`. Suggestions in `assist.ts`.
-6. Unit tests, and a test in `test/tools/` with the real download and an example in `examples/`.
+5. Schema: the entry with its description; without `x-planned` it is available. Suggestions in `assist.ts`.
+6. Unit tests, and a test in `test/tools/` with the real download, on servers where the tool is also installed: list its settings and paths, and make sure that none belongs to
+   the computer. An example in `examples/`, if the tool is the basis of a project.
 7. The documents under [documentation](#documentation).
 
 ## Documentation

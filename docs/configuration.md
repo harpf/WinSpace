@@ -3,9 +3,8 @@
 A project is configured by one file: `winspace.yaml` in the project folder. Commit it
 to your repository, together with `winspace.lock`. [Profiles](#profiles) add variants of it.
 
-> **State of development.** WinSpace carries out everything described here, except for `tools.git` and the setting
-> `winspace.mirrors`. With `tools.git` the space does not start and the message names the entry. New to WinSpace? Begin with
-> [Getting started](getting-started.md).
+> **State of development.** WinSpace carries out everything described here, except for the setting `winspace.mirrors`. New to WinSpace?
+> Begin with [Getting started](getting-started.md).
 
 - [Smallest file](#smallest-file) · [Complete example](#complete-example)
 - [Creating the file](#creating-the-file) · [Basic rules](#basic-rules)
@@ -46,7 +45,7 @@ name: my-project
 
 ## Complete example
 
-It shows every entry once. Real files are much shorter, and `git` is [not supported yet](#tools).
+It shows every entry once. Real files are much shorter.
 
 ```yaml
 version: 1
@@ -128,7 +127,8 @@ A space is always empty at the start. There is no setting to keep an old one.
 
 **Everything here is optional.** A space contains only the tools that you list. WinSpace never adds Node, Python or Git by itself and
 does not use those of the computer in a space. A PowerShell project needs neither Node nor Git. Two things on the *computer* are separate from this: the
-[command line](command-line.md#installing) runs with Node, and [`clean`](#clean) asks Git before it deletes a folder that exists.
+[command line](command-line.md#installing) runs with Node, and [`clean`](#clean) asks Git before it deletes a folder that exists; without Git on the
+computer it takes the one under `tools`.
 
 Tools of the space. What is not listed is not available, apart from what Windows itself
 brings along.
@@ -142,7 +142,6 @@ brings along.
 
 - Windows PowerShell 5.1 belongs to Windows. Its exact version cannot be chosen.
 - Tests run in every listed version of PowerShell.
-- `git` follows in milestone M2.
 - **Node** brings `npm`, `npx` and `corepack`. It is loaded only if `node` is listed, as a ZIP file from nodejs.org with its published checksum. Test runs
   with Pester do not load it.
   - `npm install --global` puts packages into the space. They end with it, so list them under [`setup`](#setup) if they are always needed.
@@ -162,6 +161,16 @@ brings along.
     [P40](problems.md#p40-the-command-py-starts-pythons-of-the-computer).
   - Python 3.12.11 and later of this line, for example, do not exist for Windows. The message then names the newest version that does.
   - A complete example is in [`examples/python-app`](../examples/python-app/README.md).
+- **Git** is loaded only if `git` is listed, as MinGit from the [releases of Git for Windows](https://github.com/git-for-windows/git/releases) with its published
+  checksum. Most projects do not need it: the source control view of VS Code uses the Git of the computer. List it if commands under `setup`, tasks or
+  scripts call `git`, or if the computer has no Git and you use [`clean`](#clean). Test runs with Pester do not load it.
+  - `"2.47.1"` means the first release for Windows, `2.47.1.windows.1`. Name later ones completely, for example `"2.56.1.windows.2"`.
+  - **Settings of the computer and of your user do not reach the space,** so `git commit` does not know your name there. Set it for the project with
+    `git config user.name "..."` and `git config user.email "..."`, or commit in VS Code. Other settings can be made under `setup` with `git config --global`; they end with the space.
+  - `setup` and tasks never ask for a login; a command that needs one fails. In terminals Git may ask.
+  - **Logins are shared:** Git keeps them in the credential manager of Windows, like the Git of the computer. See
+    [P41](problems.md#p41-git-in-a-space-and-the-computer).
+  - Git LFS is not part of MinGit. Only the command `git` is added; Unix programs such as `ls` or `bash` are not.
 
 ## `powershell`
 
