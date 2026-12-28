@@ -206,6 +206,7 @@ export interface Sources {
   nodeVersions: () => Promise<string[]>;
   /** Newest version of the newest lines. */
   pythonVersions: () => Promise<string[]>;
+  gitVersions: () => Promise<string[]>;
   moduleVersions: (name: string) => Promise<string[]>;
   searchModules: (text: string) => Promise<{ name: string; version: string; description: string }[]>;
   /** Manifests of the project. */
@@ -285,6 +286,7 @@ async function values(place: Place, text: string, line: number, base: string | u
   }
   if (key === "tools.node") return list(await sources.nodeVersions(), () => "long-term support", true);
   if (key === "tools.python") return list(await sources.pythonVersions(), (i) => (i === 0 ? "newest" : ""), true);
+  if (key === "tools.git") return list(await sources.gitVersions(), () => "newest", true);
   if (path[0] === "powershell" && path[1] === "dependencies" && path[2] !== undefined && !item) {
     if (path.length === 3 || path[3] === "version") return isInternal(text, line, path.slice(0, 3)) ? [] : list(await sources.moduleVersions(path[2]), (i) => (i === 0 ? "newest" : ""), true);
     if (path[3] === "repository") return list(["PSGallery", ...new Set([...keysOf(base ?? "", ["powershell", "repositories"]), ...keysOf(text, ["powershell", "repositories"])])]);

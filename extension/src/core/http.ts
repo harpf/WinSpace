@@ -16,6 +16,14 @@ export interface HttpResponse {
   size: number | undefined;
 }
 
+/** Address that replaces another one. */
+export interface Mirror {
+  from: string;
+  to: string;
+  /** Added to everything below "to". */
+  ending?: string;
+}
+
 /** Value of the header "Authorization" for an address. Undefined: none. */
 export type Authorize = (url: URL) => string | undefined;
 
@@ -38,7 +46,7 @@ export class HttpClient {
   readonly #allowHttp: Set<string>;
   readonly #idleTimeoutMs: number;
   /** Addresses that a company replaces. There is no way back to the original one. */
-  mirrors: { from: string; to: string }[] = [];
+  mirrors: Mirror[] = [];
   /** Addresses that a company does not allow, with the message for the user. */
   forbidden: { address: string; message: string }[] = [];
 
@@ -94,7 +102,7 @@ export class HttpClient {
 
   #replace(address: string, from: "from" | "to", to: "from" | "to"): string {
     const mirror = this.mirrors.find((m) => address === m[from] || (address.startsWith(m[from]) && /^[/?]/.test(address.slice(m[from].length))));
-    return mirror ? mirror[to] + address.slice(mirror[from].length) : address;
+    return mirror ? mirror[to] + address.slice(mirror[from].length) + (to === "to" ? mirror.ending ?? "" : "") : address;
   }
 
   #check(address: string, origin: string): URL {

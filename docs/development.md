@@ -20,7 +20,7 @@
 | `projectPath.ts` | Rules for paths in the project |
 | `delete.ts` | The only place that decides what may be deleted |
 | `removeTree.ts` | Deletes a folder without following links |
-| `git.ts` | Asks Git whether a folder is ignored or tracked |
+| `git.ts` | Asks Git whether a folder is ignored or tracked: the one of the computer, otherwise the one of the space |
 | `http.ts` | Downloads over HTTPS with redirects and time limit |
 | `store.ts` | Loads archives, checks them and keeps them on disk |
 | `unpack.ts` | Unpacks ZIP files and refuses dangerous names |
@@ -47,6 +47,7 @@
 | `coverage.ts` | Adds up the coverage of several versions and writes it as Cobertura |
 | `moduleCopy.ts` | Copies the module of the project into a test space |
 | `space.ts` | Creates and ends spaces, removes leftovers |
+| `minGit.ts` | Git as a tool of a space, newest version |
 | `python.ts` | Python as a tool of a space, newest versions |
 | `node.ts` | Node as a tool of a space, versions with long-term support |
 | `tasks.ts` | Runs the command of a task and prepares its output for a terminal |

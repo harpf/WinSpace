@@ -1,5 +1,6 @@
 import * as fs from "node:fs/promises";
 import * as path from "node:path";
+import schema from "../../../schema/winspace.schema.json" with { type: "json" };
 import type { Config } from "./config.ts";
 import { WinSpaceError } from "./errors.ts";
 import type { HttpClient } from "./http.ts";
@@ -8,6 +9,7 @@ import { applyCombination, combinationsOf } from "./matrix.ts";
 import { copyModule } from "./moduleCopy.ts";
 import { REQUEST_FOLDER } from "./moduleRequests.ts";
 import { checkModules, installModules } from "./modules.ts";
+import { gitSetup, resolveGit } from "./minGit.ts";
 import { nodeSetup, resolveNode } from "./node.ts";
 import { powerShellSetup, resolvePowerShell, shellsOf, type ScriptFolder, type Shell } from "./powershell.ts";
 import { loadConfig, profileFile } from "./profiles.ts";
@@ -59,14 +61,12 @@ export async function readConfig(project: string, profile: string): Promise<Conf
 const OPTIONAL_TOOLS = [
   { id: "node", name: "Node", resolve: resolveNode, setup: nodeSetup },
   { id: "python", name: "Python", resolve: resolvePython, setup: pythonSetup },
+  { id: "git", name: "Git", resolve: resolveGit, setup: gitSetup },
 ] as const;
 
-/** Settings that are valid, but that this version cannot carry out. Ignoring them would mislead. */
-export function unsupported(config: Config): string[] {
-  const { tools } = config;
-  return [
-    ...(["git"] as const).filter((t) => tools[t] !== undefined).map((t) => `tools.${t}`),
-  ];
+/** Tools that the schema knows, but that this version cannot carry out. Ignoring them would mislead. */
+export function unsupported({ tools }: Config, entries: Record<string, object> = schema.properties.tools.properties): string[] {
+  return Object.keys(tools).filter((t) => "x-planned" in (entries[t] ?? {})).map((t) => `tools.${t}`);
 }
 
 /** Carries out all steps from winspace.yaml to a usable space. Nothing stays behind after an error. */

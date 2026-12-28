@@ -30,7 +30,7 @@
         },
         "node": { "$ref": "#/definitions/toolVersion", "description": "Exact version of Node.js. Only for projects that need it." },
         "python": { "$ref": "#/definitions/toolVersion", "description": "Exact version of Python, from 3.11. Only for projects that need it." },
-        "git": { "description": "Exact version of Git.", "x-planned": true, "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+(\\.windows\\.\\d+)?$", "x-expected": "an exact version such as \"2.47.1\"" }
+        "git": { "description": "Exact version of Git for Windows. Only for projects that need it in the space.", "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+(\\.windows\\.\\d+)?$", "x-expected": "an exact version such as \"2.47.1\"" }
       }
     },
     "powershell": {

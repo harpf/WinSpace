@@ -9,6 +9,7 @@ const sources: Sources = {
   powershellVersions: () => Promise.resolve(["7.6.11"]),
   nodeVersions: () => Promise.resolve(["24.24.0", "22.30.0"]),
   pythonVersions: () => Promise.resolve(["3.14.3", "3.13.9"]),
+  gitVersions: () => Promise.resolve(["2.56.1.windows.2"]),
   moduleVersions: (name) => {
     asked.push(name);
     return Promise.resolve(name === "Pester" ? ["6.3.0", "6.2.0"] : []);
@@ -105,6 +106,7 @@ describe("explanations", () => {
     assert.match(await text("tools:\n  no|de: \"24.1.0\""), /Only for projects that need it[^]*24\.24\.0/);
     assert.deepEqual(await labels("tools:\n  node: |"), ["24.24.0", "22.30.0"]);
     assert.deepEqual(await labels("tools:\n  python: |"), ["3.14.3", "3.13.9"]);
+    assert.deepEqual(await labels("tools:\n  git: |"), ["2.56.1.windows.2"]);
     assert.match(await text("tools:\n  pyt|hon: \"3.14.0\""), /\*\*3\.14\.3\*\*, \*\*3\.13\.9/);
     asked.length = 0;
     assert.equal(await text("powershell:\n  dependencies:\n    Sec|ret: { version: \"1.0\", repository: company }"), "");
@@ -117,9 +119,8 @@ describe("explanations", () => {
   it("marks exactly what this version refuses", () => {
     const all = parseConfig(`${head}tools: { powershell: ["5.1"], node: "22.1.0", python: "3.13.1", git: "2.47.1" }\npowershell:\n  repositories: { c: "https://x" }\n  dependencies:\n    A: { version: "1.0", path: x }\nclean: [a]\nsetup: [b]\ntasks: { c: d }\n`).config;
     assert.ok(all);
-    const refused = ["tools.git"];
-    assert.equal(unsupported(all).length, refused.length);
-    for (const path of refused) assert.match(describeEntry(path.split("."), false) ?? "", /Not available/, path);
-    for (const path of ["tools.powershell", "tools.node", "tools.python", "powershell.module", "powershell.dependencies.A.path", "powershell.repositories", "env", "clean", "setup", "tasks", "space.autostart"]) assert.doesNotMatch(describeEntry(path.split("."), false) ?? "", /Not available/, path);
+    assert.deepEqual(unsupported(all), []);
+    assert.deepEqual(unsupported(all, { node: {}, git: { "x-planned": true } }), ["tools.git"]);
+    for (const path of ["tools.powershell", "tools.node", "tools.python", "tools.git", "powershell.module", "powershell.dependencies.A.path", "powershell.repositories", "env", "clean", "setup", "tasks", "space.autostart"]) assert.doesNotMatch(describeEntry(path.split("."), false) ?? "", /Not available/, path);
   });
 });

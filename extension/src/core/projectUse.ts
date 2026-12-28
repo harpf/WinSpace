@@ -5,6 +5,7 @@ import * as path from "node:path";
 import { cleanFolders, isRunning, isSpaceName, realSubfolder } from "./delete.ts";
 import { WinSpaceError } from "./errors.ts";
 import { findGit, gitInfo } from "./git.ts";
+import { gitFolder } from "./minGit.ts";
 import { parseCleanPath } from "./projectPath.ts";
 import type { RetryOptions } from "./removeTree.ts";
 import type { Space } from "./space.ts";
@@ -85,7 +86,8 @@ export async function useProject(root: string, space: Space, { project, profile,
   }
   const done = () => write("using");
   if (targets.length === 0) return done;
-  const git = await findGit();
+  // A project that lists Git does not need it on the computer
+  const git = (await findGit()) ?? (await findGit({ PATH: gitFolder(space.paths.tools) }));
   const removed = await cleanFolders(base, clean, git === undefined ? undefined : gitInfo(git, base), { ...retry, signal });
   log(removed.length > 0 ? `Removed from the project: ${removed.join(", ")}` : "Nothing to remove from the project");
   return done;

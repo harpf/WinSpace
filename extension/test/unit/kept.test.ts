@@ -97,9 +97,9 @@ describe("a kept space", () => {
   });
 
   it("says why a start failed, and leaves nothing behind when cancelled", async () => {
-    await fs.writeFile(path.join(project, "winspace.yaml"), "version: 1\nname: x\ntools:\n  git: \"2.47.1\"\n");
+    await fs.writeFile(path.join(project, "winspace.yaml"), "version: 1\nname: x\nsetup: [exit 3]\n");
     const failed = await call(["start", "--json"]);
-    assert.deepEqual([failed.code, (JSON.parse(failed.out) as { error: { code: string } }).error.code], [FAILED, "NOT_SUPPORTED"]);
+    assert.deepEqual([failed.code, (JSON.parse(failed.out) as { error: { code: string } }).error.code], [FAILED, "SETUP_FAILED"]);
     await fs.writeFile(path.join(project, "winspace.yaml"), "version: 1\nname: x\n");
     const control = new AbortController();
     const start = call(["start"], { signal: control.signal });
