@@ -15,7 +15,7 @@ built. The command line `winspace` (`src/cli/`) offers `check`, `test`, `run` an
 and `start`, `list` and `end` for a space that serves several calls.
 `examples/` holds sample projects.
 
-Done: 0.1 to 0.3, 1.1 to 1.37, 2.1 and 2.2. Next: 2.3.
+Done: 0.1 to 0.3, 1.1 to 1.37, 2.1 to 2.3. Next: 2.4.
 Open: 0.4, a manual test by the project owner, see
 `docs/manual-tests.md`, part A. Its result can change decision 2, so tools are
 unpacked only in `placeTools` in `space.ts`. Work on packages one at a time and in order.
@@ -88,6 +88,7 @@ changed decisions there. In short:
 - Every space has a guard (`guard.ts`, `Guard.ps1`), a hidden 5.1 with a job object. Processes of a space start only through
   `run` or as a terminal and are added with `space.track`. A guard that does not start never stops a space.
 - A kept space (`kept.ts`) is used only by calls that name it. Its keeper starts all programs itself, see P37. Tests never use it.
+- Commands under `setup` run through `runSetup` in `setup.ts`, one line each. `shellCommand` is the only place that starts `cmd.exe` for them.
 - `clean` runs only through `projectUse.ts` and never while another space works in the project (P23). Test runs do not clean.
 - A window never ends processes or deletes spaces of another running window.
 - Rules of a company (`rules.ts`) hold for every way to load something. New sources need an

@@ -108,7 +108,7 @@
       "additionalProperties": { "type": "string" }
     },
     "setup": {
-      "x-planned": true, "type": "array", "items": { "$ref": "#/definitions/text" }, "description": "Commands that prepare a new space, run in order." },
+      "type": "array", "items": { "$ref": "#/definitions/text" }, "description": "Commands that prepare a new space, run in order with cmd.exe in the project folder." },
     "tasks": {
       "x-planned": true,
       "type": "object",

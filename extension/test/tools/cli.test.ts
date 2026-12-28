@@ -146,6 +146,23 @@ it("the command line works as a folder of its own with the example", { skip: pro
     assert.equal(call(cleaning).code, 0);
     assert.equal(await there(), false);
 
+    // "setup" in both versions of PowerShell, with the modules of the space
+    const find = (shell: string) => `${shell} -NoProfile -Command "'M' + [char]0xFC + 'nchen ' + (Get-Module -ListAvailable Pester).Version"`;
+    await fs.writeFile(path.join(project, "winspace.setup.yaml"), `version: 1\nsetup: ${JSON.stringify([find("powershell"), find("pwsh"), "echo %WINSPACE%>setup.txt"])}\n`);
+    const ready = call(["exec", "--profile", "setup", "--", "cmd", "/d", "/c", "type setup.txt & echo %WINSPACE%"]);
+    assert.equal(ready.code, 0, ready.err);
+    assert.equal(ready.err.split(/\r?\n/).filter((l) => l === "  München 6.3.0").length, 2, ready.err);
+    const [first2, second2] = ready.out.split(/\r?\n/);
+    assert.equal(first2?.trim(), second2?.trim(), "setup and the call share the space");
+    await fs.writeFile(path.join(project, "winspace.setup.yaml"), "version: 1\nsetup: [\"echo why it fails& exit 6\"]\n");
+    for (const args of [["exec", "--profile", "setup", "--quiet", "--", "cmd"], ["start", "--profile", "setup", "--quiet"]]) {
+      const failed = call(args);
+      assert.deepEqual([failed.code, failed.err.trim().split(/\r?\n/)], [125, ["why it fails", "SETUP_FAILED: The setup command \"echo why it fails& exit 6\" failed with exit code 6."]]);
+    }
+    const failure = JSON.parse(call(["start", "--profile", "setup", "--quiet", "--json"]).out) as { error: { code: string; details: string } };
+    assert.deepEqual([failure.error.code, failure.error.details], ["SETUP_FAILED", "why it fails"]);
+    assert.equal(call(["test", "--profile", "setup", "--quiet", "--powershell", "5.1"]).code, 0, "tests need no setup");
+
     // A program that detaches itself ends with the call
     const detached = call(["run", "--quiet", "-c", "(Start-Process ping.exe -ArgumentList '-n 300 127.0.0.1' -WindowStyle Hidden -PassThru).Id"]);
     assert.equal(detached.code, 0);

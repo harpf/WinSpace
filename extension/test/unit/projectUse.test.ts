@@ -39,7 +39,8 @@ const create = async () => {
 };
 const use = async (clean: string[], more: Partial<UseOptions> = {}, space?: Space) => {
   const mine = space ?? await create();
-  await useProject(root, mine, { project, profile: "", clean, signal: new AbortController().signal, log: (t) => log.push(t), graceMs: 0, retry: { retries: 2, delayMs: 20 }, ...more });
+  const done = await useProject(root, mine, { project, profile: "", clean, setup: false, signal: new AbortController().signal, log: (t) => log.push(t), graceMs: 0, retry: { retries: 2, delayMs: 20 }, ...more });
+  await done();
   return mine;
 };
 
@@ -112,6 +113,18 @@ describe("clean with several spaces", () => {
     await use([], {}, two);
     assert.equal(await exists(modules()), false);
     await cleaning;
+  });
+
+  it("a space beside another one waits until its setup has ended", async () => {
+    const options = { project, profile: "", clean: [], setup: true, signal: new AbortController().signal, log: (t: string) => log.push(t), graceMs: 0 };
+    const done = await useProject(root, await create(), options);
+    let ready = false;
+    const beside = use([]).then(() => (ready = true));
+    await new Promise((r) => setTimeout(r, 500));
+    assert.equal(ready, false);
+    await done();
+    await beside;
+    await assert.rejects(use(["node_modules"], { setup: true }), code("CLEAN_REFUSED", /"clean: \[\]" and "setup: \[\]"/));
   });
 
   it("can be cancelled while it deletes, and leaves the rest of the project alone", async () => {

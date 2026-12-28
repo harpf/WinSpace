@@ -165,8 +165,8 @@ describe("prepareSpace", () => {
   });
 
   it("refuses settings that it would otherwise ignore", async () => {
-    await write(`${yaml}setup:\n  - npm ci\n`);
-    await assert.rejects(prepare(), code("NOT_SUPPORTED", /setup/));
+    await write(`${yaml}tools:\n  git: "2.47.1"\n`);
+    await assert.rejects(prepare(), code("NOT_SUPPORTED", /tools\.git/));
     assert.deepEqual(unsupported(config()), []);
     assert.deepEqual(unsupported(config(`${yaml}tools:\n  powershell: ["5.1"]\n  node: "24.1.0"\npowershell:\n  systemModules: [CimCmdlets]\n`)), ["tools.node"]);
   });

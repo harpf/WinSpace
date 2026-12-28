@@ -324,6 +324,13 @@ function checkRules(raw: RawConfig, report: Report): void {
     if ("reason" in r) report(["clean", i], `"${value}" cannot be cleaned: it ${r.reason}.`);
   });
 
+  // cmd.exe would silently leave out everything after the first line
+  const oneLine = (path: Path, command: string) => {
+    if (/[\r\n]/.test(command.trim())) report(path, "A command must be on one line. Use several entries, \"&&\", or a script.");
+  };
+  raw.setup?.forEach((command, i) => oneLine(["setup", i], command));
+  for (const [name, command] of Object.entries(raw.tasks ?? {})) oneLine(["tasks", name], command);
+
   const repositories = Object.keys(ps?.repositories ?? {});
   uniqueNames(repositories, ["powershell", "repositories"], report);
   for (const r of repositories) {
@@ -413,7 +420,7 @@ function toConfig(raw: RawConfig): Config {
     },
     clean: raw.clean ?? [],
     env: raw.env ?? {},
-    setup: raw.setup ?? [],
+    setup: (raw.setup ?? []).map((command) => command.trim()),
     tasks: raw.tasks ?? {},
   };
 }

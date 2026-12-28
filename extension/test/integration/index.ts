@@ -94,6 +94,7 @@ export async function run(): Promise<void> {
       await shares(project, modules, step);
     }
     await clean(project, step);
+    await setup(project, step);
   }
   else {
     // Without Windows PowerShell there is no space, but a clear message
@@ -688,4 +689,40 @@ async function clean(project: Project, step: (text: string) => void): Promise<vo
   await project.renew("");
   assert.equal(project.session("").state.kind, "ready");
   step("folders under clean are removed at each start, but not from another space");
+}
+
+async function setup(project: Project, step: (text: string) => void): Promise<void> {
+  const folder = project.folder.uri.fsPath;
+  const [config, made] = [project.file("").fsPath, path.join(folder, "made by setup.txt")];
+  const before = await fs.readFile(config, "utf8");
+  const session = project.session("");
+  const now = () => session.state;
+  try {
+    await fs.writeFile(config, setEntry(before, ["setup"], ["echo Grüße>\"made by setup.txt\"", "powershell -NoProfile -Command \"[IO.File]::AppendAllText('made by setup.txt', $env:WINSPACE)\""]));
+    await project.renew("");
+    assert.equal(now().kind, "ready");
+    assert.equal(await fs.readFile(made, "utf8"), `Grüße\r\n${session.prepared?.space.paths.root ?? ""}`);
+
+    await fs.writeFile(config, setEntry(before, ["setup"], ["exit 4"]));
+    await project.renew("");
+    const state = now();
+    assert.ok(state.kind === "failed", state.kind);
+    assert.equal(state.error.message, "The setup command \"exit 4\" failed with exit code 4.");
+
+    await fs.writeFile(config, setEntry(before, ["setup"], ["ping -n 300 127.0.0.1"]));
+    const starting = project.renew("");
+    await until("the state names the command", () => {
+      const current = now();
+      return current.kind === "creating" && current.step.startsWith("Setup 1 of 1: ping");
+    });
+    await project.stop("");
+    await starting;
+    assert.equal(now().kind, "none");
+  } finally {
+    await fs.writeFile(config, before);
+    await fs.rm(made, { force: true });
+  }
+  await project.renew("");
+  assert.equal(now().kind, "ready");
+  step("setup runs at a start, stops it after an error and can be cancelled");
 }

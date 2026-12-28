@@ -54,6 +54,7 @@ and what was decided. Read it before working on the affected part.
 | [P37](#p37-the-guard-cannot-take-processes-of-another-program) | The guard cannot take processes of another program | accepted | confirmed | 1.35 |
 | [P08](#p08-no-published-checksum-for-some-downloads) | No published checksum for some downloads | solved except for modules | confirmed | 2.1 |
 | [P23](#p23-parallel-spaces-share-the-project-folder) | Parallel spaces share the project folder | solved for `clean` | confirmed | 2.2 |
+| [P38](#p38-cmdexe-notices-a-new-code-page-too-late) | `cmd.exe` notices a new code page too late | solved | confirmed | 2.3 |
 
 ## Open
 
@@ -415,4 +416,15 @@ the next Windows release brings PowerShell 7 as the upgrade for 5.1; versions up
 - **What this means:** in a project with `clean`, `winspace run` does not work while VS Code has a space there, except with
   such a profile.
 - **Not seen by WinSpace:** programs outside of a space, spaces of other users and those with another `winspace.root`.
+- **`setup` (2.3):** another space of the project waits until it has ended. WinSpace does not know what the commands change, so it
+  does not refuse them. A profile beside others needs `clean: []` and `setup: []`.
 - **Open:** two profiles that need different contents of `node_modules` cannot run side by side.
+
+### P38 `cmd.exe` notices a new code page too late
+
+- **Effect:** `echo Grüße` under `setup` arrived damaged, in the log and in files, although `chcp 65001` ran just before in the same line.
+  Programs started by the line were fine. Seen on both servers.
+- **Cause:** `cmd.exe` uses the code page from the moment when it started for its own commands.
+- **Solution:** a first `cmd.exe` changes the code page, a second one runs the command. The command goes through a variable
+  that is inserted late, so that `&`, quotes and `%` keep their meaning. The variable `WINSPACE_COMMAND` is therefore visible to commands
+  under `setup`.

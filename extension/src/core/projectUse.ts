@@ -25,7 +25,10 @@ interface Use {
   /** Folders as Windows compares them, see "same". */
   project: string;
   clean: string[];
-  state: "cleaning" | "using";
+  /** "preparing": it is still removing or creating files in the project. */
+  state: "preparing" | "using";
+  /** Has commands under "setup", which usually write into the project. */
+  setup: boolean;
   /** For messages. */
   profile: string;
 }
@@ -34,6 +37,7 @@ export interface UseOptions {
   project: string;
   profile: string;
   clean: string[];
+  setup: boolean;
   signal: AbortSignal;
   log: (text: string) => void;
   /** For tests. */
@@ -41,8 +45,11 @@ export interface UseOptions {
   retry?: RetryOptions;
 }
 
-/** Announces that a space works in the project, and removes the folders under "clean" before. */
-export async function useProject(root: string, space: Space, { project, profile, clean, signal, log, graceMs = GRACE_MS, retry }: UseOptions): Promise<void> {
+/**
+ * Announces that a space works in the project, and removes the folders under "clean" before. Other
+ * spaces of the project start only after the returned function was called, which is after "setup".
+ */
+export async function useProject(root: string, space: Space, { project, profile, clean, setup, signal, log, graceMs = GRACE_MS, retry }: UseOptions): Promise<() => Promise<void>> {
   const base = await fs.realpath(project);
   const targets = clean.map((entry) => {
     const parsed = parseCleanPath(entry);
@@ -51,7 +58,7 @@ export async function useProject(root: string, space: Space, { project, profile,
   });
   const note = path.join(space.paths.root, FILE);
   const write = async (state: Use["state"]) => {
-    await fs.writeFile(`${note}.tmp`, JSON.stringify({ project: same(base), clean: targets, state, profile } satisfies Use));
+    await fs.writeFile(`${note}.tmp`, JSON.stringify({ project: same(base), clean: targets, setup, state, profile } satisfies Use));
     await fs.rename(`${note}.tmp`, note);
   };
 
@@ -61,26 +68,27 @@ export async function useProject(root: string, space: Space, { project, profile,
     signal.throwIfAborted();
     const obstacle = await exclusive(root, signal, async () => {
       const others = await usesOf(root, space.id);
-      // Whoever is just deleting something that belongs to this project comes first
-      if (others.some((o) => o.state === "cleaning" && o.clean.some((c) => overlaps(c, same(base))))) return "cleaning";
+      // Whoever is just changing something that belongs to this project comes first
+      if (others.some((o) => o.state === "preparing" && [...o.clean, ...(o.setup ? [o.project] : [])].some((c) => overlaps(c, same(base))))) return "preparing";
       const user = others.find((o) => targets.some((t) => overlaps(t, o.project)));
       if (user) return user;
-      await write(targets.length > 0 ? "cleaning" : "using");
+      await write("preparing");
       return undefined;
     });
     if (obstacle === undefined) break;
-    if (obstacle !== "cleaning" && Date.now() - start >= graceMs) {
-      throw new WinSpaceError("CLEAN_REFUSED", `${clean.map((c) => `"${c}"`).join(", ")} cannot be cleaned, because another space works in this project: ${obstacle.profile === "" ? "without a profile" : `profile "${obstacle.profile}"`}. End it first, or use a profile with "clean: []" to work beside it. Nothing was deleted.`);
+    if (obstacle !== "preparing" && Date.now() - start >= graceMs) {
+      throw new WinSpaceError("CLEAN_REFUSED", `${clean.map((c) => `"${c}"`).join(", ")} cannot be cleaned, because another space works in this project: ${obstacle.profile === "" ? "without a profile" : `profile "${obstacle.profile}"`}. End it first, or use a profile with "clean: []"${setup ? " and \"setup: []\"" : ""} to work beside it. Nothing was deleted.`);
     }
     if (!waiting) log("Waiting for another space of this project");
     waiting = true;
     await new Promise((r) => setTimeout(r, POLL_MS));
   }
-  if (targets.length === 0) return;
+  const done = () => write("using");
+  if (targets.length === 0) return done;
   const git = await findGit();
   const removed = await cleanFolders(base, clean, git === undefined ? undefined : gitInfo(git, base), { ...retry, signal });
   log(removed.length > 0 ? `Removed from the project: ${removed.join(", ")}` : "Nothing to remove from the project");
-  await write("using");
+  return done;
 }
 
 /** Windows does not distinguish upper and lower case in names of folders. */

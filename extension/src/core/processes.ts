@@ -8,6 +8,10 @@ export interface Command {
   file: string;
   args: string[];
   cwd: string;
+  /** The arguments already have the quotes that the program expects. Only for Windows. */
+  verbatim?: boolean;
+  /** Added to the variables of the space. */
+  env?: Record<string, string>;
 }
 
 export interface ProcessIO {
@@ -38,8 +42,9 @@ export async function run(space: Space, command: Command, { inherit = false, onO
   if (space.disposed) throw new Error("The space has already ended.");
   const child = spawn(command.file, command.args, {
     cwd: command.cwd,
-    env: space.env,
+    env: { ...space.env, ...command.env },
     windowsHide: !inherit,
+    windowsVerbatimArguments: command.verbatim === true,
     stdio: inherit ? "inherit" : [relay ? "pipe" : "ignore", "pipe", "pipe"],
     // Elsewhere a group is needed to end the children too
     detached: process.platform !== "win32",

@@ -54,8 +54,9 @@ winspace start
 
 - Every call creates its own space and deletes it at the end, unless it names one with `--space`. Files in `TEMP` or `$HOME` of one call are not there
   in the next. The project folder is the real one, so results belong there.
-- `run`, `exec` and `start` remove the folders under [`clean`](configuration.md#clean) first. They stop if another space works
-  in the project, for example in VS Code. Use a profile with `clean: []` in this case.
+- `run`, `exec` and `start` remove the folders under [`clean`](configuration.md#clean) and run [`setup`](configuration.md#setup) first. They stop if another space works
+  in the project, for example in VS Code. Use a profile with `clean: []` and `setup: []` in this case.
+- If `setup` takes long, `winspace start` saves this time for all further calls.
 - Everything the call has started ends with it, also programs in the background, see
   [P20](problems.md#p20-programs-that-detach-themselves-survive).
 - `run` uses PowerShell 7 if `winspace.yaml` lists it, otherwise 5.1. `--powershell` chooses another one.
@@ -169,6 +170,7 @@ appear at any time.
 - With `--coverage`, `coverage` contains `percent`, `commands`, `executed` and `files`, each with its `missedLines`,
   for all versions together.
 - `start` returns `id`, `project`, `profile` and `idleMinutes`. `list` returns `spaces`, each with these fields, `created` and `lastUse`.
+- After `SETUP_FAILED`, `error` also has `details` with the last lines of the output.
 - `check` returns `problems` with `file`, `message` and, if known, `line`, `column` and `code`.
 - If WinSpace itself fails, `error` contains `code` and `message`. The codes are explained in the
   [technical plan](technical-plan.md#12-errors-and-logging). `runs` then has only the versions that were finished.
