@@ -22,7 +22,7 @@ interface Order {
   project: string;
   root: string;
 }
-type Message = { step: string } | { id: string } | { failed: { code?: ErrorCode; message: string } };
+type Message = { step: string } | { id: string } | { failed: { code?: ErrorCode; message: string; details?: string } };
 
 /** Creates a space in a process of its own and returns as soon as it can be used. */
 export async function start(options: Options, io: Io): Promise<number> {
@@ -43,7 +43,7 @@ export async function start(options: Options, io: Io): Promise<number> {
         if ("step" in message) {
           if (!options.quiet) io.err(`${message.step}\n`);
         } else if ("id" in message) resolve(message.id);
-        else reject(message.failed.code ? new WinSpaceError(message.failed.code, message.failed.message) : new Error(message.failed.message));
+        else reject(message.failed.code ? new WinSpaceError(message.failed.code, message.failed.message, { ...(message.failed.details !== undefined && { details: message.failed.details }) }) : new Error(message.failed.message));
       });
       child.send(order, (e) => {
         if (e) reject(e);
@@ -103,6 +103,6 @@ export async function keep(scripts: string, signal: AbortSignal): Promise<void> 
     await keeper.ended;
   } catch (e) {
     const { message } = e as Error;
-    send({ failed: { ...(e instanceof WinSpaceError && { code: e.code }), message } });
+    send({ failed: { ...(e instanceof WinSpaceError && { code: e.code, ...(e.details !== undefined && { details: e.details }) }), message } });
   }
 }

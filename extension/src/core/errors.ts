@@ -20,6 +20,7 @@ export type ErrorCode =
   | "TEMPLATE_UNAVAILABLE"
   | "RULES_INVALID"
   | "FILE_EXISTS"
+  | "SETUP_FAILED"
   | "SPACE_BUSY"
   | "SPACE_NOT_FOUND"
   | "TEST_RUN_FAILED"
@@ -28,10 +29,13 @@ export type ErrorCode =
 
 export class WinSpaceError extends Error {
   readonly code: ErrorCode;
+  /** Several lines for a log, for example the output of a command. */
+  readonly details: string | undefined;
 
-  constructor(code: ErrorCode, message: string, options?: ErrorOptions) {
+  constructor(code: ErrorCode, message: string, options?: ErrorOptions & { details?: string }) {
     super(message, options);
     this.name = "WinSpaceError";
     this.code = code;
+    this.details = options?.details || undefined;
   }
 }

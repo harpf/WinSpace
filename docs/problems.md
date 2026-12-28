@@ -415,4 +415,6 @@ the next Windows release brings PowerShell 7 as the upgrade for 5.1; versions up
 - **What this means:** in a project with `clean`, `winspace run` does not work while VS Code has a space there, except with
   such a profile.
 - **Not seen by WinSpace:** programs outside of a space, spaces of other users and those with another `winspace.root`.
+- **`setup` (2.3):** another space of the project waits until it has ended. WinSpace does not know what the commands change, so it
+  does not refuse them. A profile beside others needs `clean: []` and `setup: []`.
 - **Open:** two profiles that need different contents of `node_modules` cannot run side by side.

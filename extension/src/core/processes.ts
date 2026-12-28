@@ -8,6 +8,8 @@ export interface Command {
   file: string;
   args: string[];
   cwd: string;
+  /** The arguments already have the quotes that the program expects. Only for Windows. */
+  verbatim?: boolean;
 }
 
 export interface ProcessIO {
@@ -40,6 +42,7 @@ export async function run(space: Space, command: Command, { inherit = false, onO
     cwd: command.cwd,
     env: space.env,
     windowsHide: !inherit,
+    windowsVerbatimArguments: command.verbatim === true,
     stdio: inherit ? "inherit" : [relay ? "pipe" : "ignore", "pipe", "pipe"],
     // Elsewhere a group is needed to end the children too
     detached: process.platform !== "win32",

@@ -272,7 +272,7 @@ tasks:
 
 Rules:
 
-- `setup` and `tasks` run in `cmd.exe`.
+- `setup` and `tasks` run in `cmd.exe`, each entry on one line, with the code page for UTF-8 and without input.
 - Versions must be quoted. YAML reads an unquoted `3.10` as the number 3.1, so
   numbers are rejected with a hint.
 - Unknown fields are errors, because a typo would otherwise be ignored.
@@ -511,9 +511,9 @@ VS Code opens a folder in one window only, so a profile has at most one session.
 Other profiles, another editor such as VSCodium and the command line can have further spaces of the same project.
 
 In step 7, each space of a session leaves a note in its folder: the project, its `clean` folders and whether it is
-deleting. It does this under a lock, a named pipe that Windows removes with its process. The lock is held only for a moment.
+still preparing, which includes `setup`. It does this under a lock, a named pipe that Windows removes with its process. The lock is held only for a moment.
 
-- If another space is deleting a folder that touches this project, the start waits.
+- If another space is still removing folders or running `setup` in this project, the start waits.
 - If this space wants to clean and another one uses the project, the start waits 8 seconds, because a reloaded window may
   still be ending its old space. Then it stops with `CLEAN_REFUSED` (decision 25).
 - Projects inside each other count only if a `clean` folder touches the other one. Test runs leave no note.

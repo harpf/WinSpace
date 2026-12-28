@@ -37,9 +37,10 @@ sequenceDiagram
     E->>D: checks archives, downloads missing ones
     E->>D: creates space folder, unpacks tools
     E->>E: starts the guard
-    E->>P: starts process for modules and setup
+    E->>P: starts process for modules
     P->>D: loads packages into the space
     P-->>E: ends, exit code 0
+    E->>P: runs the commands under setup, one after the other
     Note over E,D: Space is ready. Only the guard is running.
     U->>V: opens a terminal
     V->>P: starts powershell.exe or pwsh.exe with the space's variables

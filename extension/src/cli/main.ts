@@ -115,7 +115,10 @@ export async function main(args: string[], io: Io): Promise<number> {
     const cancelled = io.signal.aborted;
     const code = e instanceof WinSpaceError ? e.code : undefined;
     const message = cancelled ? "Cancelled" : (e instanceof Error ? e.message : String(e)) + (code === "REPOSITORY_LOGIN" ? " On the command line, a login is given with --login." : "");
-    if (options.json) io.out(json({ ok: false, ...(options.command === "test" && { runs }), error: { code: cancelled ? "CANCELLED" : code ?? "UNKNOWN", message } }));
+    const details = e instanceof WinSpaceError && !cancelled ? e.details : undefined;
+    if (options.json) io.out(json({ ok: false, ...(options.command === "test" && { runs }), error: { code: cancelled ? "CANCELLED" : code ?? "UNKNOWN", message, ...(details !== undefined && { details }) } }));
+    // Otherwise it was already shown while the command ran
+    if (details !== undefined && options.quiet) io.err(`${details}\n`);
     io.err(`${code ? `${code}: ` : ""}${message}\n`);
     return cancelled ? CANCELLED : FAILED;
   }

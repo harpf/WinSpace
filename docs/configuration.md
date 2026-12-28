@@ -5,9 +5,8 @@ to your repository, together with `winspace.lock`. [Profiles](#profiles) add var
 
 > **State of development.** The current extension checks everything described here. It can
 > carry out `space`, `tools.powershell`, `env`, `powershell.module`, `powershell.systemModules` and
-> `powershell.dependencies` from the PowerShell Gallery, a folder or `powershell.repositories`, `powershell.tests` and `clean`. `tasks` are ignored for now. With
-> any other entry (`node`, `python`, `git`,
-> `setup`) the space does not start and the message names the
+> `powershell.dependencies` from the PowerShell Gallery, a folder or `powershell.repositories`, `powershell.tests`, `clean` and `setup`. `tasks` are ignored for now. With
+> any other entry (`node`, `python`, `git`) the space does not start and the message names the
 > entry. Their effects described here are planned, see the [technical plan](technical-plan.md).
 
 - [Smallest file](#smallest-file) · [Complete example](#complete-example)
@@ -366,7 +365,7 @@ uses it, and the start stops with "cannot be cleaned, because another space work
 profiles, other windows and `winspace start`. You can
 
 - end the other space, see [Spaces and storage](#spaces-and-storage), or
-- use a profile with `clean: []`. It starts beside others and uses the folders as they are.
+- use a profile with `clean: []`, and `setup: []` if there are such commands. It starts beside others and uses the folders as they are.
 
 After a lost connection to a server, the old space can stay for up to 3 hours, see [working on a server](remote.md). WinSpace
 does not see spaces of other users, or those with another `winspace.root`.
@@ -387,6 +386,32 @@ except for a fixed list that Windows needs and proxy settings.
 
 Commands that prepare a new space, for example `npm ci`. They run one after the other in
 the project folder with `cmd.exe`. The first error stops the start.
+
+```yaml
+version: 1
+name: my-module
+tools:
+  powershell: ["5.1", "7.6.11"]
+setup:
+  - echo Prepared by %USERNAME%>%WINSPACE%\note.txt
+  - pwsh -NoProfile -File build/Prepare.ps1
+```
+
+- **When:** at every start and renewal of a space in VS Code and at `winspace run`, `exec` and `start`, after [`clean`](#clean) and after the
+  modules are loaded. Test runs with Pester and calls with `--space` do not run it.
+- **Error:** every exit code other than 0. The message names the command and the code. The output is in the log
+  ("WinSpace: Show Log"), on the command line in the error output.
+- **Each command is on its own.** Changed variables and `cd` do not reach the next one. Connect commands with `&&`, or use a script.
+  Every entry is one line; WinSpace refuses longer ones, because `cmd.exe` would ignore the rest.
+- **No questions:** a command that waits for input gets none. Use options such as `--yes`.
+- **No time limit.** A command that hangs can be cancelled with "WinSpace: End Space" or Ctrl+C.
+- **Only tools of the space** and programs of Windows are found, as in a terminal. Changes to the user profile end with the space,
+  changes in the project folder stay.
+- **PowerShell scripts:** Windows 11 does not run scripts in 5.1 by default. Write `powershell -NoProfile -ExecutionPolicy RemoteSigned -File ...`.
+- **Umlauts:** the commands run with the code page for UTF-8. Programs that ignore it can still show wrong characters in the log.
+- **Several spaces:** another space of the same project waits until `setup` has ended. A profile that should run beside others usually needs
+  `clean: []` and `setup: []`, so that it does not change the common folder.
+- A project folder on a share needs a drive letter, because `cmd.exe` cannot work in `\\server\share`.
 
 Setup commands run with your user rights. WinSpace runs them only in workspaces that you
 trust in VS Code.
@@ -713,4 +738,6 @@ passes its schema on to it. The checks also work without it.
 | `can have either "path" or "repository", not both` | Decide on one source |
 | `Unknown placeholder` | Only `${project}` and `${space}` exist |
 | `cannot be cleaned`, `was not cleaned` | See [clean](#clean) |
+| `The setup command "..." failed with exit code ...` | Look at the output in the log and try the command in a terminal of the space, see [setup](#setup) |
+| `A command must be on one line` | Use several entries, `&&` or a script |
 | `... because another space works in this project` | End it, or use a profile with `clean: []`, see [clean](#clean) |

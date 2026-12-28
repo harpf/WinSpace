@@ -107,8 +107,8 @@ approved versions and the internal repository.
 
 ## What the rules cannot do
 
-The rules control WinSpace, not the computer. A developer can still download a module by hand
-or start PowerShell outside a space. The rules are therefore no protection against people who
+The rules control WinSpace, not the computer. A developer can still download a module by hand,
+also with a command under `setup`, or start PowerShell outside a space. The rules are therefore no protection against people who
 want to get around them. That needs Windows itself, for example App Control or AppLocker, and
 the VS Code policy `AllowedExtensions`. It can allow single versions of WinSpace, so that an
 older one without these rules cannot be used. Every allowed version must be listed; a
