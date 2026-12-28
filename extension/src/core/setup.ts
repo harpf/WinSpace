@@ -43,7 +43,8 @@ export function checkFolder(project: string, what: string): void {
  * Runs a line as the command prompt does, with the code page for UTF-8. cmd.exe looks at the code
  * page only when it starts, so a first one changes it and a second one runs the line, see P38. The
  * first one gets the line through a variable with "!": it is inserted after the first one has looked
- * for "&", quotes and "%", so all of them reach the second one unchanged.
+ * for "&", quotes and "%", so all of them reach the second one unchanged. Python ignores the code
+ * page if its output goes into a pipe, and has a variable of its own.
  */
 export function shellCommand(line: string, cwd: string): Command {
   if (process.platform !== "win32") return { file: "/bin/sh", args: ["-c", line], cwd };
@@ -51,7 +52,7 @@ export function shellCommand(line: string, cwd: string): Command {
   const cmd = path.join(system, "cmd.exe");
   // /d: no commands from the registry. /s: only the outer quotes are removed
   return {
-    file: cmd, cwd, verbatim: true, env: { WINSPACE_COMMAND: line },
+    file: cmd, cwd, verbatim: true, env: { WINSPACE_COMMAND: line, PYTHONIOENCODING: "utf-8" },
     args: ["/d", "/v:on", "/s", "/c", `""${path.join(system, "chcp.com")}" 65001 >nul & "${cmd}" /d /v:off /s /c "!WINSPACE_COMMAND!""`],
   };
 }

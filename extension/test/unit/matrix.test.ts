@@ -115,7 +115,7 @@ describe("test matrix", () => {
   it("is completed without sending internal names to the Gallery", async () => {
     const asked: string[] = [];
     const none = () => Promise.resolve([]);
-    const sources: Sources = { nodeVersions: () => Promise.resolve([]), powershellVersions: () => Promise.resolve(["7.6.11"]), moduleVersions: (n) => (asked.push(n), Promise.resolve(["9.0"])), searchModules: none, manifests: none, systemModules: none };
+    const sources: Sources = { pythonVersions: () => Promise.resolve([]), nodeVersions: () => Promise.resolve([]), powershellVersions: () => Promise.resolve(["7.6.11"]), moduleVersions: (n) => (asked.push(n), Promise.resolve(["9.0"])), searchModules: none, manifests: none, systemModules: none };
     const at = async (lines: string) => {
       const t = `${usual}    Inner: { version: "1.0", path: ../Inner }\n  testMatrix:\n${lines}`;
       const all = t.split("\n");

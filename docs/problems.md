@@ -56,6 +56,7 @@ and what was decided. Read it before working on the affected part.
 | [P23](#p23-parallel-spaces-share-the-project-folder) | Parallel spaces share the project folder | solved for `clean` | confirmed | 2.2 |
 | [P38](#p38-cmdexe-notices-a-new-code-page-too-late) | `cmd.exe` notices a new code page too late | solved | confirmed | 2.3 |
 | [P39](#p39-private-npm-registries-with-a-login) | Private npm registries with a login | open | confirmed | 2.9 |
+| [P40](#p40-the-command-py-starts-pythons-of-the-computer) | The command `py` starts Pythons of the computer | accepted | PYSURE | 2.6 |
 
 ## Open
 
@@ -205,6 +206,14 @@ the next Windows release brings PowerShell 7 as the upgrade for 5.1; versions up
   exception that works: VS Code starts them outside of such a job. This is tested in VS Code on both servers.
 - **Not tested:** terminals through real Remote-SSH, where the SSH server could use a job too. If a process cannot be added, the
   log names it.
+
+### P40 The command `py` starts Pythons of the computer
+
+- **Effect:** `py` in a space can start a Python that is installed on the computer, with its packages.
+- **Cause:** the launcher is installed in the folder of Windows, which belongs to `PATH` of every space, and finds Pythons through the
+  registry. The registry is shared, see P09.
+- **Way around:** use `python`. It is always the one of the space or of `.venv`, and only there if the project lists Python.
+- PYNOTE
 
 ## Solved
 

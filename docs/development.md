@@ -48,6 +48,7 @@
 | `moduleCopy.ts` | Copies the module of the project into a test space |
 | `space.ts` | Creates and ends spaces, removes leftovers |
 | `environment.ts` | Builds the variables of a space |
+| `python.ts` | Python as a tool of a space, newest versions |
 | `node.ts` | Node as a tool of a space, versions with long-term support |
 | `tasks.ts` | Runs the command of a task and prepares its output for a terminal |
 | `setup.ts` | Runs the commands under `setup` with `cmd.exe` |

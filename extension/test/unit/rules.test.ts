@@ -7,7 +7,7 @@ import { parseConfig } from "../../src/core/config.ts";
 import { applyForm, readForm } from "../../src/core/form.ts";
 import { HttpClient } from "../../src/core/http.ts";
 import { checkRules, CompanyRules, describeRules, isModuleAllowed, isPowerShellAllowed, mirrorsOf, parseRegistryOutput, parseRules, problemsOf, RULE_NAMES, type RegistryValue, type Rules } from "../../src/core/rules.ts";
-import { GALLERY_ADDRESS, NODE_ADDRESS, POWERSHELL_ADDRESS, POWERSHELL_LTS } from "../../src/core/sources.ts";
+import { GALLERY_ADDRESS, NODE_ADDRESS, POWERSHELL_ADDRESS, POWERSHELL_LTS, PYTHON_ADDRESS } from "../../src/core/sources.ts";
 import { code } from "./expect.ts";
 
 const value = (name: string, ...data: string[]): RegistryValue => ({ name, kind: data.length > 1 ? "MultiString" : "String", data });
@@ -18,9 +18,9 @@ describe("rules of a company", () => {
   it("reads all kinds of rules", () => {
     assert.deepEqual(parseRules([]), {});
     assert.deepEqual(parseRules([
-      value("gallerymirror", " https://a.example/nuget/ "), value("PowerShellMirror", "https://b.example"), value("NodeMirror", "https://c.example/node/"), value("AllowedModules", "Pester", " Company.* ", ""),
+      value("gallerymirror", " https://a.example/nuget/ "), value("PowerShellMirror", "https://b.example"), value("NodeMirror", "https://c.example/node/"), value("PythonMirror", "https://d.example"), value("AllowedModules", "Pester", " Company.* ", ""),
       value("BlockedModules", "A; B,C"), value("MinimumPowerShell", "7.6.0"), value("AllowModulesFromPath", "False"), value("ContactText", "Fragen: Jörg"), value("", ""),
-    ]), { galleryMirror: "https://a.example/nuget", powershellMirror: "https://b.example", nodeMirror: "https://c.example/node", allowedModules: ["Pester", "Company.*"], blockedModules: ["A", "B", "C"], minimumPowerShell: "7.6.0", allowModulesFromPath: false, contactText: "Fragen: Jörg" });
+    ]), { galleryMirror: "https://a.example/nuget", powershellMirror: "https://b.example", nodeMirror: "https://c.example/node", pythonMirror: "https://d.example", allowedModules: ["Pester", "Company.*"], blockedModules: ["A", "B", "C"], minimumPowerShell: "7.6.0", allowModulesFromPath: false, contactText: "Fragen: Jörg" });
   });
 
   it("refuses to work with rules that it does not understand", () => {
@@ -127,9 +127,9 @@ describe("mirrors", () => {
     const base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
     try {
       const client = new HttpClient({ allowHttpFor: ["127.0.0.1"] });
-      client.mirrors = mirrorsOf({ galleryMirror: `${base}/n`, powershellMirror: `${base}/p`, nodeMirror: `${base}/d` });
-      for (const a of [`${GALLERY_ADDRESS}/package/Pester/6.3.0`, `${POWERSHELL_ADDRESS}/v7.6.11/hashes.sha256`, POWERSHELL_LTS, `${NODE_ADDRESS}/v24.24.0/SHASUMS256.txt`]) assert.equal(await client.getText(a), "ok");
-      assert.deepEqual(asked, ["/n/package/Pester/6.3.0", "/p/v7.6.11/hashes.sha256", "/p/lts.json", "/d/v24.24.0/SHASUMS256.txt"]);
+      client.mirrors = mirrorsOf({ galleryMirror: `${base}/n`, powershellMirror: `${base}/p`, nodeMirror: `${base}/d`, pythonMirror: `${base}/y` });
+      for (const a of [`${GALLERY_ADDRESS}/package/Pester/6.3.0`, `${POWERSHELL_ADDRESS}/v7.6.11/hashes.sha256`, POWERSHELL_LTS, `${NODE_ADDRESS}/v24.24.0/SHASUMS256.txt`, `${PYTHON_ADDRESS}/index-windows.json`]) assert.equal(await client.getText(a), "ok");
+      assert.deepEqual(asked, ["/n/package/Pester/6.3.0", "/p/v7.6.11/hashes.sha256", "/p/lts.json", "/d/v24.24.0/SHASUMS256.txt", "/y/index-windows.json"]);
       // No way back to the public address
       await assert.rejects(client.getText(`${GALLERY_ADDRESS}/missing`), code("DOWNLOAD_FAILED", /127\.0\.0\.1/));
       assert.equal(client.publicAddress(`${base}/n/FindPackagesById?x`), `${GALLERY_ADDRESS}/FindPackagesById?x`);

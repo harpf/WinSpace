@@ -36,6 +36,7 @@ Remove-Item $key   # removes all rules again
 | `GalleryMirror` | `https://nuget.example.com/psgallery` | Modules come from this address instead of the PowerShell Gallery |
 | `PowerShellMirror` | `https://files.example.com/powershell` | PowerShell 7 comes from this address instead of GitHub |
 | `NodeMirror` | `https://files.example.com/node` | Node comes from this address instead of nodejs.org, if a project uses it |
+| `PythonMirror` | `https://files.example.com/python` | Python comes from this address instead of python.org, if a project uses it |
 | `AllowedModules` | `Pester`, `Company.*` | Only these modules may be loaded |
 | `BlockedModules` | `Old.Module` | These modules may not be loaded; stronger than `AllowedModules` |
 | `MinimumPowerShell` | `7.6.0` | Older versions of PowerShell 7 are refused. 5.1 is not affected. |
@@ -63,6 +64,7 @@ ask it for suggestions either.
 | `GalleryMirror` | `https://www.powershellgallery.com/api/v2` | The interface of NuGet version 2, for example `/package/Pester/6.3.0`; for the search also `/Search()` and `/FindPackagesById()` |
 | `PowerShellMirror` | `https://github.com/PowerShell/PowerShell/releases/download` | `/v7.6.11/PowerShell-7.6.11-win-x64.zip` and `/v7.6.11/hashes.sha256`. Optional: `/lts.json` with the content of `https://aka.ms/pwsh-buildinfo-lts`, for the newest version |
 | `NodeMirror` | `https://nodejs.org/dist` | `/v24.24.0/node-v24.24.0-win-x64.zip` and `/v24.24.0/SHASUMS256.txt`. Optional: `/index.json`, for suggestions of versions |
+| `PythonMirror` | `https://www.python.org/ftp/python` | `/index-windows.json`, the further lists that it names, and `/3.14.3/python-3.14.3-amd64.zip` |
 
 - Only `https://`. WinSpace never falls back to the public address.
 - The lock file keeps the public address, so that a project works inside and outside the
@@ -110,8 +112,8 @@ approved versions and the internal repository.
 ## What the rules cannot do
 
 The rules control WinSpace, not the computer. A developer can still download a module by hand,
-also with a command under `setup`, or start PowerShell outside a space. Packages that `npm` loads are not
-checked either; an `.npmrc` in the project can name an internal registry. The rules are therefore no protection against people who
+also with a command under `setup`, or start PowerShell outside a space. Packages that `npm` or `pip` load are not
+checked either; an `.npmrc` in the project or `PIP_INDEX_URL` under `env` can name an internal address. The rules are therefore no protection against people who
 want to get around them. That needs Windows itself, for example App Control or AppLocker, and
 the VS Code policy `AllowedExtensions`. It can allow single versions of WinSpace, so that an
 older one without these rules cannot be used. Every allowed version must be listed; a

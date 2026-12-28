@@ -1,0 +1,18 @@
+# Development environment of this project. WinSpace creates it anew at every start.
+# All entries: https://github.com/harpf/WinSpace/blob/main/docs/configuration.md
+version: 1
+name: python-app
+
+tools:
+  python: "3.14.3"
+
+# A virtual environment belongs to one space, so it is made again at every start
+clean: [.venv]
+setup:
+  - python -m venv .venv
+  # From here on, "python" is the one in .venv
+  - python -m pip install --require-hashes -r requirements.txt
+
+tasks:
+  test: python -m unittest
+  start: python -m report

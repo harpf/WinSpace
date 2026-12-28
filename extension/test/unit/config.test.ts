@@ -100,6 +100,7 @@ describe("valid configuration", () => {
 
 describe("problems point to their place", () => {
   it("version without quotes", () => {
+    expectOne(`${base}tools:\n  python: "3.10.11"\n`, "4:11", /from 3\.11, but not 3\.10\.11/);
     expectOne(`${base}tools:\n  python: 3.10\n`, "4:11", /in quotes: "3\.1".*3\.10/);
     expectOne(`${base}tools:\n  powershell: [5.1]\n`, "4:16", /in quotes: "5\.1"/);
     expectOne(`${base}${tools}powershell:\n  dependencies:\n    Pester: 5.7\n`, "7:13", /in quotes: "5\.7"/);

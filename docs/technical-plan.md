@@ -574,7 +574,8 @@ applies. All sources can be redirected to internal mirrors by a machine setting.
   checked. GitHub allows 60 questions per hour without a login; the lock file keeps the answer.
 - **Python:** the ZIP file needs no installer or registry entry. Versions before 3.11 have no checksum in the list and are
   refused; a version that does not exist for Windows is answered with the newest one of its line. Packages
-  belong in `.venv`; installing into the tool folder is blocked.
+  belong in `.venv`; installing into the tool folder is blocked with `PIP_REQUIRE_VIRTUALENV`. `setup` and tasks set
+  `PYTHONIOENCODING`, because Python ignores the code page for output into a pipe.
 - **Node:** global packages go into the space and come first in `PATH`, so that a newer `npm` among them is used. The user's
   `.npmrc` stays outside, see P39.
 

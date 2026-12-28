@@ -4,9 +4,9 @@ A project is configured by one file: `winspace.yaml` in the project folder. Comm
 to your repository, together with `winspace.lock`. [Profiles](#profiles) add variants of it.
 
 > **State of development.** The current extension checks everything described here. It can
-> carry out `space`, `tools.powershell`, `tools.node`, `env`, `powershell.module`, `powershell.systemModules` and
+> carry out `space`, `tools.powershell`, `tools.node`, `tools.python`, `env`, `powershell.module`, `powershell.systemModules` and
 > `powershell.dependencies` from the PowerShell Gallery, a folder or `powershell.repositories`, `powershell.tests`, `clean`, `setup` and `tasks`. With
-> any other entry (`python`, `git`) the space does not start and the message names the
+> `tools.git` the space does not start and the message names the
 > entry. Their effects described here are planned, see the [technical plan](technical-plan.md).
 
 - [Smallest file](#smallest-file) · [Complete example](#complete-example)
@@ -58,7 +58,7 @@ space:
 tools:
   powershell: ["5.1", "7.6.11"]
   node: "22.11.0"
-  python: "3.12.7"
+  python: "3.14.3"
   git: "2.47.1"
 
 powershell:
@@ -137,12 +137,12 @@ brings along.
 | --- | --- | --- |
 | `powershell` | list of `"5.1"` and at most one exact 7.x version | `["5.1", "7.6.11"]` |
 | `node` | exact version | `"22.11.0"` |
-| `python` | exact version | `"3.12.7"` |
+| `python` | exact version | `"3.14.3"` |
 | `git` | exact version, optionally with the Windows revision | `"2.47.1"` or `"2.47.1.windows.2"` |
 
 - Windows PowerShell 5.1 belongs to Windows. Its exact version cannot be chosen.
 - Tests run in every listed version of PowerShell.
-- `python` and `git` follow in milestone M2.
+- `git` follows in milestone M2.
 - **Node** brings `npm`, `npx` and `corepack`. It is loaded only if `node` is listed, as a ZIP file from nodejs.org with its published checksum. Test runs
   with Pester do not load it.
   - `npm install --global` puts packages into the space. They end with it, so list them under [`setup`](#setup) if they are always needed.
@@ -150,6 +150,18 @@ brings along.
   - The settings in the `.npmrc` of your user profile do not reach the space. An `.npmrc` in the project works. **Private registries
     that need a login are not supported yet,** see [P39](problems.md#p39-private-npm-registries-with-a-login). Never write a token into the project.
   - A complete example is in [`examples/node-app`](../examples/node-app/README.md).
+- **Python,** from 3.11, is loaded only if `python` is listed, as a ZIP file from python.org with its published checksum. Test runs with Pester do not
+  load it. Older versions have no checksum there and are refused.
+  - Packages belong in a virtual environment of the project. Create `.venv` under [`setup`](#setup); `python` then means the one in `.venv`. `pip` outside of
+    it is blocked, so that nobody expects packages to stay in the space.
+  - **`.venv` belongs under [`clean`](#clean).** It points to the Python of its space and does not work after that has ended.
+  - The cache of `pip` is empty in every new space. `requirements.txt` decides about the versions; with `--hash` and `--require-hashes` also about the checksums.
+  - `pip.ini` of your user profile does not reach the space. Private package indexes with a login are not supported yet, see
+    [P39](problems.md#p39-private-npm-registries-with-a-login).
+  - The command `py` belongs to the computer, if it is installed there, and starts Pythons of the computer. Use `python`, see
+    [P40](problems.md#p40-the-command-py-starts-pythons-of-the-computer).
+  - Python 3.12.11 and later of this line, for example, do not exist for Windows. The message then names the newest version that does.
+  - A complete example is in [`examples/python-app`](../examples/python-app/README.md).
 
 ## `powershell`
 
@@ -711,13 +723,13 @@ Python application:
 version: 1
 name: my-tool
 tools:
-  python: "3.12.7"
+  python: "3.14.3"
 clean: [.venv]
 setup:
   - python -m venv .venv
-  - .venv\Scripts\python -m pip install -r requirements.txt
+  - python -m pip install -r requirements.txt
 tasks:
-  test: .venv\Scripts\python -m pytest
+  test: python -m pytest
 ```
 
 ## Settings in VS Code
