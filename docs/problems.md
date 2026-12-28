@@ -56,7 +56,7 @@ and what was decided. Read it before working on the affected part.
 | [P23](#p23-parallel-spaces-share-the-project-folder) | Parallel spaces share the project folder | solved for `clean` | confirmed | 2.2 |
 | [P38](#p38-cmdexe-notices-a-new-code-page-too-late) | `cmd.exe` notices a new code page too late | solved | confirmed | 2.3 |
 | [P39](#p39-private-npm-registries-with-a-login) | Private npm registries with a login | open | confirmed | 2.9 |
-| [P40](#p40-the-command-py-starts-pythons-of-the-computer) | The command `py` starts Pythons of the computer | accepted | PYSURE | 2.6 |
+| [P40](#p40-the-command-py-starts-pythons-of-the-computer) | The command `py` starts Pythons of the computer | accepted | confirmed | 2.6 |
 
 ## Open
 
@@ -213,7 +213,8 @@ the next Windows release brings PowerShell 7 as the upgrade for 5.1; versions up
 - **Cause:** the launcher is installed in the folder of Windows, which belongs to `PATH` of every space, and finds Pythons through the
   registry. The registry is shared, see P09.
 - **Way around:** use `python`. It is always the one of the space or of `.venv`, and only there if the project lists Python.
-- PYNOTE
+- **How sure:** `C:\Windows\py.exe` was found from a space on both servers. That it then starts a Python of the computer
+  follows from how the launcher works and was not tried.
 
 ## Solved
 
