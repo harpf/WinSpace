@@ -4,7 +4,7 @@ version: 1
 name: python-app
 
 tools:
-  python: "3.14.3"
+  python: "3.14.11"
 
 # A virtual environment belongs to one space, so it is made again at every start
 clean: [.venv]

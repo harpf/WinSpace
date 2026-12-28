@@ -58,7 +58,7 @@ space:
 tools:
   powershell: ["5.1", "7.6.11"]
   node: "22.11.0"
-  python: "3.14.3"
+  python: "3.14.11"
   git: "2.47.1"
 
 powershell:
@@ -137,7 +137,7 @@ brings along.
 | --- | --- | --- |
 | `powershell` | list of `"5.1"` and at most one exact 7.x version | `["5.1", "7.6.11"]` |
 | `node` | exact version | `"22.11.0"` |
-| `python` | exact version | `"3.14.3"` |
+| `python` | exact version | `"3.14.11"` |
 | `git` | exact version, optionally with the Windows revision | `"2.47.1"` or `"2.47.1.windows.2"` |
 
 - Windows PowerShell 5.1 belongs to Windows. Its exact version cannot be chosen.
@@ -723,7 +723,7 @@ Python application:
 version: 1
 name: my-tool
 tools:
-  python: "3.14.3"
+  python: "3.14.11"
 clean: [.venv]
 setup:
   - python -m venv .venv
