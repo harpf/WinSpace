@@ -116,7 +116,7 @@ Solved in M1 except for one folder.
 - **Cause:** automatic tests run on Windows Server. Since 1.13 they use the VS Code server that
   Remote-SSH and tunnels use too, but with a browser on the same machine. The connection
   itself, logging in through SSH and other user rights are not part of it.
-- **Next step:** [checklist](remote.md#checklist).
+- **Next step:** part A of the [open manual tests](manual-tests.md#a-four-ways-to-work).
 
 ### P06 Shares through SSH or a tunnel
 
@@ -126,7 +126,7 @@ Solved in M1 except for one folder.
 - **State:** modules from a share work since 1.17 and repositories in a folder since 1.18, tested on Server 2022 and 2025 with a share of
   the same machine. If a share cannot be read, the message names this possible reason. A second
   server and a real SSH session were not available for a test.
-- **Next step:** step 8 of the [checklist](remote.md#checklist).
+- **Next step:** E1 to E3 of the [open manual tests](manual-tests.md#e-shares-and-private-repositories).
 
 ### P07 Debugger in a space
 
@@ -143,7 +143,7 @@ Solved in M1 except for one folder.
 - **PowerShell modules (decided in 1.18):** the first download defines the checksum in the lock file.
   NuGet v2 names a checksum, but it comes from the same server as the package, so whoever
   changes one can change both. The usual download with v3 has none at all.
-- **Next step:** decide for Python and Git in 2.1.
+- **Next step:** decide about the [proposal for Python and Git](work-packages.md#proposal-for-the-checksums-of-python-and-git) (2.1).
 
 ### P35 PowerShell 7 did not find a command once
 
@@ -358,7 +358,7 @@ the next Windows release brings PowerShell 7 as the upgrade for 5.1; versions up
 - **State:** tested are the PowerShell Gallery as v2, nuget.org as v3, a small server of the tests for
   both and a folder. `test:tools` also reads a public feed of Azure Artifacts and checks that GitHub
   Packages is recognized as a repository with a login. A real login was only tried with the small server.
-- **Next step:** try private feeds with an account, see the checklist in [remote.md](remote.md).
+- **Next step:** try private feeds with an account, see E4 and E5 of the [open manual tests](manual-tests.md#e-shares-and-private-repositories).
 
 ### P31 A dead server can block all file access
 
