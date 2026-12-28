@@ -52,7 +52,7 @@ it("Git works in a space without Git on the computer, and only if it is listed",
       assert.equal((await run(first, "git -c user.name=Jörg -c user.email=j@example.com commit -q --allow-empty -m Größe")).code, 0);
       assert.match((await run(first, "git log -1 --format=%an-%s")).output, /^Jörg-Größe$/);
 
-      const clone = await run(first, "git clone -q --depth 1 https://github.com/harpf/WinSpace.git %TEMP%\\clone");
+      const clone = await run(first, "git clone -q --depth 1 https://github.com/harpf/WinSpace.git \"%TEMP%\\clone\"");
       assert.equal(clone.code, 0, clone.output);
       const refused = await run(first, "git ls-remote https://github.com/harpf/this-does-not-exist.git");
       assert.notEqual(refused.code, 0);
