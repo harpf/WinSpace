@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { randomBytes } from "node:crypto";
 import * as fs from "node:fs/promises";
 import { tmpdir } from "node:os";
 import * as path from "node:path";
@@ -68,6 +69,19 @@ describe("unpack", () => {
   it("never writes into an existing folder", async () => {
     await fs.mkdir(target, { recursive: true });
     await assert.rejects(run([{ name: "a" }]), { code: "EEXIST" });
+  });
+  it("can be cancelled while it writes", async () => {
+    const archive = makeZip(Array.from({ length: 40 }, (_, i) => ({ name: `f${i}`, content: randomBytes(150_000).toString("base64") })));
+    // An error of the library would come from outside of any promise and fail the test
+    for (let i = 0; i < 40; i++) {
+      const [reason, control] = [new Error("cancelled"), new AbortController()];
+      const unpacking = assert.rejects(run(archive, { signal: control.signal }), reason);
+      while (!(await fs.readdir(target).catch(() => [])).length) await new Promise((r) => setImmediate(r));
+      for (let j = 0; j < i; j++) await new Promise((r) => setImmediate(r));
+      control.abort(reason);
+      await unpacking;
+      await fs.rm(target, { recursive: true, maxRetries: 10 });
+    }
   });
   it("can be cancelled", async () => {
     const reason = new Error("cancelled");

@@ -59,6 +59,7 @@ and what was decided. Read it before working on the affected part.
 | [P40](#p40-the-command-py-starts-pythons-of-the-computer) | The command `py` starts Pythons of the computer | accepted | confirmed | 2.6 |
 | [P41](#p41-git-in-a-space-and-the-computer) | Git in a space and the computer | settings solved, logins accepted | confirmed for settings | 2.7 |
 | [P42](#p42-a-failed-start-could-block-others-of-the-same-project) | A failed start could block others of the same project | solved | cause of the wait confirmed, trigger not | 2.7 |
+| [P43](#p43-a-cancelled-start-could-hang-while-unpacking) | A cancelled start could hang while unpacking | solved | confirmed | 2.7 |
 
 ## Open
 
@@ -232,6 +233,15 @@ the next Windows release brings PowerShell 7 as the upgrade for 5.1; versions up
 - **Limit of GitHub:** checksums come from an interface that answers 60 questions per hour for each internet address. The lock file keeps the answer, so only new versions ask.
 
 ## Solved
+
+### P43 A cancelled start could hang while unpacking
+
+- **Seen:** the integration test stood still on Windows Server 2025, once on 2026-12-28, after `Cannot read properties of null (reading 'fd')`.
+- **Cause, confirmed:** an error in yauzl 3.4.0, the library for ZIP files, reproduced with a test. Its streams of one file read one after the other. If a stream is cancelled while it waits
+  for its turn, it uses a field that was already emptied. The error comes outside of any promise, and the end of the cancel is never reported.
+- **Effect for users:** ending or renewing a space, or cancelling a test run, while tools are being unpacked could hang until VS Code was closed. On the command line the program
+  could end with this error.
+- **Solution:** each of the 8 parallel readers opens the archive itself, so nothing waits. When yauzl is updated, look whether the error was corrected there.
 
 ### P42 A failed start could block others of the same project
 
