@@ -93,6 +93,7 @@ export async function run(): Promise<void> {
       await companyTemplates(project, browser, root, step);
       await shares(project, modules, step);
     }
+    await clean(project, step);
   }
   else {
     // Without Windows PowerShell there is no space, but a clear message
@@ -637,4 +638,52 @@ async function companyRules(project: Project, uri: vscode.Uri, step: (text: stri
   assert.equal(session.state.kind, "ready");
   await until("the mark is gone", () => problems().length === 0);
   step("rules of a company stop a start and are marked in the editor");
+}
+
+async function clean(project: Project, step: (text: string) => void): Promise<void> {
+  const folder = project.folder.uri.fsPath;
+  const modules = path.join(folder, "node_modules");
+  const [config, beside, ignore] = [project.file("").fsPath, project.file("beside").fsPath, path.join(folder, ".gitignore")];
+  const before = await fs.readFile(config, "utf8");
+  const fill = async () => {
+    await fs.mkdir(path.join(modules, "a"), { recursive: true });
+    await fs.writeFile(path.join(modules, "a", "index.js"), "x");
+  };
+  await project.stopAll();
+  try {
+    await promisify(execFile)("git", ["init", "-q"], { cwd: folder });
+    await fs.writeFile(ignore, "node_modules/\n");
+    await fs.writeFile(beside, "version: 1\nclean: []\n");
+    await fs.writeFile(config, setEntry(before, ["clean"], ["node_modules"]));
+    await until("profile without clean", () => project.profiles.includes("beside"));
+    // Its own old space does not count, so renewing works again and again
+    for (let i = 0; i < 2; i++) {
+      await fill();
+      await project.renew("");
+      assert.equal(project.session("").state.kind, "ready");
+      assert.ok(!existsSync(modules));
+    }
+    await fill();
+    await project.renew("beside");
+    assert.equal(project.session("beside").state.kind, "ready");
+    await project.renew("");
+    const { state } = project.session("");
+    assert.ok(state.kind === "failed", state.kind);
+    assert.match(state.error.message, /cannot be cleaned, because another space works in this project: profile "beside"/);
+    assert.ok(existsSync(modules), "the other space may use it");
+    await project.stop("beside");
+    await project.renew("");
+    assert.equal(project.session("").state.kind, "ready");
+    assert.ok(!existsSync(modules));
+  } finally {
+    await project.stopAll();
+    await fs.rm(beside, { force: true });
+    await fs.writeFile(config, before);
+    await fs.rm(ignore, { force: true });
+    await fs.rm(path.join(folder, ".git"), { recursive: true, force: true, maxRetries: 20 });
+  }
+  await until("profile is gone", () => !project.profiles.includes("beside"));
+  await project.renew("");
+  assert.equal(project.session("").state.kind, "ready");
+  step("folders under clean are removed at each start, but not from another space");
 }

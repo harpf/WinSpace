@@ -95,6 +95,7 @@ export async function cleanFolders(project: string, entries: string[], git: GitI
     try {
       await removeTree(file, options);
     } catch (e) {
+      options.signal?.throwIfAborted();
       throw new WinSpaceError("SPACE_BUSY", `"${entry}" could not be removed completely, a file is still in use: ${message(e)}`, { cause: e });
     }
   }

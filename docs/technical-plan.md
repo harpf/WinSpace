@@ -104,6 +104,8 @@ outside the scope.
 | 18e | Accepted | An administrator can set rules in the registry, see [rules for companies](company-rules.md). Rules that cannot be read stop every start. | Requested by the project owner. |
 | 19 | Accepted | GitHub keeps the 5 newest builds, releases and runs of each kind and runs of the last 14 days. A weekly workflow deletes the rest. | Requested by the project owner, to save storage. |
 | 20 | Accepted | Order after M1: command line, coverage, test matrix, ending detached programs, then M2 with .NET, then the debugger. | Accepted by the project owner on 2026-12-27, after comparing the plan with a development concept. |
+| 26 | Accepted | Python comes as a ZIP file from python.org, Git as MinGit from GitHub. Python 3.11 is the oldest version. | Accepted by the project owner on 2026-12-28. Both have published checksums in SHA-256, see section 9. |
+| 25 | Accepted | `clean` stops the start while another space works in the project. A profile with `clean: []` can run beside others. | Direction named in P23. Deleting could destroy the work of the other space; skipping it silently would break the promise of an empty start. |
 | 24 | Accepted | `winspace start` creates a space for several calls. Only calls that name it use it. It ends on request or after 30 minutes without a call. A process in the background owns it and starts all programs. | Accepted by the project owner on 2026-12-27. Calls take about 1 s instead of 5 to 11 s. Programs started by the calls themselves could not join the guard, see P37. |
 | 23 | Accepted | A hidden PowerShell 5.1 for each space, the guard, holds a job object and ends everything started in the space. | Accepted by the project owner on 2026-12-27. It is part of Windows, so nothing has to be built or signed. An own program would need less memory than its 85 to 90 MB. |
 | 22 | Accepted | `powershell.testMatrix` lists versions of PowerShell and of modules; tests run with every combination. It never changes the space of terminals. | Accepted by the project owner on 2026-12-27. |
@@ -506,8 +508,15 @@ code. If the connection ends, it ends the program. Other windows end the space a
 ### Several windows
 
 VS Code opens a folder in one window only, so a profile has at most one session.
-`clean` additionally takes a lock in `%LOCALAPPDATA%\winspace`, in case another
-editor such as VSCodium has the same project open.
+Other profiles, another editor such as VSCodium and the command line can have further spaces of the same project.
+
+In step 7, each space of a session leaves a note in its folder: the project, its `clean` folders and whether it is
+deleting. It does this under a lock, a named pipe that Windows removes with its process. The lock is held only for a moment.
+
+- If another space is deleting a folder that touches this project, the start waits.
+- If this space wants to clean and another one uses the project, the start waits 8 seconds, because a reloaded window may
+  still be ending its old space. Then it stops with `CLEAN_REFUSED` (decision 25).
+- Projects inside each other count only if a `clean` folder touches the other one. Test runs leave no note.
 
 ## 8. Environment of a space
 
@@ -549,8 +558,8 @@ Known gaps, to be documented for users:
 | Windows PowerShell 5.1 | part of Windows, exact version is logged | none |
 | PowerShell 7 | ZIP from the GitHub release | `hashes.sha256` of the release |
 | Node | ZIP from nodejs.org | `SHASUMS256.txt` |
-| Python | NuGet package `python` | to be decided in M2 |
-| Git | MinGit ZIP from the GitHub release | to be decided in M2 |
+| Python, from 3.11 | `python-<version>-amd64.zip` from python.org | SHA-256 in `index-windows.json` and the lists that it names |
+| Git | MinGit ZIP from the GitHub release | SHA-256 that GitHub calculates; for older releases the table in the release notes. If both exist, they must match |
 | PowerShell modules | PowerShell Gallery, other repositories, paths | none, the first download defines the entry; examined in 1.18, see P08 |
 
 Where nothing better is found, the rule for missing checksums from section 6
@@ -559,7 +568,11 @@ applies. All sources can be redirected to internal mirrors by a machine setting.
 - **PowerShell:** modules are downloaded directly, not with `Install-Module`,
   because that writes to the real user profile. In terminals `Install-Module` is
   replaced by a hint to `Install-SpaceModule`.
-- **Python:** the NuGet package needs no installer or registry entry. Packages
+- **Checksums of Python and Git:** tried on 2026-12-27 with 3.12.10, 3.14.11, 2.47.1 and 2.56.1.windows.2 on both servers. The
+  list and the files of Python come from the same server, so whoever controls it can change both. Its signature is not
+  checked. GitHub allows 60 questions per hour without a login; the lock file keeps the answer.
+- **Python:** the ZIP file needs no installer or registry entry. Versions before 3.11 have no checksum in the list and are
+  refused; a version that does not exist for Windows is answered with the newest one of its line. Packages
   belong in `.venv`; installing into the tool folder is blocked.
 - **Node:** global packages go into the space.
 

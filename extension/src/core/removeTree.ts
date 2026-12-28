@@ -4,6 +4,8 @@ import * as path from "node:path";
 export interface RetryOptions {
   retries?: number;
   delayMs?: number;
+  /** Stops between two files. */
+  signal?: AbortSignal;
 }
 
 const BUSY = new Set(["EBUSY", "EPERM", "EACCES", "ENOTEMPTY", "EMFILE", "ENFILE"]);
@@ -13,8 +15,9 @@ export function errorCode(e: unknown): string | undefined {
 }
 
 /** Repeats an operation while virus scanners or ending processes still hold a file. */
-export async function whileBusy<T>(operation: () => Promise<T>, { retries = 20, delayMs = 250 }: RetryOptions = {}): Promise<T> {
+export async function whileBusy<T>(operation: () => Promise<T>, { retries = 20, delayMs = 250, signal }: RetryOptions = {}): Promise<T> {
   for (let i = 0; ; i++) {
+    signal?.throwIfAborted();
     try {
       return await operation();
     } catch (e) {
@@ -56,6 +59,7 @@ export async function removeTree(target: string, options: RetryOptions = {}): Pr
 }
 
 async function removeFile(file: string, options: RetryOptions): Promise<void> {
+  options.signal?.throwIfAborted();
   try {
     await ignoreMissing(fs.unlink(file));
   } catch (e) {

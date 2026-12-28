@@ -5,9 +5,9 @@ to your repository, together with `winspace.lock`. [Profiles](#profiles) add var
 
 > **State of development.** The current extension checks everything described here. It can
 > carry out `space`, `tools.powershell`, `env`, `powershell.module`, `powershell.systemModules` and
-> `powershell.dependencies` from the PowerShell Gallery, a folder or `powershell.repositories`, and `powershell.tests`. `tasks` are ignored for now. With
+> `powershell.dependencies` from the PowerShell Gallery, a folder or `powershell.repositories`, `powershell.tests` and `clean`. `tasks` are ignored for now. With
 > any other entry (`node`, `python`, `git`,
-> `clean`, `setup`) the space does not start and the message names the
+> `setup`) the space does not start and the message names the
 > entry. Their effects described here are planned, see the [technical plan](technical-plan.md).
 
 - [Smallest file](#smallest-file) · [Complete example](#complete-example)
@@ -341,7 +341,15 @@ this setting. Through a connection, see [working on a server](remote.md#differen
 ## `clean`
 
 List of folders in the project that are removed at every start, so that nothing old
-stays behind.
+stays behind, for example `node_modules` or `.venv`.
+
+```yaml
+version: 1
+name: my-app
+clean:
+  - node_modules
+  - packages/web/dist
+```
 
 A folder is removed only if Git ignores it and it contains no tracked files. All entries
 are checked before the first one is removed; if one is refused, nothing is deleted.
@@ -349,6 +357,19 @@ Links inside are removed, but not what they point to.
 
 Not allowed are the project folder, `.git`, paths with `..`, absolute paths, wildcards
 and names that end with a dot or space.
+
+**When:** at every start and renewal of a space in VS Code and at `winspace run`, `exec` and `start`. Test runs with Pester and
+calls with `--space` do not clean. The files are deleted at once and do not go to the recycle bin.
+
+**Several spaces in one project:** all of them work in the same folder. WinSpace therefore does not clean while another space
+uses it, and the start stops with "cannot be cleaned, because another space works in this project". This concerns other
+profiles, other windows and `winspace start`. You can
+
+- end the other space, see [Spaces and storage](#spaces-and-storage), or
+- use a profile with `clean: []`. It starts beside others and uses the folders as they are.
+
+After a lost connection to a server, the old space can stay for up to 3 hours, see [working on a server](remote.md). WinSpace
+does not see spaces of other users, or those with another `winspace.root`.
 
 ## `env`
 
@@ -440,7 +461,7 @@ powershell:
 
 - The name has up to 40 letters, digits, `_` and `-`.
 - **Every profile has its own space.** Several can run side by side in one window. All of
-  them work in the same project folder.
+  them work in the same project folder, which matters for [`clean`](#clean).
 - One profile is **active**: commands and new terminals use it, and it starts with the
   project. VS Code remembers it for you; it is not stored in the project.
 - **Switch Profile** (`Ctrl+Alt+W`) starts the other profile if necessary and shows its
@@ -691,4 +712,5 @@ passes its schema on to it. The checks also work without it.
 | `The repository "..." is not listed` | Add it under `powershell.repositories` or correct the name |
 | `can have either "path" or "repository", not both` | Decide on one source |
 | `Unknown placeholder` | Only `${project}` and `${space}` exist |
-| `cannot be cleaned` | See [clean](#clean) |
+| `cannot be cleaned`, `was not cleaned` | See [clean](#clean) |
+| `... because another space works in this project` | End it, or use a profile with `clean: []`, see [clean](#clean) |

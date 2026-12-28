@@ -10,6 +10,7 @@ import { REQUEST_FOLDER } from "./moduleRequests.ts";
 import { checkModules, installModules } from "./modules.ts";
 import { powerShellSetup, resolvePowerShell, shellsOf, type ScriptFolder, type Shell } from "./powershell.ts";
 import { loadConfig, profileFile } from "./profiles.ts";
+import { useProject } from "./projectUse.ts";
 import { checkRules, type Rules } from "./rules.ts";
 import { createSpace, type Space, type ToolSetup } from "./space.ts";
 import { CORE_MODULES, checkSystemModules, skipUnlisted } from "./systemModules.ts";
@@ -56,7 +57,6 @@ export function unsupported(config: Config): string[] {
   const { tools } = config;
   return [
     ...(["node", "python", "git"] as const).filter((t) => tools[t] !== undefined).map((t) => `tools.${t}`),
-    ...(config.clean.length > 0 ? ["clean"] : []),
     ...(config.setup.length > 0 ? ["setup"] : []),
   ];
 }
@@ -97,6 +97,11 @@ export async function prepareSpace({ project, profile, root, scripts, http, read
   }
   const space = await step("Creating the space", () => createSpace(root, { kind: test === undefined ? "session" : "test", project, profile, tools, env: config.env, signal, guard: { scripts, log }, ...(listed && { systemModules: listed }) }));
   try {
+    if (test === undefined) {
+      const use = () => useProject(root, space, { project, profile, clean: config.clean, signal, log });
+      if (config.clean.length > 0) await step("Cleaning the project", use);
+      else await use();
+    }
     const shells = await shellsOf(space, versions);
     if (listed) await checkSystemModules(listed, shells, versions.length === config.tools.powershell.length, log);
     if (config.powershell.module !== undefined || config.powershell.dependencies.length > 0) {

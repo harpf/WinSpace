@@ -70,6 +70,8 @@ Preparation: install the VSIX, for remote ways [after connecting](remote.md#sett
 | ☐ | B8 | Set `systemModules` to a list with `CimCmdlets` and run the tests in 7 | No warning "OS Information retrieval is not possible" | [P29](problems.md#p29-pester-warns-without-cimcmdlets) |
 | ☐ | B9 | Use WinSpace for some days | Note if "not recognized" appears for a command of PowerShell itself | [P35](problems.md#p35-powershell-7-did-not-find-a-command-once) |
 | ☐ | B10 | Complete Server Core machine through SSH or a tunnel, steps A1 to A8 | As in part A | [remote.md](remote.md#server-core) |
+| ☐ | B11 | In a project with a large `node_modules`: enter it under [`clean`](configuration.md#clean), renew the space, note the seconds of "Cleaning the project" | The folder is gone; with Defender this can take long | [P04](problems.md#p04-start-time-with-active-defender-is-unknown) |
+| ☐ | B12 | The same project: "Developer: Reload Window" several times | The space starts each time, without "another space works in this project" | [P23](problems.md#p23-parallel-spaces-share-the-project-folder) |
 
 ## C. Command line
 
@@ -130,5 +132,5 @@ Never switch protection off for a test on a computer that you work with.
 
 ## Not in this list
 
-Node, Python, Git, .NET, `clean`, `setup`, tasks, the debugger and the proxy settings are not built yet. They get automatic tests with their
+Node, Python, Git, .NET, `setup`, tasks, the debugger and the proxy settings are not built yet. They get automatic tests with their
 [work packages](work-packages.md). What still needs a person is then added here.

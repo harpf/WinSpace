@@ -96,7 +96,6 @@
       }
     },
     "clean": {
-      "x-planned": true,
       "type": "array",
       "uniqueItems": true,
       "items": { "$ref": "#/definitions/text" },

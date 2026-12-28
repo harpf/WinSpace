@@ -59,7 +59,7 @@ describe("position in unfinished text", () => {
 
 describe("suggestions", () => {
   it("offers missing entries, available ones first", async () => {
-    assert.deepEqual(await labels(`${head}|`), ["space", "tools", "powershell", "env", "clean", "setup", "tasks"]);
+    assert.deepEqual(await labels(`${head}|`), ["space", "tools", "powershell", "clean", "env", "setup", "tasks"]);
     assert.deepEqual(await labels(`${head}tools:\n  node: "22.1.0"\n  |`), ["powershell", "python", "git"]);
     assert.ok(!(await labels("version: 1\n|", head))?.includes("name"), "a profile has no name");
     assert.equal(await accept(`${head}to|`, "tools"), "tools:\n  $0");
@@ -97,7 +97,7 @@ describe("suggestions", () => {
 describe("explanations", () => {
   it("describes entries and names the newest version", async () => {
     const text = async (marked: string) => (await explain(cursor(marked), sources))?.text ?? "";
-    assert.match(await text("cle|an: []"), /removed at every start[^]*Not available/);
+    assert.match(await text("cle|an: []"), /removed at every start/);
     assert.match(await text("powershell:\n  dependencies:\n    Pes|ter: \"6.0.0\""), /\*\*6\.3\.0\*\*[^]*packages\/Pester/);
     assert.match(await text("tools:\n  power|shell: [\"5.1\"]"), /7\.6\.11/);
     asked.length = 0;
@@ -111,9 +111,9 @@ describe("explanations", () => {
   it("marks exactly what this version refuses", () => {
     const all = parseConfig(`${head}tools: { powershell: ["5.1"], node: "22.1.0", python: "3.13.1", git: "2.47.1" }\npowershell:\n  repositories: { c: "https://x" }\n  dependencies:\n    A: { version: "1.0", path: x }\nclean: [a]\nsetup: [b]\n`).config;
     assert.ok(all);
-    const refused = ["tools.node", "tools.python", "tools.git", "clean", "setup"];
+    const refused = ["tools.node", "tools.python", "tools.git", "setup"];
     assert.equal(unsupported(all).length, refused.length);
     for (const path of refused) assert.match(describeEntry(path.split("."), false) ?? "", /Not available/, path);
-    for (const path of ["tools.powershell", "powershell.module", "powershell.dependencies.A.path", "powershell.repositories", "env", "space.autostart"]) assert.doesNotMatch(describeEntry(path.split("."), false) ?? "", /Not available/, path);
+    for (const path of ["tools.powershell", "powershell.module", "powershell.dependencies.A.path", "powershell.repositories", "env", "clean", "space.autostart"]) assert.doesNotMatch(describeEntry(path.split("."), false) ?? "", /Not available/, path);
   });
 });
