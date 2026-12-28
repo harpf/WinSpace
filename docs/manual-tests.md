@@ -75,6 +75,7 @@ Preparation: install the VSIX, for remote ways [after connecting](remote.md#sett
 | ☐ | B13 | On Windows 11: add `setup: ["powershell -NoProfile -File x.ps1"]` with a script `x.ps1`, renew the space; then the same with `-ExecutionPolicy RemoteSigned` | Note whether the first one fails; the second one works | [configuration.md](configuration.md#setup) |
 | ☐ | B14 | Run a task with colored output from "Tasks: Run Task", once through SSH or a tunnel; end it with Ctrl+C | Colors and umlauts are right, the program ends | [configuration.md](configuration.md#tasks) |
 | ☐ | B15 | An entry in `.vscode/tasks.json` with a `problemMatcher` | Errors appear under "Problems" | [configuration.md](configuration.md#tasks) |
+| ☐ | B16 | Open [`examples/node-app`](../examples/node-app/README.md), run the task `test`; note the seconds of all steps in the log | It passes; with Defender, unpacking Node and `npm ci` can take long | [P04](problems.md#p04-start-time-with-active-defender-is-unknown) |
 
 ## C. Command line
 
@@ -130,10 +131,11 @@ E4 and E5, for each service that you use:
 | ☐ | F6 | Computer with App Control or AppLocker: steps A1 to A6 | Note what is blocked. If only the guard is blocked, the space works and the log says so | [P20](problems.md#p20-programs-that-detach-themselves-survive) |
 | ☐ | F7 | Execution policy `AllSigned` by group policy | Note the message | [P34](problems.md#p34-scripts-of-the-command-line-can-be-blocked) |
 | ☐ | F8 | Virus scanner of the company instead of Defender: part A | Nothing is reported or deleted; note the seconds | [P20](problems.md#p20-programs-that-detach-themselves-survive) |
+| ☐ | F9 | `NodeMirror` and an `.npmrc` with an internal registry, with the internet blocked: `examples/node-app` | The space starts and the tests pass | [company-rules.md](company-rules.md#mirrors) |
 
 Never switch protection off for a test on a computer that you work with.
 
 ## Not in this list
 
-Node, Python, Git, .NET, the debugger and the proxy settings are not built yet. They get automatic tests with their
+Python, Git, .NET, the debugger and the proxy settings are not built yet. They get automatic tests with their
 [work packages](work-packages.md). What still needs a person is then added here.
