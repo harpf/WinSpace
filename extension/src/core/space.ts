@@ -15,6 +15,8 @@ export interface ToolSetup {
   id: string;
   /** Verified archive. Without it the tool belongs to Windows. */
   archive?: { file: string; options?: Omit<UnpackOptions, "signal"> };
+  /** Changes files of the tool right after unpacking. */
+  adapt?: (folder: string) => Promise<void>;
   /** Gets the folder of the tool, or undefined without an archive. */
   environment(folder: string | undefined, paths: SpacePaths): ToolEnvironment;
 }
@@ -162,6 +164,7 @@ async function placeTools(tools: ToolSetup[], paths: SpacePaths, signal: AbortSi
     if (!tool.archive) return tool.environment(undefined, paths);
     const folder = path.join(paths.tools, tool.id);
     await unpack(tool.archive.file, folder, { ...tool.archive.options, ...(signal && { signal }) });
+    await tool.adapt?.(folder);
     return tool.environment(folder, paths);
   }));
 }

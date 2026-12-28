@@ -38,11 +38,12 @@ it("Git works in a space without Git on the computer, and only if it is listed",
       assert.equal((await run(first, "where git")).output.toLowerCase(), path.join(own, "cmd", "git.exe").toLowerCase());
       for (const name of ["find", "sort"]) assert.match((await run(first, `where ${name}`)).output, /^C:\\Windows\\/i);
 
-      const settings = (await run(first, "git config --list --show-origin")).output;
+      const settings = (await run(first, "git -c core.quotePath=false config --list --show-origin")).output;
       console.log(`::notice title=Git settings::${settings.replaceAll(first.space.paths.root, "SPACE").replaceAll("\n", "%0A").replaceAll("\t", " ")}`);
       for (const [, file = ""] of settings.matchAll(/^file:"?([^\t"]+)/gm)) assert.ok(path.resolve(file.replaceAll("\\\\", "\\")).toLowerCase().startsWith(own.toLowerCase()), file);
 
       assert.equal((await run(first, "git init -q -b main . && git add . ")).code, 0);
+      console.log(`::notice title=Git LFS::${(await run(first, "git lfs version")).output.replaceAll("\n", "%0A")}`);
       const nobody = await run(first, "git commit -q -m first");
       console.log(`::notice title=Git without a name::${nobody.code} ${nobody.output.replaceAll("\n", "%0A")}`);
       assert.equal((await run(first, "git -c user.name=Jörg -c user.email=j@example.com commit -q --allow-empty -m Größe")).code, 0);

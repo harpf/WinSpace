@@ -1,3 +1,4 @@
+import * as fs from "node:fs/promises";
 import * as path from "node:path";
 import { WinSpaceError } from "./errors.ts";
 import { NotFoundError, type HttpClient } from "./http.ts";
@@ -59,8 +60,24 @@ export function gitSetup(archive: string): ToolSetup {
   return {
     id: ID,
     archive: { file: archive },
+    adapt: async (folder) => {
+      const file = path.join(folder, "etc", "gitconfig");
+      await fs.writeFile(file, withoutIncludes(await fs.readFile(file, "utf8")));
+    },
     environment: (folder = "") => ({ path: [path.join(folder, "cmd")], variables: {} }),
   };
+}
+
+/**
+ * The settings that come with MinGit include those of a Git that is installed under "Program
+ * Files". A space must not depend on them, see P41 in docs/problems.md.
+ */
+export function withoutIncludes(settings: string): string {
+  let inside = false;
+  return settings.split("\n").filter((line) => {
+    if (/^\s*\[/.test(line)) inside = /^\s*\[include(if)?[\s\]]/i.test(line);
+    return !inside;
+  }).join("\n");
 }
 
 /** Where the Git of a space is. */

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { NotFoundError, type HttpClient } from "../../src/core/http.ts";
 import { WinSpaceError } from "../../src/core/errors.ts";
-import { newestGit, resolveGit } from "../../src/core/minGit.ts";
+import { newestGit, resolveGit, withoutIncludes } from "../../src/core/minGit.ts";
 import { code } from "./expect.ts";
 
 const a = "a".repeat(64);
@@ -42,6 +42,10 @@ describe("Git", () => {
     await assert.rejects(resolveGit("9.0.0", client), code("VERSION_NOT_FOUND", /v9\.0\.0\.windows\.1/));
     const limited = { getText: () => Promise.reject(new WinSpaceError("DOWNLOAD_FAILED", "x answered with HTTP 403.")) } as unknown as HttpClient;
     await assert.rejects(resolveGit("2.47.1", limited), code("DOWNLOAD_FAILED", /60 questions/));
+  });
+
+  it("does not include settings of the computer", () => {
+    assert.equal(withoutIncludes("[core]\r\n\ta = 1\r\n[include]\r\n\tpath = C:/x\r\n\tpath = C:/y\r\n[includeIf \"gitdir:x\"]\r\n\tpath = z\r\n[credential]\r\n\thelper = manager\r\n"), "[core]\r\n\ta = 1\r\n[credential]\r\n\thelper = manager\r\n");
   });
 
   it("suggests the newest version", async () => assert.deepEqual(await newestGit(client), ["2.56.1.windows.2"]));
