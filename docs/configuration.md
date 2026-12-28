@@ -3,11 +3,9 @@
 A project is configured by one file: `winspace.yaml` in the project folder. Commit it
 to your repository, together with `winspace.lock`. [Profiles](#profiles) add variants of it.
 
-> **State of development.** The current extension checks everything described here. It can
-> carry out `space`, `tools.powershell`, `tools.node`, `tools.python`, `env`, `powershell.module`, `powershell.systemModules` and
-> `powershell.dependencies` from the PowerShell Gallery, a folder or `powershell.repositories`, `powershell.tests`, `clean`, `setup` and `tasks`. With
-> `tools.git` the space does not start and the message names the
-> entry. Their effects described here are planned, see the [technical plan](technical-plan.md).
+> **State of development.** WinSpace carries out everything described here, except for `tools.git` and the setting
+> `winspace.mirrors`. With `tools.git` the space does not start and the message names the entry. New to WinSpace? Begin with
+> [Getting started](getting-started.md).
 
 - [Smallest file](#smallest-file) · [Complete example](#complete-example)
 - [Creating the file](#creating-the-file) · [Basic rules](#basic-rules)
@@ -37,7 +35,7 @@ also a button for it in the WinSpace view.
 - Without a network, WinSpace takes the versions it knows and says so in the log.
 - Existing files are never overwritten. The space starts as soon as the file exists; change
   the file afterwards as you like.
-- Projects for Node and Python are not proposed yet.
+- Projects for Node and Python are not proposed yet. Start from an [example](getting-started.md#node-and-python).
 
 ## Smallest file
 
@@ -47,6 +45,8 @@ name: my-project
 ```
 
 ## Complete example
+
+It shows every entry once. Real files are much shorter, and `git` is [not supported yet](#tools).
 
 ```yaml
 version: 1
@@ -762,6 +762,10 @@ They belong to a computer, not to a project, so a project cannot change them.
 | WinSpace: Delete Stored Login | See [logins](#logins-for-repositories) | available |
 | WinSpace: Delete Downloaded Archives | Frees disk space | available |
 
+The view in the side bar has further commands in its context menus: Open Project, Open Project in New Window, Remove from List, Change Version,
+Remove Module, Refresh, End This Space, Delete Download, Duplicate, Rename and Delete. They are described under [view in the side bar](#view-in-the-side-bar)
+and the sections after it.
+
 Without VS Code, for example on a CI server, use the [command line](command-line.md).
 
 The extension [YAML](https://marketplace.visualstudio.com/items?itemName=redhat.vscode-yaml)
@@ -770,31 +774,4 @@ passes its schema on to it. The checks also work without it.
 
 ## Error messages
 
-| Message | What to do |
-| --- | --- |
-| `Install-Module is blocked in a space ...` | See [trying a module in a terminal](#trying-a-module-in-a-terminal) |
-| `winspace.lock does not match the configuration ...` | Only on the command line with `--locked`, see [CI](command-line.md#ci) |
-| `... needs a login`, `... has refused the login` | Renew the space and enter it, see [logins](#logins-for-repositories) |
-| `... both need ...` | Add the named module with its source under `powershell.dependencies` |
-| `... comes from a folder and needs ...` | Add the named module under `powershell.dependencies`, with `path` if it is internal |
-| `... has version ..., but winspace.yaml names ...` | Correct the version, or use "Update" in the form |
-| `The folder ... does not exist` | Check `path`; it is relative to the project. For shares see [working on a server](remote.md) |
-| `WinSpace supports only Pester 6 | Enter a version 6, for example `"6.3.0"`, and adapt the tests if necessary |
-| `Tests need Pester. Add it to ...` | Add `Pester: "6.3.0"` under `powershell.dependencies` |
-| `Tests loaded modules of this computer that do not belong to the space` | Something loads a module by its full path. Add it under `powershell.dependencies` and load it by its name |
-| `PowerShell ... ended without a result` | A test probably called `exit`; look at the output of the run |
-| `VS Code blocks servers that are not allowed yet` | See [servers for shares](#servers-for-shares) |
-| `The templates of your company in ... cannot be read` | Spaces work without them. Check the network, see [templates](company-rules.md#templates) |
-| `... is blocked by a rule of your company` | Remove the entry or ask the contact in the message. See [rules for companies](company-rules.md) |
-| `This version of WinSpace does not support: ...` | Remove the entry for now, see the state of development above |
-| `must be in quotes: "3.1"` | Write the version you mean in quotes, for example `"3.10.11"` |
-| `must be an exact version such as ...` | Give all parts of the version |
-| `Unknown entry "...". Did you mean "..."?` | Correct the name |
-| `"powershell" needs a version under "tools.powershell"` | Add `tools: { powershell: ["5.1"] }` |
-| `The repository "..." is not listed` | Add it under `powershell.repositories` or correct the name |
-| `can have either "path" or "repository", not both` | Decide on one source |
-| `Unknown placeholder` | Only `${project}` and `${space}` exist |
-| `cannot be cleaned`, `was not cleaned` | See [clean](#clean) |
-| `The setup command "..." failed with exit code ...` | Look at the output in the log and try the command in a terminal of the space, see [setup](#setup) |
-| `A command must be on one line` | Use several entries, `&&` or a script |
-| `... because another space works in this project` | End it, or use a profile with `clean: []`, see [clean](#clean) |
+[Solving problems](troubleshooting.md) lists all messages and error codes with their solution.

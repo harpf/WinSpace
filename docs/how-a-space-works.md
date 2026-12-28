@@ -22,7 +22,7 @@ Only `winspace start` leaves one behind for [several calls](command-line.md#seve
 
 ## Session
 
-Planned behaviour, see the [technical plan](technical-plan.md#7-lifecycle).
+What happens between opening and closing a project. Details are in the [technical plan](technical-plan.md#7-lifecycle).
 
 ```mermaid
 sequenceDiagram
@@ -30,40 +30,44 @@ sequenceDiagram
     participant V as VS Code
     participant E as WinSpace (extension host)
     participant D as Disk
-    participant P as PowerShell process
+    participant P as Processes of the space
     U->>V: opens trusted project
     V->>E: activates extension
-    E->>D: reads winspace.yaml, deletes leftovers
-    E->>D: checks archives, downloads missing ones
-    E->>D: creates space folder, unpacks tools
-    E->>E: starts the guard
-    E->>P: starts process for modules
-    P->>D: loads packages into the space
-    P-->>E: ends, exit code 0
+    E->>D: deletes spaces of ended windows
+    E->>E: reads winspace.yaml, checks rules of the company
+    E->>D: checks downloaded tools, loads missing ones
+    E->>D: creates the folder, unpacks only the listed tools
+    E->>P: starts the guard
+    E->>D: removes the folders under clean
+    E->>D: loads PowerShell modules into the space
     E->>P: runs the commands under setup, one after the other
-    Note over E,D: Space is ready. Only the guard is running.
-    U->>V: opens a terminal
-    V->>P: starts powershell.exe or pwsh.exe with the space's variables
-    P->>P: sets PSModulePath, loads the module
+    E->>D: writes winspace.lock if something is new
+    Note over E,P: The space is ready. Only the guard is running.
+    U->>V: opens a terminal or runs a task
+    V->>P: starts the program with the variables of the space
     U->>V: closes the project
     E->>P: ends all processes, the guard last
-    E->>D: moves folder to trash, deletes it
+    E->>D: moves the folder to trash, deletes it
 ```
 
 ## Test run
+
+Once for each version of PowerShell, or for each combination of the [test matrix](configuration.md#testmatrix). Such a space contains only
+PowerShell and the modules: no Node or Python, no `clean` and no `setup`.
 
 ```mermaid
 sequenceDiagram
     participant E as WinSpace (extension host)
     participant D as Disk
-    participant P as PowerShell process
-    E->>D: creates new folder, copies the module
-    E->>P: starts process (hidden)
-    P->>D: loads Pester and dependencies
-    P->>P: runs the tests
-    P->>D: writes result.json
+    participant P as Processes of the space
+    E->>D: creates a new folder, unpacks PowerShell 7 if needed
+    E->>P: starts the guard
+    E->>D: loads Pester and dependencies, copies the module
+    E->>P: starts PowerShell without a window
+    P->>P: runs the tests in the project folder
+    P->>D: writes the report
     P-->>E: ends
-    E->>D: reads the result, deletes the folder
+    E->>D: reads the report, deletes the folder
 ```
 
 ## Extended flow

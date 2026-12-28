@@ -35,6 +35,9 @@ an environment that is defined in the repository and starts empty every time.
 4. Trust the folder. WinSpace creates the space; then open a terminal with **WinSpace: Open Terminal** or run
    the tests in the Test Explorer.
 
+[Getting started](docs/getting-started.md) shows these steps in detail and the daily work after them. If something fails, see
+[Solving problems](docs/troubleshooting.md).
+
 ## Configuration
 
 ```yaml
@@ -105,7 +108,7 @@ winspace start    # a space for several calls, for example from an agent
 | Git, .NET | planned (M2) |
 | Debugger | planned (M3) |
 
-The [work packages](docs/work-packages.md) show what comes next, the [problem log](docs/problems.md) known limits.
+The [changelog](CHANGELOG.md) lists what each version added, the [work packages](docs/work-packages.md) what comes next, the [problem log](docs/problems.md) known limits.
 
 ## Platforms
 

@@ -95,10 +95,10 @@ Done: 2.1 to 2.6. Next: 2.7.
 
 | ID | Package | Done when | After |
 | --- | --- | --- | --- |
-| 4.1 | User documentation and troubleshooting by error code | Every code from section 12 is covered | M3 |
+| 4.1 | User documentation and [troubleshooting by error code](troubleshooting.md); begun on 2026-12-28 and checked by a test since then, final review here | Every code from section 12 is covered | M3 |
 | 4.2 | German messages | All texts are translated | M3 |
 | 4.3 | Test on a fresh Windows 11, on Server 2022 and 2025 in all three ways, and in a restricted company setup | Checklist is complete | M3 |
-| 4.4 | Notice file, changelog, icon, Marketplace account | Requirements of the Marketplace are met | M3 |
+| 4.4 | Notice file, icon, Marketplace account | Requirements of the Marketplace are met | M3 |
 | 4.5 | Release workflow | A tag creates a release with VSIX and checksum | 4.4 |
 | 4.6 | Version 1.0 | VSIX is published on GitHub and in the Marketplace | 4.1 to 4.5 |
 

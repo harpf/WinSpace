@@ -112,7 +112,8 @@ changed decisions there. In short:
 ## Working rules
 
 - `docs/configuration.md` describes every setting. Change it together with the schema
-  and mark what is only planned.
+  and mark what is only planned. `docs/development.md` lists which documents belong to which change; add every
+  version to `CHANGELOG.md`. `docs.test.ts` checks links, error codes, commands, rules and source files.
 - Code, comments, commit messages and documentation are in English.
 - Work on a branch; do not commit to `main` directly.
 - Pin exact versions and verify checksums of everything WinSpace downloads.
