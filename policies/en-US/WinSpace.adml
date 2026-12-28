@@ -9,6 +9,8 @@
       <string id="GalleryMirror_Help">WinSpace loads PowerShell modules from this address instead of https://www.powershellgallery.com/api/v2. It must begin with https:// and offer the same interface (NuGet version 2).</string>
       <string id="PowerShellMirror">Load PowerShell 7 from an internal address</string>
       <string id="PowerShellMirror_Help">WinSpace loads PowerShell 7 from this address instead of https://github.com/PowerShell/PowerShell/releases/download. It must begin with https:// and contain the same folders and files, for example v7.6.11/PowerShell-7.6.11-win-x64.zip and v7.6.11/hashes.sha256.</string>
+      <string id="NodeMirror">Load Node from an internal address</string>
+      <string id="NodeMirror_Help">WinSpace loads Node from this address instead of https://nodejs.org/dist, if a project uses Node. It must begin with https:// and contain the same folders and files, for example v24.24.0/node-v24.24.0-win-x64.zip and v24.24.0/SHASUMS256.txt. Packages of npm are not affected.</string>
       <string id="AllowedModules">Allowed PowerShell modules</string>
       <string id="AllowedModules_Help">One name per line, * stands for any characters, for example Company.*. Only these modules may be loaded, also as a dependency of others. Remember Pester if tests are used.</string>
       <string id="BlockedModules">Blocked PowerShell modules</string>
@@ -27,6 +29,7 @@
     <presentationTable>
       <presentation id="GalleryMirror"><textBox refId="GalleryMirror"><label>Address:</label></textBox></presentation>
       <presentation id="PowerShellMirror"><textBox refId="PowerShellMirror"><label>Address:</label></textBox></presentation>
+      <presentation id="NodeMirror"><textBox refId="NodeMirror"><label>Address:</label></textBox></presentation>
       <presentation id="AllowedModules"><multiTextBox refId="AllowedModules">Modules:</multiTextBox></presentation>
       <presentation id="BlockedModules"><multiTextBox refId="BlockedModules">Modules:</multiTextBox></presentation>
       <presentation id="MinimumPowerShell"><textBox refId="MinimumPowerShell"><label>Version:</label></textBox></presentation>

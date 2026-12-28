@@ -9,6 +9,17 @@ unless stated otherwise.
 active protection will be slower, especially when unpacking. Windows 11 was not
 measured. Both follow in work package 0.4.
 
+## Node example
+
+2026-12-28, `examples/node-app` on the servers of GitHub, first and second start. Packages are loaded again at every start.
+
+| | Server 2022 and 2025 |
+| --- | --- |
+| Loading and checking Node 24.24.0 | 0.1 to 0.6 s |
+| Creating the space with Node | 2.5 to 6.1 s |
+| `clean` | up to 0.7 s |
+| `npm ci` with three packages | 8.9 to 21.5 s |
+
 ## Kept space of the command line
 
 Trial on 2026-12-27 on Windows Server 2022 and 2025, before package 1.35 was built. Each call prints one line with the module of the example.

@@ -55,6 +55,7 @@ and what was decided. Read it before working on the affected part.
 | [P08](#p08-no-published-checksum-for-some-downloads) | No published checksum for some downloads | solved except for modules | confirmed | 2.1 |
 | [P23](#p23-parallel-spaces-share-the-project-folder) | Parallel spaces share the project folder | solved for `clean` | confirmed | 2.2 |
 | [P38](#p38-cmdexe-notices-a-new-code-page-too-late) | `cmd.exe` notices a new code page too late | solved | confirmed | 2.3 |
+| [P39](#p39-private-npm-registries-with-a-login) | Private npm registries with a login | open | confirmed | 2.9 |
 
 ## Open
 
@@ -146,6 +147,15 @@ Solved in M1 except for one folder.
 - **Change in 1.37:** WinSpace now loads this module explicitly before it reads a manifest, as it did in 5.1.
 - **Open:** the failure cannot be repeated on purpose, so it is not proven that this helps. Terminals and
   tests in 7 still rely on automatic loading. If it appears there, load the module in `Enter-Space.ps1` too.
+
+### P39 Private npm registries with a login
+
+- **Effect:** `npm ci` cannot load packages from a registry that needs a login.
+- **Cause:** a space does not see the `.npmrc` of the user profile, where npm keeps tokens, nor variables such as `NPM_TOKEN`. This
+  is intended, nothing from the profile may reach a space.
+- **Until then:** registries without a login work with an `.npmrc` in the project. Do not write tokens into it or into `winspace.yaml`.
+- **Next step:** decide in 2.9 how a login for tools reaches a space, for example from the secret storage as for PowerShell
+  repositories. The same question comes up for `pip` and NuGet.
 
 ## Accepted limitations
 

@@ -5,7 +5,7 @@ Describe your tools, dependencies and setup steps in one YAML file and start eve
 session and test run in a clean space. No WSL, no Docker, no admin rights.
 
 > **Early development.** The extension and the command line can be tried, but there is no release yet and
-> entries of `winspace.yaml` can still change. Today WinSpace supports PowerShell projects; Node, Python, Git
+> entries of `winspace.yaml` can still change. Today WinSpace supports PowerShell and Node projects; Python, Git
 > and .NET are planned.
 
 ## Why
@@ -100,7 +100,8 @@ winspace start    # a space for several calls, for example from an agent
 | [Rules for companies](docs/company-rules.md): allowed modules, mirrors, shared templates | works; group policy template not tested |
 | [Command line](docs/command-line.md) for CI servers, scripts and agents | works; Forgejo not tested |
 | Windows 11, real connections through Remote-SSH and tunnels | [not tested yet](docs/manual-tests.md) |
-| Node, Python, Git, .NET | planned (M2) |
+| [Node](examples/node-app/README.md), if a project lists it | works; private npm registries with a login not yet |
+| Python, Git, .NET | planned (M2) |
 | Debugger | planned (M3) |
 
 The [work packages](docs/work-packages.md) show what comes next, the [problem log](docs/problems.md) known limits.

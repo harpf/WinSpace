@@ -4,9 +4,9 @@ A project is configured by one file: `winspace.yaml` in the project folder. Comm
 to your repository, together with `winspace.lock`. [Profiles](#profiles) add variants of it.
 
 > **State of development.** The current extension checks everything described here. It can
-> carry out `space`, `tools.powershell`, `env`, `powershell.module`, `powershell.systemModules` and
+> carry out `space`, `tools.powershell`, `tools.node`, `env`, `powershell.module`, `powershell.systemModules` and
 > `powershell.dependencies` from the PowerShell Gallery, a folder or `powershell.repositories`, `powershell.tests`, `clean`, `setup` and `tasks`. With
-> any other entry (`node`, `python`, `git`) the space does not start and the message names the
+> any other entry (`python`, `git`) the space does not start and the message names the
 > entry. Their effects described here are planned, see the [technical plan](technical-plan.md).
 
 - [Smallest file](#smallest-file) · [Complete example](#complete-example)
@@ -142,7 +142,14 @@ brings along.
 
 - Windows PowerShell 5.1 belongs to Windows. Its exact version cannot be chosen.
 - Tests run in every listed version of PowerShell.
-- `node`, `python` and `git` follow in milestone M2.
+- `python` and `git` follow in milestone M2.
+- **Node** brings `npm`, `npx` and `corepack`. It is loaded only if `node` is listed, as a ZIP file from nodejs.org with its published checksum. Test runs
+  with Pester do not load it.
+  - `npm install --global` puts packages into the space. They end with it, so list them under [`setup`](#setup) if they are always needed.
+  - The cache of `npm` is empty in every new space. Packages are loaded again each time; `package-lock.json` decides about their versions and checksums.
+  - The settings in the `.npmrc` of your user profile do not reach the space. An `.npmrc` in the project works. **Private registries
+    that need a login are not supported yet,** see [P39](problems.md#p39-private-npm-registries-with-a-login). Never write a token into the project.
+  - A complete example is in [`examples/node-app`](../examples/node-app/README.md).
 
 ## `powershell`
 

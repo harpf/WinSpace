@@ -3,13 +3,14 @@ import * as path from "node:path";
 import { GALLERY, parseConfig, parseProfile, problemAt, type Config, type ConfigProblem } from "./config.ts";
 import { WinSpaceError } from "./errors.ts";
 import type { HttpClient } from "./http.ts";
-import { GALLERY_ADDRESS, kindOfRepository, POWERSHELL_ADDRESS, POWERSHELL_LTS } from "./sources.ts";
+import { GALLERY_ADDRESS, kindOfRepository, NODE_ADDRESS, POWERSHELL_ADDRESS, POWERSHELL_LTS } from "./sources.ts";
 import { compareVersions } from "./versions.ts";
 
 /** Rules that an administrator sets for a computer, see docs/company-rules.md. */
 export interface Rules {
   galleryMirror?: string;
   powershellMirror?: string;
+  nodeMirror?: string;
   /** Patterns such as "Company.*". Undefined: all modules are allowed. */
   allowedModules?: string[];
   blockedModules?: string[];
@@ -24,7 +25,7 @@ export interface Rules {
 }
 
 export const RULES_KEY = "SOFTWARE\\Policies\\WinSpace";
-export const RULE_NAMES = ["GalleryMirror", "PowerShellMirror", "AllowedModules", "BlockedModules", "MinimumPowerShell", "AllowModulesFromPath", "AllowedRepositories", "TemplateFolder", "ContactText"] as const;
+export const RULE_NAMES = ["GalleryMirror", "PowerShellMirror", "NodeMirror", "AllowedModules", "BlockedModules", "MinimumPowerShell", "AllowModulesFromPath", "AllowedRepositories", "TemplateFolder", "ContactText"] as const;
 
 export interface RegistryValue {
   name: string;
@@ -46,9 +47,10 @@ export function parseRules(values: RegistryValue[]): Rules {
     const list = data.flatMap((d) => d.split(/[;,\r\n]/)).map((d) => d.trim()).filter(Boolean);
     switch (rule) {
       case "GalleryMirror":
-      case "PowerShellMirror": {
+      case "PowerShellMirror":
+      case "NodeMirror": {
         if (!URL.canParse(text) || new URL(text).protocol !== "https:" || /[?#]/.test(text)) throw wrong(rule, `"${text}" is not an address that begins with https://.`);
-        rules[rule === "GalleryMirror" ? "galleryMirror" : "powershellMirror"] = text.replace(/\/+$/, "");
+        rules[rule === "GalleryMirror" ? "galleryMirror" : rule === "NodeMirror" ? "nodeMirror" : "powershellMirror"] = text.replace(/\/+$/, "");
         break;
       }
       case "AllowedModules":
@@ -189,6 +191,7 @@ export function describeRules(rules: Rules): string {
   const parts = [
     rules.galleryMirror && `modules from ${rules.galleryMirror}`,
     rules.powershellMirror && `PowerShell 7 from ${rules.powershellMirror}`,
+    rules.nodeMirror && `Node from ${rules.nodeMirror}`,
     rules.allowedModules && `allowed modules: ${rules.allowedModules.join(", ")}`,
     rules.blockedModules && `blocked modules: ${rules.blockedModules.join(", ")}`,
     rules.minimumPowerShell && `PowerShell 7 from version ${rules.minimumPowerShell}`,
@@ -200,10 +203,11 @@ export function describeRules(rules: Rules): string {
   return parts.length === 0 ? "None" : parts.join("; ");
 }
 
-export function mirrorsOf({ galleryMirror, powershellMirror }: Rules): { from: string; to: string }[] {
+export function mirrorsOf({ galleryMirror, powershellMirror, nodeMirror }: Rules): { from: string; to: string }[] {
   return [
     ...(galleryMirror === undefined ? [] : [{ from: GALLERY_ADDRESS, to: galleryMirror }]),
     ...(powershellMirror === undefined ? [] : [{ from: POWERSHELL_ADDRESS, to: powershellMirror }, { from: POWERSHELL_LTS, to: `${powershellMirror}/lts.json` }]),
+    ...(nodeMirror === undefined ? [] : [{ from: NODE_ADDRESS, to: nodeMirror }]),
   ];
 }
 

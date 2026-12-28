@@ -65,7 +65,7 @@ Until then decision 2 applies; a change affects one function in `space.ts`.
 
 ## M2 Tools
 
-Done: 2.1 to 2.4. Next: 2.5.
+Done: 2.1 to 2.5. Next: 2.6.
 
 | ID | Package | Done when | After |
 | --- | --- | --- | --- |

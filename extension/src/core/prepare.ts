@@ -8,6 +8,7 @@ import { applyCombination, combinationsOf } from "./matrix.ts";
 import { copyModule } from "./moduleCopy.ts";
 import { REQUEST_FOLDER } from "./moduleRequests.ts";
 import { checkModules, installModules } from "./modules.ts";
+import { nodeSetup, resolveNode } from "./node.ts";
 import { powerShellSetup, resolvePowerShell, shellsOf, type ScriptFolder, type Shell } from "./powershell.ts";
 import { loadConfig, profileFile } from "./profiles.ts";
 import { useProject } from "./projectUse.ts";
@@ -57,7 +58,7 @@ export async function readConfig(project: string, profile: string): Promise<Conf
 export function unsupported(config: Config): string[] {
   const { tools } = config;
   return [
-    ...(["node", "python", "git"] as const).filter((t) => tools[t] !== undefined).map((t) => `tools.${t}`),
+    ...(["python", "git"] as const).filter((t) => tools[t] !== undefined).map((t) => `tools.${t}`),
   ];
 }
 
@@ -94,6 +95,13 @@ export async function prepareSpace({ project, profile, root, scripts, http, read
     const { entry, file } = await step(`Loading PowerShell ${seven}`, () => loadLocked(store, lock.tools.powershell, { version: seven }, () => resolvePowerShell(seven, http, signal), { signal, ...(locked && { locked: { file: lockFile(profile), name: "PowerShell" } }) }));
     next.tools.powershell = entry;
     tools.push(powerShellSetup(file, listed && skipUnlisted(listed, test === undefined)));
+  }
+  // Test runs with Pester need only PowerShell
+  const { node } = config.tools;
+  if (test === undefined && node !== undefined) {
+    const { entry, file } = await step(`Loading Node ${node}`, () => loadLocked(store, lock.tools.node, { version: node }, () => resolveNode(node, http, signal), { signal, ...(locked && { locked: { file: lockFile(profile), name: "Node" } }) }));
+    next.tools.node = entry;
+    tools.push(nodeSetup(file, node));
   }
   const space = await step("Creating the space", () => createSpace(root, { kind: test === undefined ? "session" : "test", project, profile, tools, env: config.env, signal, guard: { scripts, log }, ...(listed && { systemModules: listed }) }));
   try {

@@ -1,0 +1,16 @@
+# Development environment of this project. WinSpace creates it anew at every start.
+# All entries: https://github.com/harpf/WinSpace/blob/main/docs/configuration.md
+version: 1
+name: node-app
+
+tools:
+  node: "24.24.0"
+
+# Nothing old stays behind: removed at every start, then installed again
+clean: [node_modules, dist]
+setup:
+  - npm ci
+
+tasks:
+  build: npm run build
+  test: npm test
