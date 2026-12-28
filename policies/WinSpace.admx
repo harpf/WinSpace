@@ -25,6 +25,11 @@
       <supportedOn ref="windows:SUPPORTED_Windows_10_0" />
       <elements><text id="NodeMirror" valueName="NodeMirror" required="true" /></elements>
     </policy>
+    <policy name="PythonMirror" class="Machine" displayName="$(string.PythonMirror)" explainText="$(string.PythonMirror_Help)" key="SOFTWARE\Policies\WinSpace" presentation="$(presentation.PythonMirror)">
+      <parentCategory ref="WinSpace" />
+      <supportedOn ref="windows:SUPPORTED_Windows_10_0" />
+      <elements><text id="PythonMirror" valueName="PythonMirror" required="true" /></elements>
+    </policy>
     <policy name="AllowedModules" class="Machine" displayName="$(string.AllowedModules)" explainText="$(string.AllowedModules_Help)" key="SOFTWARE\Policies\WinSpace" presentation="$(presentation.AllowedModules)">
       <parentCategory ref="WinSpace" />
       <supportedOn ref="windows:SUPPORTED_Windows_10_0" />

@@ -5,7 +5,7 @@
 | Path | Content |
 | --- | --- |
 | `extension/src/core/` | Logic without VS Code |
-| `extension/src/cli/` | [Command line](command-line.md): `arguments.ts` reads the call, `main.ts` carries it out, `index.ts` connects it with the process |
+| `extension/src/cli/` | [Command line](command-line.md): `arguments.ts` reads the call, `main.ts` carries it out, `start.ts` handles spaces for several calls, `index.ts` connects it with the process |
 | `extension/src/vscode/` | Everything that uses the VS Code API |
 | `extension/test/unit/` | Tests that run in Node |
 | `extension/test/integration/` | Test that runs in a real VS Code |
@@ -47,7 +47,7 @@
 | `coverage.ts` | Adds up the coverage of several versions and writes it as Cobertura |
 | `moduleCopy.ts` | Copies the module of the project into a test space |
 | `space.ts` | Creates and ends spaces, removes leftovers |
-| `environment.ts` | Builds the variables of a space |
+| `python.ts` | Python as a tool of a space, newest versions |
 | `node.ts` | Node as a tool of a space, versions with long-term support |
 | `tasks.ts` | Runs the command of a task and prepares its output for a terminal |
 | `setup.ts` | Runs the commands under `setup` with `cmd.exe` |
@@ -64,6 +64,7 @@
 | `repositories.ts` | Finds packages in the Gallery, NuGet v2 and v3 and folders |
 | `systemModules.ts` | Offers only the listed modules of Windows and PowerShell |
 | `versions.ts`, `nuspec.ts` | Version rules and package descriptions |
+| `environment.ts` | Builds the variables of a space |
 | `errors.ts` | Errors with stable codes |
 
 | File in `src/vscode/` | Purpose |
@@ -78,6 +79,8 @@
 | `tests.ts` | Pester in the Test Explorer |
 | `browser.ts` | View with profiles, projects and templates |
 | `terminals.ts` | Terminals in spaces |
+| `tasks.ts` | Tasks of VS Code in a pseudoterminal |
+| `logins.ts` | Asks for logins and keeps them in the secret storage |
 | `diagnostics.ts` | Marks errors in `winspace.yaml` |
 
 `extension/src/webview/` holds the page of the form. It runs in a browser without Node and has
@@ -85,6 +88,40 @@ its own `tsconfig.json`. It imports only types.
 
 `extension/scripts/` holds the PowerShell scripts that run in a space. They contain ASCII
 characters only, because 5.1 reads other files wrongly.
+
+| Script | Purpose |
+| --- | --- |
+| `Enter-Space.ps1` | Start of every terminal and test: module path, modules, blocked commands, `Install-SpaceModule` |
+| `Invoke-InSpace.ps1` | Runs a script or text for `winspace run` |
+| `Invoke-Tests.ps1` | Runs Pester and writes the report |
+| `Read-Manifest.ps1` | Reads the manifest of a module |
+| `Guard.ps1` | Holds the job object that ends everything in the space |
+
+## Adding a tool
+
+Node (`node.ts`) and Python (`python.ts`) are the pattern:
+
+1. Source and checksum go into the technical plan, section 9. Without a published SHA-256, ask the owner first.
+2. A file in `src/core/` with one function that finds address and checksum for an exact version, one that returns the folders for `PATH` and the variables, and
+   one that names the newest versions.
+3. An entry in `OPTIONAL_TOOLS` in `prepare.ts`. A space without the entry in `winspace.yaml` must contain and load nothing of it (decision 27).
+4. The address in `sources.ts`, a rule for a mirror in `rules.ts` and in `policies/`.
+5. Schema: remove `x-planned`. Suggestions in `assist.ts`.
+6. Unit tests, and a test in `test/tools/` with the real download and an example in `examples/`.
+7. The documents under [documentation](#documentation).
+
+## Documentation
+
+| Change | Documents |
+| --- | --- |
+| Setting, command, message | [configuration.md](configuration.md), [troubleshooting.md](troubleshooting.md), [getting-started.md](getting-started.md) if beginners need it |
+| Command line | [command-line.md](command-line.md) |
+| Rule of a company | [company-rules.md](company-rules.md) and `policies/` |
+| Flow or architecture | [technical-plan.md](technical-plan.md), [how-a-space-works.md](how-a-space-works.md) |
+| Every package | [work-packages.md](work-packages.md), [CHANGELOG.md](../CHANGELOG.md), `README.md`, `extension/README.md`, `.claude/CLAUDE.md`, and [manual-tests.md](manual-tests.md) for what only a person can test |
+| Problem that cost time | [problems.md](problems.md) |
+
+`docs.test.ts` fails if a link leads nowhere, or if an error code, a command of the extension, a rule or a source file is missing in the documents.
 
 ## Commands
 

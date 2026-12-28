@@ -172,8 +172,8 @@ appear at any time.
 - `start` returns `id`, `project`, `profile` and `idleMinutes`. `list` returns `spaces`, each with these fields, `created` and `lastUse`.
 - After `SETUP_FAILED`, `error` also has `details` with the last lines of the output.
 - `check` returns `problems` with `file`, `message` and, if known, `line`, `column` and `code`.
-- If WinSpace itself fails, `error` contains `code` and `message`. The codes are explained in the
-  [technical plan](technical-plan.md#12-errors-and-logging). `runs` then has only the versions that were finished.
+- If WinSpace itself fails, `error` contains `code` and `message`. The codes are explained under
+  [error codes](troubleshooting.md#error-codes). `runs` then has only the versions that were finished.
 
 ## CI
 

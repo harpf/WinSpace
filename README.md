@@ -5,7 +5,7 @@ Describe your tools, dependencies and setup steps in one YAML file and start eve
 session and test run in a clean space. No WSL, no Docker, no admin rights.
 
 > **Early development.** The extension and the command line can be tried, but there is no release yet and
-> entries of `winspace.yaml` can still change. Today WinSpace supports PowerShell and Node projects; Python, Git
+> entries of `winspace.yaml` can still change. Today WinSpace supports PowerShell, Node and Python projects; Git
 > and .NET are planned.
 
 ## Why
@@ -34,6 +34,9 @@ an environment that is defined in the repository and starts empty every time.
    **WinSpace: Create winspace.yaml**. WinSpace proposes the content for PowerShell projects.
 4. Trust the folder. WinSpace creates the space; then open a terminal with **WinSpace: Open Terminal** or run
    the tests in the Test Explorer.
+
+[Getting started](docs/getting-started.md) shows these steps in detail and the daily work after them. If something fails, see
+[Solving problems](docs/troubleshooting.md).
 
 ## Configuration
 
@@ -101,10 +104,11 @@ winspace start    # a space for several calls, for example from an agent
 | [Command line](docs/command-line.md) for CI servers, scripts and agents | works; Forgejo not tested |
 | Windows 11, real connections through Remote-SSH and tunnels | [not tested yet](docs/manual-tests.md) |
 | [Node](examples/node-app/README.md), if a project lists it | works; private npm registries with a login not yet |
-| Python, Git, .NET | planned (M2) |
+| [Python](examples/python-app/README.md) from 3.11, if a project lists it | works; private indexes with a login not yet |
+| Git, .NET | planned (M2) |
 | Debugger | planned (M3) |
 
-The [work packages](docs/work-packages.md) show what comes next, the [problem log](docs/problems.md) known limits.
+The [changelog](CHANGELOG.md) lists what each version added, the [work packages](docs/work-packages.md) what comes next, the [problem log](docs/problems.md) known limits.
 
 ## Platforms
 

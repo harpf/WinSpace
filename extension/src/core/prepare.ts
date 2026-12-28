@@ -11,6 +11,7 @@ import { checkModules, installModules } from "./modules.ts";
 import { nodeSetup, resolveNode } from "./node.ts";
 import { powerShellSetup, resolvePowerShell, shellsOf, type ScriptFolder, type Shell } from "./powershell.ts";
 import { loadConfig, profileFile } from "./profiles.ts";
+import { pythonSetup, resolvePython } from "./python.ts";
 import { useProject } from "./projectUse.ts";
 import { runSetup } from "./setup.ts";
 import { checkRules, type Rules } from "./rules.ts";
@@ -54,11 +55,17 @@ export async function readConfig(project: string, profile: string): Promise<Conf
   throw new WinSpaceError("CONFIG_INVALID", `${profileFile(profile)}, line ${(first?.start.line ?? 0) + 1}: ${first?.message ?? "not valid"}${more}`);
 }
 
+/** Loaded only if winspace.yaml lists them (decision 27). */
+const OPTIONAL_TOOLS = [
+  { id: "node", name: "Node", resolve: resolveNode, setup: nodeSetup },
+  { id: "python", name: "Python", resolve: resolvePython, setup: pythonSetup },
+] as const;
+
 /** Settings that are valid, but that this version cannot carry out. Ignoring them would mislead. */
 export function unsupported(config: Config): string[] {
   const { tools } = config;
   return [
-    ...(["python", "git"] as const).filter((t) => tools[t] !== undefined).map((t) => `tools.${t}`),
+    ...(["git"] as const).filter((t) => tools[t] !== undefined).map((t) => `tools.${t}`),
   ];
 }
 
@@ -97,11 +104,12 @@ export async function prepareSpace({ project, profile, root, scripts, http, read
     tools.push(powerShellSetup(file, listed && skipUnlisted(listed, test === undefined)));
   }
   // Test runs with Pester need only PowerShell
-  const { node } = config.tools;
-  if (test === undefined && node !== undefined) {
-    const { entry, file } = await step(`Loading Node ${node}`, () => loadLocked(store, lock.tools.node, { version: node }, () => resolveNode(node, http, signal), { signal, ...(locked && { locked: { file: lockFile(profile), name: "Node" } }) }));
-    next.tools.node = entry;
-    tools.push(nodeSetup(file, node));
+  for (const { id, name, resolve, setup } of test === undefined ? OPTIONAL_TOOLS : []) {
+    const version = config.tools[id];
+    if (version === undefined) continue;
+    const { entry, file } = await step(`Loading ${name} ${version}`, () => loadLocked(store, lock.tools[id], { version }, () => resolve(version, http, signal), { signal, ...(locked && { locked: { file: lockFile(profile), name } }) }));
+    next.tools[id] = entry;
+    tools.push(setup(file, version));
   }
   const space = await step("Creating the space", () => createSpace(root, { kind: test === undefined ? "session" : "test", project, profile, tools, env: config.env, signal, guard: { scripts, log }, ...(listed && { systemModules: listed }) }));
   try {

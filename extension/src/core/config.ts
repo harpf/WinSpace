@@ -4,6 +4,8 @@ import schema from "../../../schema/winspace.schema.json" with { type: "json" };
 import { combinationsOf, MAX_COMBINATIONS } from "./matrix.ts";
 import { profileSchema } from "./profileSchema.ts";
 import { parseCleanPath, parseProjectPath } from "./projectPath.ts";
+import { OLDEST_PYTHON } from "./python.ts";
+import { compareVersions } from "./versions.ts";
 
 export const CONFIG_FILE = "winspace.yaml";
 /** Name of the built-in repository. */
@@ -312,6 +314,8 @@ function checkRules(raw: RawConfig, report: Report): void {
     // "." is fine for reading, but not for deleting
     if ("reason" in r && !/^\.?[\\/]?$/.test(value.trim())) report(path, `"${path.join(".")}" ${r.reason}.`);
   };
+  const python = raw.tools?.python;
+  if (python !== undefined && compareVersions(python, OLDEST_PYTHON) < 0) report(["tools", "python"], `WinSpace supports Python from ${OLDEST_PYTHON.replace(/\.0$/, "")}, but not ${python}.`);
   const ps = raw.powershell;
   const seven = (raw.tools?.powershell ?? []).flatMap((v, i) => (v.startsWith("7") ? [i] : []));
   if (seven[1] !== undefined) report(["tools", "powershell", seven[1]], "Only one version of PowerShell 7 is possible here. To test with several, use \"powershell.testMatrix\".");

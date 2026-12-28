@@ -1,7 +1,6 @@
 # Technical plan
 
-Status: complete. All decisions were accepted by the project owner on 2026-12-25; the command line and
-the new order were added on 2026-12-27.
+Status: complete. All decisions were accepted by the project owner, the first ones on 2026-12-25; later ones name their date.
 Changes to a decision are recorded in this file. Work packages: [work-packages.md](work-packages.md).
 Introduction with diagrams: [how-a-space-works.md](how-a-space-works.md).
 Known problems and their solutions: [problems.md](problems.md).
@@ -140,23 +139,20 @@ Dependencies point downwards only. Components receive paths, a logger, an
 
 ### Core interfaces
 
-```ts
-interface ToolModule {
-  readonly id: "powershell" | "node" | "python" | "git";
-  /** Newest version, used by the generator. */
-  latest(ctx: Context): Promise<string>;
-  /** Exact version to download. Null: the tool is part of Windows. */
-  resolve(version: string, ctx: Context): Promise<Artifact | null>;
-  /** Folders for PATH and variables, after unpacking to dir. */
-  environment(dir: string | null, space: SpacePaths): ToolEnvironment;
-  /** Optional work inside the space, for example loading modules. */
-  prepare?(space: Space, ctx: Context): Promise<void>;
-}
+Shortened; the files in `src/core/` are binding, see the [development guide](development.md#where-is-what).
 
+```ts
+// store.ts: something to download
 interface Artifact {
   url: string;
-  sha256?: string;       // from the publisher, if there is one
-  root: string;          // folder inside the archive to use
+  sha256?: string;       // from the lock file or the publisher
+}
+
+// space.ts: a tool in a space. Optional tools are listed in prepare.ts
+interface ToolSetup {
+  id: string;            // folder in "tools"
+  archive?: { file: string };   // missing if the tool belongs to Windows
+  environment(folder: string | undefined, paths: SpacePaths): { path: string[]; variables: Record<string, string> };
 }
 
 interface Space {
@@ -164,12 +160,12 @@ interface Space {
   readonly kind: "session" | "test";
   readonly paths: SpacePaths;
   readonly env: Readonly<Record<string, string>>;
-  dispose(): Promise<void>;   // ends processes, then deletes
+  track(pid: number): void;       // ends with the space
+  dispose(): Promise<boolean>;    // ends processes, then deletes. False: files are still in use
 }
 
-interface Runner {
-  run(space: Space, command: Command, io: ProcessIO): Promise<ExitResult>;
-}
+// processes.ts: the only way to start a program, apart from terminals
+function run(space: Space, command: Command, io?: ProcessIO): Promise<{ code: number }>;
 ```
 
 ### Session states
@@ -192,11 +188,14 @@ An outdated space keeps working; WinSpace only offers to renew it.
   spaces\<pid>-<id>\           one folder per space
     space.json                 owner process, project, profile, kind, creation time
     end-request                exists if another window asks to end the space
+    project-use.json           project and its "clean" folders, for other spaces of the project
+    requests\                  questions of Install-SpaceModule to the extension
+    system\                    junctions to the listed modules of Windows, only with a list
     tools\<tool>\              unpacked for this space
     modules\                   PowerShell modules
     home\                      USERPROFILE, APPDATA, LOCALAPPDATA
     temp\                      TEMP, TMP
-    cache\                     npm, pip and PowerShell analysis caches
+    cache\                     npm, pip and PowerShell analysis caches, packages of modules
     project\                   only in isolated test spaces
   trash\                       spaces being deleted
   templates\                   personal templates, never deleted by WinSpace
@@ -464,14 +463,14 @@ JSON, written by WinSpace, sorted by name so that changes stay readable.
 1. Check workspace trust. Without it nothing is read or run.
 2. Remove spaces whose owner process has ended.
 3. Read and validate `winspace.yaml`.
-4. Resolve tools and update `winspace.lock`.
-5. Download missing archives, in parallel, and verify them.
-6. Create the space and unpack the tools.
+4. Resolve the listed tools: address and checksum from the lock file, otherwise from the publisher.
+5. Download missing archives, one after the other, and verify all of them.
+6. Create the space, start its guard and unpack the tools.
 7. Remove the `clean` folders.
 8. Load PowerShell modules, then run `setup`.
-9. Mark the space as ready and offer terminals.
+9. Write `winspace.lock` if something is new, mark the space as ready and offer terminals.
 
-Steps 1 to 6 do not change the project except for `winspace.lock`. Each step can
+Steps 1 to 6 do not change the project. Each step can
 be cancelled. After a failure or a cancel the space is deleted and the message
 names the step.
 
@@ -564,7 +563,7 @@ Known gaps, to be documented for users:
 | PowerShell modules | PowerShell Gallery, other repositories, paths | none, the first download defines the entry; examined in 1.18, see P08 |
 
 Where nothing better is found, the rule for missing checksums from section 6
-applies. All sources can be redirected to internal mirrors by a machine setting.
+applies. All sources can be redirected to internal mirrors by [rules of a company](company-rules.md#mirrors); a machine setting for it follows in 2.9.
 
 - **PowerShell:** modules are downloaded directly, not with `Install-Module`,
   because that writes to the real user profile. In terminals `Install-Module` is
@@ -574,7 +573,8 @@ applies. All sources can be redirected to internal mirrors by a machine setting.
   checked. GitHub allows 60 questions per hour without a login; the lock file keeps the answer.
 - **Python:** the ZIP file needs no installer or registry entry. Versions before 3.11 have no checksum in the list and are
   refused; a version that does not exist for Windows is answered with the newest one of its line. Packages
-  belong in `.venv`; installing into the tool folder is blocked.
+  belong in `.venv`; installing into the tool folder is blocked with `PIP_REQUIRE_VIRTUALENV`. `setup` and tasks set
+  `PYTHONIOENCODING`, because Python ignores the code page for output into a pipe.
 - **Node:** global packages go into the space and come first in `PATH`, so that a newer `npm` among them is used. The user's
   `.npmrc` stays outside, see P39.
 
@@ -593,10 +593,12 @@ applies. All sources can be redirected to internal mirrors by a machine setting.
 | WinSpace: Show Log | Opens the output channel |
 | WinSpace: Delete Downloaded Archives | Frees disk space |
 
+The commands for profiles, templates, modules and storage are in the [configuration reference](configuration.md#settings-in-vs-code).
+
 | Setting (machine scope) | Default | Meaning |
 | --- | --- | --- |
 | `winspace.root` | `%LOCALAPPDATA%\winspace` | Location of spaces and archives |
-| `winspace.mirrors` | empty | Replacement addresses per source |
+| `winspace.mirrors` | empty | Replacement addresses per source; planned in 2.9 |
 | `winspace.allowHttpFor` | empty | Hosts that may be reached without HTTPS |
 
 - **View:** profiles of the window, known projects and templates in an own side bar.
@@ -681,7 +683,7 @@ the documentation and for tests.
 | `TEST_RUN_FAILED` | Pester does not start or gives no result | Show the reason and the output |
 | `BLOCKED_BY_COMPANY` | A rule of the company forbids a module or version | Name it and the contact |
 | `RULES_INVALID` | Rules of the company cannot be read or understood | Name the rule, start no space |
-| `BLOCKED_BY_POLICY` | AppLocker, execution policy | Name the blocked file |
+| `BLOCKED_BY_POLICY` | AppLocker, execution policy; planned, not built yet | Name the blocked file |
 | `DELETE_REFUSED` | A rule for deleting spaces is not met | Stop, delete nothing |
 | `SPACE_NOT_FOUND` | A call names a kept space that does not exist or has ended | Name it, exit code 125 |
 | `SPACE_BUSY` | Files are still in use | Retry, then leave it in `trash` |
@@ -745,9 +747,9 @@ extension/
   scripts/           PowerShell scripts that run in a space
   test/
 schema/winspace.schema.json
-examples/            powershell-module; node-app and python-app follow in M2
+examples/            powershell-module, node-app, python-app
 docs/
-.github/workflows/   ci.yml, nightly.yml, cleanup.yml, release.yml
+.github/workflows/   ci.yml, nightly.yml, cleanup.yml; release.yml follows in 4.5
 ```
 
 ## 15. Risks

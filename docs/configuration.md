@@ -3,11 +3,9 @@
 A project is configured by one file: `winspace.yaml` in the project folder. Commit it
 to your repository, together with `winspace.lock`. [Profiles](#profiles) add variants of it.
 
-> **State of development.** The current extension checks everything described here. It can
-> carry out `space`, `tools.powershell`, `tools.node`, `env`, `powershell.module`, `powershell.systemModules` and
-> `powershell.dependencies` from the PowerShell Gallery, a folder or `powershell.repositories`, `powershell.tests`, `clean`, `setup` and `tasks`. With
-> any other entry (`python`, `git`) the space does not start and the message names the
-> entry. Their effects described here are planned, see the [technical plan](technical-plan.md).
+> **State of development.** WinSpace carries out everything described here, except for `tools.git` and the setting
+> `winspace.mirrors`. With `tools.git` the space does not start and the message names the entry. New to WinSpace? Begin with
+> [Getting started](getting-started.md).
 
 - [Smallest file](#smallest-file) · [Complete example](#complete-example)
 - [Creating the file](#creating-the-file) · [Basic rules](#basic-rules)
@@ -37,7 +35,7 @@ also a button for it in the WinSpace view.
 - Without a network, WinSpace takes the versions it knows and says so in the log.
 - Existing files are never overwritten. The space starts as soon as the file exists; change
   the file afterwards as you like.
-- Projects for Node and Python are not proposed yet.
+- Projects for Node and Python are not proposed yet. Start from an [example](getting-started.md#node-and-python).
 
 ## Smallest file
 
@@ -47,6 +45,8 @@ name: my-project
 ```
 
 ## Complete example
+
+It shows every entry once. Real files are much shorter, and `git` is [not supported yet](#tools).
 
 ```yaml
 version: 1
@@ -58,7 +58,7 @@ space:
 tools:
   powershell: ["5.1", "7.6.11"]
   node: "22.11.0"
-  python: "3.12.7"
+  python: "3.14.11"
   git: "2.47.1"
 
 powershell:
@@ -137,12 +137,12 @@ brings along.
 | --- | --- | --- |
 | `powershell` | list of `"5.1"` and at most one exact 7.x version | `["5.1", "7.6.11"]` |
 | `node` | exact version | `"22.11.0"` |
-| `python` | exact version | `"3.12.7"` |
+| `python` | exact version | `"3.14.11"` |
 | `git` | exact version, optionally with the Windows revision | `"2.47.1"` or `"2.47.1.windows.2"` |
 
 - Windows PowerShell 5.1 belongs to Windows. Its exact version cannot be chosen.
 - Tests run in every listed version of PowerShell.
-- `python` and `git` follow in milestone M2.
+- `git` follows in milestone M2.
 - **Node** brings `npm`, `npx` and `corepack`. It is loaded only if `node` is listed, as a ZIP file from nodejs.org with its published checksum. Test runs
   with Pester do not load it.
   - `npm install --global` puts packages into the space. They end with it, so list them under [`setup`](#setup) if they are always needed.
@@ -150,6 +150,18 @@ brings along.
   - The settings in the `.npmrc` of your user profile do not reach the space. An `.npmrc` in the project works. **Private registries
     that need a login are not supported yet,** see [P39](problems.md#p39-private-npm-registries-with-a-login). Never write a token into the project.
   - A complete example is in [`examples/node-app`](../examples/node-app/README.md).
+- **Python,** from 3.11, is loaded only if `python` is listed, as a ZIP file from python.org with its published checksum. Test runs with Pester do not
+  load it. Older versions have no checksum there and are refused.
+  - Packages belong in a virtual environment of the project. Create `.venv` under [`setup`](#setup); `python` then means the one in `.venv`. `pip` outside of
+    it is blocked, so that nobody expects packages to stay in the space.
+  - **`.venv` belongs under [`clean`](#clean).** It points to the Python of its space and does not work after that has ended.
+  - The cache of `pip` is empty in every new space. `requirements.txt` decides about the versions; with `--hash` and `--require-hashes` also about the checksums.
+  - `pip.ini` of your user profile does not reach the space. Private package indexes with a login are not supported yet, see
+    [P39](problems.md#p39-private-npm-registries-with-a-login).
+  - The command `py` belongs to the computer, if it is installed there, and starts Pythons of the computer. Use `python`, see
+    [P40](problems.md#p40-the-command-py-starts-pythons-of-the-computer).
+  - Python 3.12.11 and later of this line, for example, do not exist for Windows. The message then names the newest version that does.
+  - A complete example is in [`examples/python-app`](../examples/python-app/README.md).
 
 ## `powershell`
 
@@ -711,13 +723,13 @@ Python application:
 version: 1
 name: my-tool
 tools:
-  python: "3.12.7"
+  python: "3.14.11"
 clean: [.venv]
 setup:
   - python -m venv .venv
-  - .venv\Scripts\python -m pip install -r requirements.txt
+  - python -m pip install -r requirements.txt
 tasks:
-  test: .venv\Scripts\python -m pytest
+  test: python -m pytest
 ```
 
 ## Settings in VS Code
@@ -750,6 +762,10 @@ They belong to a computer, not to a project, so a project cannot change them.
 | WinSpace: Delete Stored Login | See [logins](#logins-for-repositories) | available |
 | WinSpace: Delete Downloaded Archives | Frees disk space | available |
 
+The view in the side bar has further commands in its context menus: Open Project, Open Project in New Window, Remove from List, Change Version,
+Remove Module, Refresh, End This Space, Delete Download, Duplicate, Rename and Delete. They are described under [view in the side bar](#view-in-the-side-bar)
+and the sections after it.
+
 Without VS Code, for example on a CI server, use the [command line](command-line.md).
 
 The extension [YAML](https://marketplace.visualstudio.com/items?itemName=redhat.vscode-yaml)
@@ -758,31 +774,4 @@ passes its schema on to it. The checks also work without it.
 
 ## Error messages
 
-| Message | What to do |
-| --- | --- |
-| `Install-Module is blocked in a space ...` | See [trying a module in a terminal](#trying-a-module-in-a-terminal) |
-| `winspace.lock does not match the configuration ...` | Only on the command line with `--locked`, see [CI](command-line.md#ci) |
-| `... needs a login`, `... has refused the login` | Renew the space and enter it, see [logins](#logins-for-repositories) |
-| `... both need ...` | Add the named module with its source under `powershell.dependencies` |
-| `... comes from a folder and needs ...` | Add the named module under `powershell.dependencies`, with `path` if it is internal |
-| `... has version ..., but winspace.yaml names ...` | Correct the version, or use "Update" in the form |
-| `The folder ... does not exist` | Check `path`; it is relative to the project. For shares see [working on a server](remote.md) |
-| `WinSpace supports only Pester 6 | Enter a version 6, for example `"6.3.0"`, and adapt the tests if necessary |
-| `Tests need Pester. Add it to ...` | Add `Pester: "6.3.0"` under `powershell.dependencies` |
-| `Tests loaded modules of this computer that do not belong to the space` | Something loads a module by its full path. Add it under `powershell.dependencies` and load it by its name |
-| `PowerShell ... ended without a result` | A test probably called `exit`; look at the output of the run |
-| `VS Code blocks servers that are not allowed yet` | See [servers for shares](#servers-for-shares) |
-| `The templates of your company in ... cannot be read` | Spaces work without them. Check the network, see [templates](company-rules.md#templates) |
-| `... is blocked by a rule of your company` | Remove the entry or ask the contact in the message. See [rules for companies](company-rules.md) |
-| `This version of WinSpace does not support: ...` | Remove the entry for now, see the state of development above |
-| `must be in quotes: "3.1"` | Write the version you mean in quotes, for example `"3.10.11"` |
-| `must be an exact version such as ...` | Give all parts of the version |
-| `Unknown entry "...". Did you mean "..."?` | Correct the name |
-| `"powershell" needs a version under "tools.powershell"` | Add `tools: { powershell: ["5.1"] }` |
-| `The repository "..." is not listed` | Add it under `powershell.repositories` or correct the name |
-| `can have either "path" or "repository", not both` | Decide on one source |
-| `Unknown placeholder` | Only `${project}` and `${space}` exist |
-| `cannot be cleaned`, `was not cleaned` | See [clean](#clean) |
-| `The setup command "..." failed with exit code ...` | Look at the output in the log and try the command in a terminal of the space, see [setup](#setup) |
-| `A command must be on one line` | Use several entries, `&&` or a script |
-| `... because another space works in this project` | End it, or use a profile with `clean: []`, see [clean](#clean) |
+[Solving problems](troubleshooting.md) lists all messages and error codes with their solution.

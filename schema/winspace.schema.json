@@ -29,7 +29,7 @@
           "description": "\"5.1\" and at most one exact 7.x version."
         },
         "node": { "$ref": "#/definitions/toolVersion", "description": "Exact version of Node.js. Only for projects that need it." },
-        "python": { "$ref": "#/definitions/toolVersion", "description": "Exact version of Python.", "x-planned": true },
+        "python": { "$ref": "#/definitions/toolVersion", "description": "Exact version of Python, from 3.11. Only for projects that need it." },
         "git": { "description": "Exact version of Git.", "x-planned": true, "type": "string", "pattern": "^\\d+\\.\\d+\\.\\d+(\\.windows\\.\\d+)?$", "x-expected": "an exact version such as \"2.47.1\"" }
       }
     },

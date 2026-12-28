@@ -204,6 +204,8 @@ export interface Sources {
   powershellVersions: () => Promise<string[]>;
   /** With long-term support, newest first. */
   nodeVersions: () => Promise<string[]>;
+  /** Newest version of the newest lines. */
+  pythonVersions: () => Promise<string[]>;
   moduleVersions: (name: string) => Promise<string[]>;
   searchModules: (text: string) => Promise<{ name: string; version: string; description: string }[]>;
   /** Manifests of the project. */
@@ -282,6 +284,7 @@ async function values(place: Place, text: string, line: number, base: string | u
     return item ? versions : versions.map((v) => ({ ...v, insert: `[${v.insert}]` }));
   }
   if (key === "tools.node") return list(await sources.nodeVersions(), () => "long-term support", true);
+  if (key === "tools.python") return list(await sources.pythonVersions(), (i) => (i === 0 ? "newest" : ""), true);
   if (path[0] === "powershell" && path[1] === "dependencies" && path[2] !== undefined && !item) {
     if (path.length === 3 || path[3] === "version") return isInternal(text, line, path.slice(0, 3)) ? [] : list(await sources.moduleVersions(path[2]), (i) => (i === 0 ? "newest" : ""), true);
     if (path[3] === "repository") return list(["PSGallery", ...new Set([...keysOf(base ?? "", ["powershell", "repositories"]), ...keysOf(text, ["powershell", "repositories"])])]);
@@ -301,7 +304,7 @@ async function values(place: Place, text: string, line: number, base: string | u
 }
 
 /** Explanation of what is under the mouse, as Markdown. */
-export async function explain({ text, line, column, base }: AssistInput, sources: Pick<Sources, "moduleVersions" | "powershellVersions" | "nodeVersions">): Promise<{ place: Place; text: string; basic: boolean } | undefined> {
+export async function explain({ text, line, column, base }: AssistInput, sources: Pick<Sources, "moduleVersions" | "powershellVersions" | "nodeVersions" | "pythonVersions">): Promise<{ place: Place; text: string; basic: boolean } | undefined> {
   const place = placeAt(text, line, column);
   const current = linesOf(text)[line] ?? "";
   if (!place || column > place.end || column < place.start || current.slice(place.start, place.end).trim() === "") return undefined;
@@ -318,5 +321,9 @@ export async function explain({ text, line, column, base }: AssistInput, sources
   if (described === undefined) return undefined;
   const key = path.join(".");
   const lts = key === "tools.powershell" ? (await sources.powershellVersions())[0] : key === "tools.node" ? (await sources.nodeVersions())[0] : undefined;
+  if (key === "tools.python") {
+    const versions = await sources.pythonVersions();
+    if (versions.length > 0) return { place, basic: false, text: `${described}\n\nNewest versions: ${versions.map((v) => `**${v}**`).join(", ")}` };
+  }
   return { place, basic: lts === undefined, text: lts === undefined ? described : `${described}\n\nNewest version with long-term support: **${lts}**` };
 }

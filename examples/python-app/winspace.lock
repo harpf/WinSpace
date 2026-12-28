@@ -1,0 +1,11 @@
+{
+  "version": 1,
+  "tools": {
+    "python": {
+      "version": "3.14.11",
+      "url": "https://www.python.org/ftp/python/3.14.11/python-3.14.11-amd64.zip",
+      "sha256": "3cc72b5a42e613a1927f9fcf8c595760164fb488ec86db37bda4d6c6f0e75d6e"
+    }
+  },
+  "powershellModules": {}
+}
