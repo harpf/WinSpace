@@ -38,9 +38,12 @@ it("Git works in a space without Git on the computer, and only if it is listed",
       assert.equal((await run(first, "where git")).output.toLowerCase(), path.join(own, "cmd", "git.exe").toLowerCase());
       for (const name of ["find", "sort"]) assert.match((await run(first, `where ${name}`)).output, /^C:\\Windows\\/i);
 
-      const settings = (await run(first, "git -c core.quotePath=false config --list --show-origin")).output;
+      const settings = (await run(first, "git config --list --show-origin")).output;
       console.log(`::notice title=Git settings::${settings.replaceAll(first.space.paths.root, "SPACE").replaceAll("\n", "%0A").replaceAll("\t", " ")}`);
-      for (const [, file = ""] of settings.matchAll(/^file:"?([^\t"]+)/gm)) assert.ok(path.resolve(file.replaceAll("\\\\", "\\")).toLowerCase().startsWith(own.toLowerCase()), file);
+      // Git writes umlauts of the path in another way, but the name of the space is unique
+      const files = [...settings.matchAll(/^file:"?([^	"]+)/gm)].map((m) => m[1] ?? "");
+      assert.ok(files.length > 0);
+      assert.deepEqual(files.filter((f) => !f.includes(`/spaces/${first.space.id}/tools/git/`)), []);
 
       assert.equal((await run(first, "git init -q -b main . && git add . ")).code, 0);
       console.log(`::notice title=Git LFS::${(await run(first, "git lfs version")).output.replaceAll("\n", "%0A")}`);
