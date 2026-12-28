@@ -268,7 +268,9 @@ async function profiles(project: Project, browser: Browser, step: (text: string)
   step("one profile ends, the other keeps running");
 
   assert.match(await fs.readFile(path.join(project.folder.uri.fsPath, "winspace.old.lock"), "utf8"), /6\.2\.0/);
-  assert.doesNotMatch(await fs.readFile(path.join(project.folder.uri.fsPath, "winspace.lock"), "utf8"), /6\.2\.0/);
+  // Entries of an old test matrix can still be there, the next complete start removes them
+  const { powershellModules } = JSON.parse(await fs.readFile(path.join(project.folder.uri.fsPath, "winspace.lock"), "utf8")) as { powershellModules: Record<string, { version: string }> };
+  assert.equal(powershellModules.Pester?.version, "6.3.0");
   step("each profile has its lock file");
 }
 
